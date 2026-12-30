@@ -9747,7 +9747,7 @@ export interface components {
         OrgSensors: {
             /**
              * Alerts Shown
-             * @description False for a caller who is no operator: `alerts` are empty then.
+             * @description False when `alerts` are not complete: with the neighbours, whose alerts only operators see.
              */
             alerts_shown: boolean;
             /**
@@ -11215,7 +11215,7 @@ export interface components {
         SensorSeries: {
             /**
              * Alerts
-             * @description Open alerts on its data; only for operators.
+             * @description Open alerts on its data; in the neighbours only for operators.
              */
             alerts: components["schemas"]["SensorAlert"][];
             /**

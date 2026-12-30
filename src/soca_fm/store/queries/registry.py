@@ -49,6 +49,17 @@ _IS_SERIES = "s.kind IS DISTINCT FROM 'reading'"
 _COUNTED = "source_id NOT IN (SELECT source_id FROM source WHERE name = ANY(%(hidden)s))"
 
 
+# not told by municipality, but to admins: such a list would show where a town's water comes from (D-233)
+WATER_SUPPLY = ("water_source", "water_treatment", "reservoir")
+
+
+def places_in_towns(alias: str, access: Access) -> str:
+    """``in_towns`` for the places themselves, without those of ``WATER_SUPPLY`` for all but admins."""
+    kinds = ", ".join(f"'{t}'" for t in WATER_SUPPLY)
+    told = "" if access.everything else f" AND {alias}.type NOT IN ({kinds})"
+    return f"({in_towns(f'{alias}.geom', access)}{told})"
+
+
 def in_towns(geom: str, access: Access) -> str:
     """The condition that a geometry lies in, or crosses, one of the municipalities ``%(towns)s``. The union is asked for
     once, so the index on the geometry is used. An area must reach more than some 200 m inside: the region or the
@@ -181,7 +192,7 @@ def entities(
         )
         params["within"] = within
     if municipalities is not None:
-        where.append(in_towns("e.geom", access))
+        where.append(places_in_towns("e", access))
         params["towns"] = municipalities
     if has_quantity is not None:
         where.append(
@@ -209,7 +220,7 @@ def entity_types(conn: Conn, access: Access, *, municipalities: list[int] | None
     """Every type of the vocabulary with how many entities the caller sees of it, how many of them have
     a place, and the names of the registers they were made from (``attrs``). A type of which there is
     nothing, or nothing for this caller, has 0: the two are not told apart. ``municipalities``: counted in these only."""
-    there = in_towns("e.geom", access) if municipalities is not None else "TRUE"
+    there = places_in_towns("e", access) if municipalities is not None else "TRUE"
     return _rows(
         conn,
         f"""
@@ -565,7 +576,7 @@ def map_sites(conn: Conn, access: Access, *, municipalities: list[int] | None = 
     none without a position."""
     seen = f"{existing('e')} AND {access.clause('e.access_class')} AND {access.clause('s.access_class', 's.source_id')}"
     if municipalities is not None:
-        seen += f" AND {in_towns('e.geom', access)}"
+        seen += f" AND {places_in_towns('e', access)}"
     limits = {"skip": list(STRETCHES), "towns": municipalities}
     grouped = f"""
         SELECT e.entity_id, s.kind, so.name AS source, count(*) AS n,
@@ -628,7 +639,7 @@ def series(
     params: dict[str, Any] = {"after": after, "limit": limit}
     if municipalities is not None:
         where.append(
-            f"s.entity_id IN (SELECT e.entity_id FROM entity e WHERE {in_towns('e.geom', access)} "
+            f"s.entity_id IN (SELECT e.entity_id FROM entity e WHERE {places_in_towns('e', access)} "
             f"AND {existing('e')} AND {access.clause('e.access_class')})"
         )
         params["towns"] = municipalities
@@ -666,7 +677,7 @@ def series_in(conn: Conn, access: Access, series_ids: Sequence[int], municipalit
     rows = conn.execute(
         f"""SELECT s.series_id FROM series s JOIN entity e ON e.entity_id = s.entity_id
              WHERE s.series_id = ANY(%(ids)s) AND {access.clause("s.access_class", "s.source_id")}
-               AND {existing("e")} AND {access.clause("e.access_class")} AND {in_towns("e.geom", access)} ORDER BY s.series_id""",
+               AND {existing("e")} AND {access.clause("e.access_class")} AND {places_in_towns("e", access)} ORDER BY s.series_id""",
         {"ids": list(series_ids), "towns": municipalities},
     ).fetchall()
     return [int(i) for (i,) in rows]

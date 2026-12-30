@@ -75,7 +75,7 @@ class SensorSeries(Model):
     share_30d: float | None = Field(
         None, description="Of the values due in the last 30 whole days, the part that came; none: not known."
     )
-    alerts: list[SensorAlert] = Field(description="Open alerts on its data; only for operators.")
+    alerts: list[SensorAlert] = Field(description="Open alerts on its data; in the neighbours only for operators.")
 
 
 class SensorSource(Model):
@@ -115,6 +115,8 @@ class OrgSensors(Model):
     at: dt.datetime
     area: Literal["own", "around"]
     totals: SensorTotals
-    alerts_shown: bool = Field(description="False for a caller who is no operator: `alerts` are empty then.")
+    alerts_shown: bool = Field(
+        description="False when `alerts` are not complete: with the neighbours, whose alerts only operators see."
+    )
     stations: list[SensorStation]
     attribution: list[Credit] = []
