@@ -13,10 +13,11 @@ import { Failed, Loading } from '../../components/states';
 import { tell } from '../../eventLine';
 import { dateFormat } from '../../format';
 import { useNow } from '../../hooks';
+import { useSafety } from '../boards/safety/data';
 import { useOrg } from '../context';
 import org from '../org.module.css';
 import { signOf } from '../signs';
-import { askedFor, byMonth, dayOf, isDay, KINDS, once, useFound, useReportEnd, type Kind } from './data';
+import { askedFor, byMonth, dayOf, isDay, KINDS, once, useFound, type Kind } from './data';
 import css from './events.module.css';
 import './words';
 
@@ -26,7 +27,7 @@ const SPANS = [30, 365] as const;
 export function OrgEvents() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const { ids } = useOrg();
+  const { ids, slug } = useOrg();
   const today = dayOf(useNow());
   const [params, setParams] = useSearchParams();
   const known = useEventTypes(lang);
@@ -34,10 +35,9 @@ export function OrgEvents() {
   const given = (key: string) => (isDay(params.get(key)) ? params.get(key)! : undefined);
   const [from, to] = [given('from'), given('to')];
   const types = known.data ? askedFor(chosen, known.data) : [];
-  const interventions = known.data ? askedFor(['intervention'], known.data) : [];
   const withThem = types.some((c) => c.startsWith('intervention'));
   const found = useFound({ types, from, to, municipality: ids }, !!known.data);
-  const end = useReportEnd(interventions, ids, !!known.data && withThem);
+  const report = useSafety(slug, 'own', withThem); // until when the yearly report of the interventions reaches
 
   const change = (next: Record<string, string[]>) => {
     const p = new URLSearchParams(params);
@@ -53,9 +53,9 @@ export function OrgEvents() {
   const others = chosen.filter((c) => !kinds.some((k) => isOn(k) && (KINDS[k] as readonly string[]).includes(c)));
   const toggle = (kind: Kind) => change({ type: isOn(kind) ? chosen.filter((c) => !(KINDS[kind] as readonly string[]).includes(c)) : [...new Set([...chosen, ...KINDS[kind]])] });
   const since = (days: number) => dayOf(Date.parse(today) - days * DAY);
-  const pending = known.isPending || found.isPending || (withThem && end.isPending);
-  const failed = known.isError || found.isError || (withThem && end.isError);
-  const events = pending || failed ? [] : once(found.data.pages.flatMap((p) => p.items), end.data ?? null);
+  const pending = known.isPending || found.isPending || (withThem && report.isPending);
+  const failed = known.isError || found.isError || (withThem && report.isError);
+  const events = pending || failed ? [] : once(found.data.pages.flatMap((p) => p.items), report.data?.interventions?.until);
 
   return (
     <>
@@ -75,7 +75,7 @@ export function OrgEvents() {
         {chosen.length === 0 && <p className={org.quiet}>{t('orgEvents.noFlashes')}</p>}
       </div>
       {failed ? (
-        <Failed onRetry={() => void Promise.all([known, found, end].filter((q) => q.isError).map((q) => q.refetch()))} />
+        <Failed onRetry={() => void Promise.all([known, found, report].filter((q) => q.isError).map((q) => q.refetch()))} />
       ) : pending ? (
         <Loading />
       ) : (

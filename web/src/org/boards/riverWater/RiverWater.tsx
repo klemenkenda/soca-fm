@@ -15,12 +15,12 @@ import org from '../../org.module.css';
 import { useTravel, type Gauge } from '../floods/data';
 import floods from '../floods/floods.module.css';
 import { Courses, type Course } from './Courses';
-import { BACK_DAYS, isOld, kmBetween, QUANTITIES, riverOf, seriesOf, useAir, useHours, useProbe, type Entity } from './data';
+import { BACK_DAYS, isOld, kmBetween, NEVER_BELOW_0, QUANTITIES, riverOf, seriesOf, useAir, useHours, useProbe, type Entity, type Quantity } from './data';
 import { Meanings } from './Meanings';
 import css from './riverWater.module.css';
 import { Samples } from './Samples';
 import { useGauges } from './useGauges';
-import { DIGITS, said } from './useNow';
+import { digitsOf, said } from './useNow';
 import './words';
 
 export function RiverWater() {
@@ -51,11 +51,11 @@ function Water({ entity, samples, now }: { entity: Entity; samples: number[]; no
     const data = hours.of.get(id);
     return data && data.ts.length > 0 ? [{ key: String(id), data, ...more }] : [];
   };
-  const [warm, ...others] = own.map((s) => course(s.series_id, { title: t(`riverWater.name.${s.quantity}`), digits: DIGITS[s.quantity as keyof typeof DIGITS], unit: s.unit }));
+  const [warm, ...others] = own.map((s) => course(s.series_id, { title: t(`riverWater.name.${s.quantity}`), digits: digitsOf(s.quantity as Quantity, hours.of.get(s.series_id)), floor: NEVER_BELOW_0.has(s.quantity) ? 0 : undefined, unit: s.unit }));
   const courses = [
     ...(warm ?? []),
     ...(air ? course(air.series_id, { title: t('riverWater.name.air'), where: t('riverWater.course.far', { place: placeName(air.name, t), km: formatNumber(air.km, lang, 0) }), digits: 1, unit: air.unit }) : []),
-    ...(flow ? course(flow.series_id, { title: t('riverWater.name.flow'), where: placeName(beside.name, t), digits: 1, unit: flow.unit }) : []),
+    ...(flow ? course(flow.series_id, { title: t('riverWater.name.flow'), where: placeName(beside.name, t), digits: 1, floor: 0, unit: flow.unit }) : []),
     ...others.flat(),
   ];
   const credits = [...new Map([...hours.of.values()].flatMap((d) => d.attribution).map((c: Schemas['Credit']) => [c.source, c])).values()];
@@ -63,7 +63,6 @@ function Water({ entity, samples, now }: { entity: Entity; samples: number[]; no
     <div className={floods.page}>
       <p className={floods.lead}>{t('riverWater.lead')}</p>
       <Meanings entity={entity} hours={hours.of} now={now} />
-      <p className={org.quiet}>{t('riverWater.day.note')}</p>
       <section className={org.card} aria-label={t('riverWater.course.title')}>
         <h2>{t('riverWater.course.title')}</h2>
         <p className={floods.lead}>{t('riverWater.course.lead')}</p>
