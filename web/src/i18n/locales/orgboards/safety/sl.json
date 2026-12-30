@@ -42,6 +42,7 @@
       "false_alarm": "Lažni alarmi",
       "other": "Drugo"
     },
+    "singly": "Posamezni dogodki leta {{year}}",
     "calls": {
       "title": "Intervencije po letih",
       "lead": "Vsi dogodki, h katerim so bili poklicani gasilci in drugi reševalci, po letnem poročilu sistema 112. Poročilo navaja samo občino, zato zemljevida po naseljih ni. Pomoč obolelim je šteta samo pod »Drugo«.",

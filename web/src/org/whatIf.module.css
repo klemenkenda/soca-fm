@@ -1,0 +1,16 @@
+/* What would be hit in a municipality. */
+.page { display: grid; gap: 20px; min-width: 0; }
+.page > * { min-width: 0; }
+.about { max-width: 76ch; margin: 0 0 16px; font-size: 14.5px; }
+.counts { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; }
+.counts dd { margin: 0; }
+.counts dd b { font-size: 20px; }
+.counts small, .rows small { color: var(--muted); }
+.lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 0 28px; }
+.rows { display: grid; gap: 7px; margin: 0; padding: 0; font-size: 14px; list-style: none; }
+.rows li { display: grid; grid-template-columns: minmax(0, 170px) minmax(0, 1fr) 84px; gap: 10px; align-items: center; overflow-wrap: anywhere; }
+.rows li[data-own] > span:first-child { font-weight: 650; }
+.rows li > :last-child { text-align: right; }
+.track { display: block; height: 14px; }
+.track b { display: block; height: 100%; background: var(--dim); border-radius: 0 4px 4px 0; }
+.rows li[data-own] .track b { background: var(--accent); }

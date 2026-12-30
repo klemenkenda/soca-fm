@@ -34,6 +34,7 @@
       "false_alarm": "False alarms",
       "other": "Other"
     },
+    "singly": "The single events of {{year}}",
     "calls": {
       "title": "Interventions by year",
       "lead": "Every incident to which firefighters and other rescuers were called, by the yearly report of the 112 system. It names only the municipality, so there is no map by settlement. Help to ill people is counted only within “Other”.",
