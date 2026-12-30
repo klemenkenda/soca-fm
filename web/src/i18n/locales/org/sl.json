@@ -116,7 +116,10 @@
     },
     "back": "Nazaj na pregled",
     "around": "s sosednjimi občinami",
-    "barNote": "Črta: kolikšen del prve visokovodne vrednosti ARSO je to."
+    "barNote": "Črta: kolikšen del prve visokovodne vrednosti ARSO je to.",
+    "bikes": "prosta kolesa: {{n}}",
+    "spaces": "prosta parkirna mesta: {{n}}",
+    "diesel": "dizel: {{price}} €/l"
   },
   "happening": {
     "ahead": "Zdaj in kmalu",

@@ -27,6 +27,12 @@ Times are local (CET) unless marked UTC.
 - `GET /events/summary` and `/events/density` have `once=true` as `GET /events`; the map of a portal asks so.
 - For everybody, with `once` or without: a row of the 112 live list under another kind, of an incident that the yearly report calls help to ill people, is counted by both without a place, in no cell of the map.
 
+## 2026-12-30: The board and the sensors of a portal for a city (web)
+
+- Board: bicycle, fuel and charging stations and car parks are no marks on the map any more. One line beside it tells the free bicycles, the free parking spaces and what diesel costs in the municipality.
+- Sensors: from 13 places on a search by name or measurement (č is found by c too) and a choice of what is measured; the numbers of the states follow it.
+- To deploy: build the web.
+
 ## 2026-12-30: The answers of a portal for a city: sensors four times faster, all gauges at once (code)
 
 - `/org/{slug}/sensors`: what measures is found first and then asked where it lies, once for a place. The capital with its 14 neighbours (513 places, 2,777 series): 3.6 s before, 0.8 s now, with the same rows. No index and no cache.

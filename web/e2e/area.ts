@@ -58,7 +58,9 @@ export function area(table: Record<string, Answer>, calm = false): Record<string
     station('Kamenica', 0.083, 0.046, 'meteo', [series('air_temperature', 3, 'Cel', quiet)], quiet),
     station('Dolnja vas', -0.19, 0.03, 'hydro', [series('discharge', 1.8, 'm3/s'), series('water_level', 61, 'cm')], { municipality_id: 801 }),
     station('Ravno polje', 0.19, -0.05, 'meteo', [series('air_temperature', 1.2, 'Cel')], { municipality_id: 803 }),
-    ...[0, 1, 2, 3].map((i) => station(`Bicycles ${i + 1}`, -0.012 + i * 0.009, -0.004 - i * 0.003, null, [series('bikes_available', 4 + i, '{count}')])),
+    ...[0, 1, 2, 3].map((i) => station(`Bicycles ${i + 1}`, -0.012 + i * 0.009, -0.004 - i * 0.003, null, [series('bikes_available', 4 + i, '{count}')], { type: 'bike_station' })),
+    station('Garage', 0.01, -0.01, null, [series('vacant_spaces', 140, '{count}')], { type: 'car_park' }),
+    station('Pumps', -0.02, 0.012, null, [series('fuel_price', 1.678, 'EUR/L', { variable: 'price_dizel' })], { type: 'fuel_station' }),
   ];
   // as in life: the neighbours have many places, and some stand close around the gauges
   for (let i = 0; i < 90; i++) {

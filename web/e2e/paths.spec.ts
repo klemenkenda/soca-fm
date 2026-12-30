@@ -3070,6 +3070,9 @@ for (const [name, width, height, calm] of [['laptop', 1512, 812, false], ['dark'
     await expect(list.getByRole('link', { name: /11\.6 m³\/s/ }).first()).toBeVisible();
     await expect(page.getByRole('status').filter({ hasText: calm ? 'Rivers calm.' : 'Water rising: Izmišljeno, 1 power cut.' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'What is coming' })).toContainText('188 m³/s');
+    // bicycles, parking and fuel are one line and no marks
+    await expect(page.getByRole('region', { name: 'In the municipality now' })).toContainText('free bicycles: 22 · free parking spaces: 140 · diesel: €1.68/l');
+    await expect(list.getByRole('link', { name: /Bicycles 1|Garage|Pumps/ })).toHaveCount(0);
     await page.waitForTimeout(2000); // the ground comes from elsewhere
     await page.screenshot({ path: info.outputPath(`board-${name}.png`), fullPage: name === 'phone' });
     await expect(page.getByRole('link', { name: 'Data and licences' })).toHaveAttribute('href', '/org/example/licences');

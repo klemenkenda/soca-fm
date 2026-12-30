@@ -123,7 +123,7 @@ export function OrgSituation() {
           <div className={css.side}>
             {missing && <p role="alert">{t('org.overview.partMissing')}</p>}
             <Ahead waters={waters} expected={nearby(org, shown.expected.map((e) => ({ ...e, lon: e.alert.lon, lat: e.alert.lat }))).map(({ item: e }) => ({ id: e.alert.alert_id, title: e.alert.title, from: e.alert.expected!.from }))} />
-            <Besides places={places} />
+            <Besides places={places} stations={sensors.data?.stations ?? []} own={org.municipality.entity_id} />
             <LastDays since={new Date(hour + HOUR - WEEK).toISOString()} events={past} pending={week.isPending} failed={week.isError} />
             <Working stations={(sensors.data?.stations ?? []).filter((s) => s.state !== 'off')} pending={sensors.isPending} />
           </div>

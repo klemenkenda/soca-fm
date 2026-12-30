@@ -7,6 +7,10 @@
   border-radius: 6px; cursor: pointer;
 }
 .choice button[aria-pressed='true'] { color: var(--fg); font-weight: 600; background: var(--panel-solid); }
+.search { display: flex; flex-wrap: wrap; gap: 10px 20px; margin: 0 0 14px; }
+.search label { display: grid; flex: 1 1 200px; gap: 4px; max-width: 340px; font-size: 13px; color: var(--muted); }
+.search input, .search select { box-sizing: border-box; width: 100%; min-height: 36px; padding: 0 10px; font: inherit; font-size: 14px; color: var(--fg); background: var(--panel-solid); border: 1px solid var(--line-strong); border-radius: 8px; }
+.search input:focus-visible, .search select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0 0 20px; }
 .tiles button {
   display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; padding: 12px 14px; font: inherit; text-align: left;
