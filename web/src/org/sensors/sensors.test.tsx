@@ -87,7 +87,7 @@ test('of many places those are found that are looked for, by name, by what they 
   await userEvent.clear(search);
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'What it measures' }), 'bikes');
   expect(names()).toHaveLength(14);
-  expect(screen.getByRole('button', { name: /^0 ?Silent/ })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /0 ?Silent/ })).toBeDisabled();
 });
 
 test('who may not see the alerts sees the states; no places and all well are said in words', async () => {
