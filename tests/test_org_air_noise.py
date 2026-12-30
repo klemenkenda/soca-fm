@@ -52,6 +52,21 @@ def test_dust_in_calm_air_and_in_an_inversion():
     assert A.inversion([]).empty
 
 
+def test_a_gas_by_the_hour_and_by_the_year():
+    old, new = course(500, lambda t: 7, end=NOW - pd.Timedelta(days=5)), course(200, lambda t: 9)
+    both = A.joined([old, new])
+    assert both.iloc[-1] == 9 and both.iloc[0] == 7 and both.index.is_unique and A.joined([]).empty
+    assert (both[both.index >= new.index[0]] == 9).all()  # where both are, the one that goes on longest
+    busy = A.gas(course(28 * 24, lambda t: 60 if t.day_of_week < 5 and t.hour == 7 else 10), NOW)
+    assert busy["by_hour"]["work"]["means"][7] == 60 and busy["by_hour"]["off"]["means"][7] == 10
+    few = A.gas(course(6 * 24, end=NOW - pd.Timedelta(hours=8)), NOW)
+    assert few["value"] is None and few["by_hour"]["off"] is None  # too old, and two days off are too few
+    noon = lambda t: 150 if 11 <= t.hour < 19 else 20  # noqa: E731
+    assert A.eight_hours(course(40, noon), NOW) == 150 and A.eight_hours(course(5, noon), NOW) is None
+    days = pd.Series(4.0, index=[d.date() for d in pd.date_range("2025-01-01", periods=320)])
+    assert A.year_mean(days, 2025) == 4 and A.year_mean(days[:300], 2025) is None and A.year_mean(days, 2026) is None
+
+
 def test_weekdays_and_seasons_only_when_there_is_enough():
     days = lambda n: pd.Series(  # noqa: E731
         [20.0 if d.month in A.COLD else 8.0 for d in pd.date_range(end="2026-09-30", periods=n)],
@@ -70,7 +85,7 @@ def test_the_dashboard_of_a_portal(portal):  # noqa: F811
     with twin.connect() as conn:
         conn.execute("DELETE FROM series_latest")
         one = lambda q, *a: conn.execute(q, a).fetchone()[0]  # noqa: E731
-        for code, unit in (("pm10", "ug/m3"), ("pm2_5", "ug/m3"), ("wind_speed", "m/s"), ("noise_level", "dB{A}")):
+        for code, unit in (("pm10", "ug/m3"), ("pm2_5", "ug/m3"), ("wind_speed", "m/s"), ("noise_level", "dB{A}"), ("no2", "ug/m3"), ("o3", "ug/m3")):
             conn.execute("INSERT INTO quantity (code, unit, name_en, name_sl) VALUES (%s, %s, %s, %s) ON CONFLICT DO NOTHING", [code, unit, code, code])  # fmt: skip
         sources = {
             n: one("INSERT INTO source (name, title, domain, publisher, access_class) VALUES (%s, %s, 'weather', 'x', %s) RETURNING source_id", n, n, c)
@@ -81,13 +96,13 @@ def test_the_dashboard_of_a_portal(portal):  # noqa: F811
             for n, x, y, h in (("Here", 14.45, 46.2, None), ("Beside", 14.1, 46.0, None), ("State", 14.12, 46.01, None), ("Low", 14.46, 46.21, 400), ("High", 14.47, 46.22, 800))
         }  # fmt: skip
 
-        def put(source, place, quantity, variable, step, count, value, official=False):
+        def put(source, place, quantity, variable, step, count, value, official=False, label="period_start"):
             end = now if step < dt.timedelta(days=1) else now.replace(hour=0)
             s = one(
-                "INSERT INTO series (key, source_id, entity_id, quantity_id, variable, unit, statistic, period, kind, official, access_class) "
-                "SELECT %s, %s, %s, quantity_id, %s, unit, %s, %s, 'measured', %s, %s FROM quantity WHERE code = %s RETURNING series_id",
+                "INSERT INTO series (key, source_id, entity_id, quantity_id, variable, unit, statistic, period, kind, official, access_class, time_label) "
+                "SELECT %s, %s, %s, quantity_id, %s, unit, %s, %s, 'measured', %s, %s, %s FROM quantity WHERE code = %s RETURNING series_id",
                 f"t:{place}:{variable}", sources[source], places[place], variable, "instant" if quantity == "air_temperature" else "mean", step, official,
-                "restricted" if source == "small" else "public", quantity,
+                "restricted" if source == "small" else "public", label, quantity,
             )  # fmt: skip
             rows = [(s, end - i * step, value(end - i * step)) for i in range(count)]
             with conn.cursor() as cur:
@@ -102,6 +117,7 @@ def test_the_dashboard_of_a_portal(portal):  # noqa: F811
         put("small", "Beside", "pm10", "pm10", hour, 48, lambda t: 5)
         put("state", "State", "pm10", "pm10_day", day, 400, lambda t: 30 if t.month in A.COLD else 12, official=True)
         put("state", "State", "pm10", "pm10", hour, 48, lambda t: 20, official=True)
+        put("state", "State", "o3", "o3", hour, 48, lambda t: 30, official=True)  # a neighbour's
         for place, warm in (("Low", 0), ("High", 5)):  # an inversion in the first eight hours of each day
             put("state", place, "air_temperature", "t", hour, 9 * 24, lambda t, w=warm: w if t.hour < 8 else -w, official=True)  # fmt: skip
 
@@ -128,4 +144,21 @@ def test_the_dashboard_of_a_portal(portal):  # noqa: F811
     assert {c.source for c in got.attribution} == {"small", "state"}
     around, _ = ask("member", "around")
     assert [(p.name, p.own) for p in around.places] == [("Here", True), ("Beside", False), ("State", False)]
+    assert closed.gases is None and got.gases is None and around.gases is None  # none in the municipality itself
+    with twin.connect() as conn:
+        put("state", "Low", "no2", "no2", hour, 48, lambda t: 44 if t == now else 20, official=True, label="period_end")
+        put("state", "Low", "no2", "NO2", hour, 9 * 24, lambda t: 20, official=True, label="period_end")
+        put("small", "Here", "no2", "no2", hour, 48, lambda t: 30)
+    got, _ = ask("member", "around")
+    assert [(p.name, p.closed, p.official) for p in got.gases.no2] == [("Here", True, False), ("Low", False, True)]
+    low = got.gases.no2[1]
+    assert low.value == 44 and low.last_24h == 21 and low.ts == now - hour  # the hour that ended then
+    assert low.by_hour.work.days >= 5 and low.year_mean is None
+    assert [(p.name, p.own) for p in got.gases.o3] == [("State", False)]
+    assert [x.value for x in got.gases.limits["no2"] if x.from_year is None] == [25, 200, 40]
+    assert "Low" not in [p.name for p in got.places]  # no dust there
+    with twin.connect() as conn:
+        conn.execute("DELETE FROM source_grant")
+    without, text = ask("member")
+    assert [p.name for p in without.gases.no2] == ["Low"] and "small" not in text
     assert who["outsider"].get(V1 + "/org/example/boards/air-noise").status_code == 404

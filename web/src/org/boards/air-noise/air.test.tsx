@@ -9,7 +9,7 @@ import i18n from '../../../i18n';
 import { stubApi } from '../../../test/app';
 import { OrgContext, type Org } from '../../context';
 import { AirAndNoise } from './AirAndNoise';
-import { having, picturedOf, placesOf, verdict, worstOf, type AirNoise, type AirPlace, type Dust } from './data';
+import { having, highOzone, mostNo2, picturedOf, placesOf, verdict, worstOf, type AirNoise, type AirPlace, type Dust, type GasPlace, type Gases } from './data';
 import { useNow } from './useNow';
 
 const dust = (last_24h: number | null, more: Partial<Dust> = {}): Dust => ({
@@ -111,6 +111,52 @@ test('of many places three have pictures, and the reader chooses one of them', a
   expect(within(days).getByRole('link', { name: 'Place 2' })).toBeInTheDocument();
   expect(within(days).queryByRole('link', { name: 'Place 4' })).toBeNull();
   expect(screen.getByRole('region', { name: 'Weekdays and the heating season' })).toHaveTextContent('From the official station State only');
+});
+
+const flat = (v: number) => ({ days: 8, means: Array.from({ length: 24 }, () => v) });
+const gasAt = (entity_id: number, name: string, last_24h: number | null, more: Partial<GasPlace> = {}): GasPlace => ({ entity_id, name, lon: 14, lat: 46, series_id: 90 + entity_id, own: true, official: true, closed: false, ts: '2026-12-30T09:00:00Z', value: 31, last_24h, highest_8h: 20, by_hour: { work: null, off: null }, year_mean: null, ...more });
+const GASES: Gases = {
+  year: 2025, ozone_season: false,
+  limits: {
+    no2: [{ who: 'who', over: 'day', value: 25, times: null, from_year: null }, { who: 'eu', over: 'hour', value: 200, times: 18, from_year: null }, { who: 'eu', over: 'year', value: 40, times: null, from_year: null }, { who: 'eu', over: 'day', value: 50, times: 18, from_year: 2030 }, { who: 'eu', over: 'year', value: 20, times: null, from_year: 2030 }],
+    o3: [{ who: 'eu', over: 'eight_hours', value: 120, times: 25, from_year: null }, { who: 'eu', over: 'hour', value: 180, times: null, from_year: null }],
+  },
+  no2: [gasAt(4, 'Crossroads', 28, { by_hour: { work: flat(40), off: flat(15) }, year_mean: 22 }), gasAt(5, 'Mill', 12, { official: false, closed: true })],
+  o3: [gasAt(4, 'Crossroads', null, { highest_8h: 131 })],
+}; // prettier-ignore
+
+test('gases: the values beside their limits, workdays beside days off, and what is not public', async () => {
+  show(<AirAndNoise />, { ...DATA, gases: GASES });
+  const gases = await screen.findByRole('region', { name: 'Gases' });
+  expect(within(gases).getByText('28 µg/m³ in 24 hours')).toBeVisible();
+  expect(gases).toHaveTextContent('mean of 2025: 22 µg/m³');
+  expect(gases).toHaveTextContent('EU limits in force: 200 µg/m³ in an hour, which may be exceeded in 18 hours a year, and 40 µg/m³ as the mean of a year.');
+  expect(within(gases).getByText('not a station of the state network, not public')).toBeVisible();
+  expect(within(gases).getByText('7–8 h: workday 40 µg/m³, day off 15 µg/m³')).toBeInTheDocument();
+  expect(gases).toHaveTextContent('Ozone is measured here too (Crossroads)');
+  expect(gases).not.toHaveTextContent('131');
+});
+
+test('ozone in the warm half of the year, and no section without a station', async () => {
+  const { unmount } = show(<AirAndNoise />, { ...DATA, gases: { ...GASES, ozone_season: true } });
+  expect(await screen.findByText('highest mean of eight hours in the last 24: 131 µg/m³')).toBeVisible();
+  unmount();
+  show(<AirAndNoise />, DATA);
+  expect(await screen.findByRole('region', { name: 'Noise' })).toBeVisible();
+  expect(screen.queryByRole('region', { name: 'Gases' })).toBeNull();
+});
+
+test('the sentence tells of a gas above its value, and of little of it only where there is no dust', async () => {
+  expect(mostNo2(GASES)).toMatchObject({ value: 28, limit: 25 });
+  expect(mostNo2({ ...GASES, no2: [gasAt(6, 'Beyond', 90, { own: false })] })).toBeNull();
+  expect(highOzone(GASES)).toBeNull(); // not its season
+  expect(highOzone({ ...GASES, ozone_season: true })).toMatchObject({ value: 131, over: 'eight_hours' });
+  const { unmount } = show(<Sentence />, { ...DATA, places: [place(1, 'Square', { pm2_5: dust(6) })], gases: GASES });
+  const said = await screen.findByText(/^Little dust.*Nitrogen dioxide is above WHO's value/);
+  expect(said).toHaveAttribute('data-tone', 'warning');
+  unmount();
+  show(<Sentence />, { ...DATA, places: [], noise: [], gases: { ...GASES, no2: [gasAt(5, 'Mill', 12)] } });
+  expect(await screen.findByText(/^Nitrogen dioxide is below WHO's value for a day, 25 µg\/m³/)).toHaveAttribute('data-tone', 'ok');
 });
 
 test('the other dust has its own places and limits', async () => {

@@ -2243,7 +2243,9 @@ export interface paths {
          * @description Dust at the places the caller may see: the newest hour, the last 24 hours, the last 14 days, by the hour of the
          *     day, and in calm air and in an inversion against the other hours, over the last 28 days. Beside them the nearest
          *     official station, with its years by weekday and heating season, and the noise of the last 28 days. Small sensors
-         *     are no official measurement. What there is too little of is null. Empty lists: nothing of it is measured there.
+         *     are no official measurement. ``gases``: nitrogen dioxide and ozone, only when a station in the municipality itself
+         *     measures one of them; the hours of now go on from those of the archive of the same station. What there is too
+         *     little of is null. Empty lists: nothing of it is measured there.
          */
         get: operations["air_and_noise_api_v1_org__slug__boards_air_noise_get"];
         put?: never;
@@ -3335,6 +3337,8 @@ export interface components {
              * @default []
              */
             attribution: components["schemas"]["Credit"][];
+            /** @description Null: no station in the municipality measures one. */
+            gases?: components["schemas"]["Gases"] | null;
             /**
              * Heights
              * @description Metres above the sea of the thermometers that tell of an inversion.
@@ -5833,6 +5837,12 @@ export interface components {
              */
             value: (number | null)[];
         };
+        /** DayKinds */
+        DayKinds: {
+            /** @description Saturdays, Sundays and holidays. */
+            off?: components["schemas"]["ByHour"] | null;
+            work?: components["schemas"]["ByHour"] | null;
+        };
         /** DayValue */
         DayValue: {
             /**
@@ -7545,6 +7555,111 @@ export interface components {
              * @description The time the value is for, labelled as the series' own values are.
              */
             ts: string;
+        };
+        /** GasLimit */
+        GasLimit: {
+            /**
+             * From Year
+             * @description Not in force before this year.
+             */
+            from_year?: number | null;
+            /**
+             * Over
+             * @enum {string}
+             */
+            over: "hour" | "eight_hours" | "day" | "year";
+            /**
+             * Times
+             * @description May be exceeded so often a year.
+             */
+            times?: number | null;
+            /**
+             * Value
+             * @description µg/m³
+             */
+            value: number;
+            /**
+             * Who
+             * @enum {string}
+             */
+            who: "eu" | "who";
+        };
+        /** GasPlace */
+        GasPlace: {
+            /** @description The usual course of a day, over the last 28 days. */
+            by_hour: components["schemas"]["DayKinds"];
+            /**
+             * Closed
+             * @description Not public: shown to this reader by their rights.
+             */
+            closed: boolean;
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * Highest 8H
+             * @description Highest mean of eight hours that ended in the last 24.
+             */
+            highest_8h?: number | null;
+            /**
+             * Last 24H
+             * @description Mean of the last 24 hours; null when more than six are missing.
+             */
+            last_24h?: number | null;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name: string;
+            /** Official */
+            official: boolean;
+            /**
+             * Own
+             * @description In the municipality itself.
+             */
+            own: boolean;
+            /**
+             * Series Id
+             * @description The series that goes on longest.
+             */
+            series_id: number;
+            /**
+             * Ts
+             * Format: date-time
+             * @description Start of the newest hour.
+             */
+            ts: string;
+            /**
+             * Value
+             * @description Its mean, µg/m³; null when it is older than six hours.
+             */
+            value?: number | null;
+            /**
+             * Year Mean
+             * @description NO2: mean of `year`; null with fewer than 310 days.
+             */
+            year_mean?: number | null;
+        };
+        /** Gases */
+        Gases: {
+            /** Limits */
+            limits: {
+                [key: string]: components["schemas"]["GasLimit"][];
+            };
+            /** No2 */
+            no2: components["schemas"]["GasPlace"][];
+            /** O3 */
+            o3: components["schemas"]["GasPlace"][];
+            /**
+             * Ozone Season
+             * @description April to September: outside it ozone stays low.
+             */
+            ozone_season: boolean;
+            /**
+             * Year
+             * @description The last whole year.
+             */
+            year: number;
         };
         /** Gauge */
         Gauge: {

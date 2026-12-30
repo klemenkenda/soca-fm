@@ -3,7 +3,7 @@
 // (Running a saved scenario waits for plan 14.)
 import { expect, test, type Page } from '@playwright/test';
 
-import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, assistant, assistedAlerts, board, city, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, org, people, power, radiation, READER, refusedOn, rivers, riverWater, roadBreaks, scenarios, serveApi, silentSource, sunPrice } from './api';
+import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, assistant, assistedAlerts, board, city, cityAir, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, org, people, power, radiation, READER, refusedOn, rivers, riverWater, roadBreaks, scenarios, serveApi, silentSource, sunPrice } from './api';
 import { area } from './area';
 
 // whatever a test answers itself: a page must not ask for what the real API refuses
@@ -3132,4 +3132,23 @@ for (const width of [1280, 390])
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     expect(api.unexpected).toEqual([]);
     await page.screenshot({ path: info.outputPath(`city-traffic-${width}.png`), fullPage: true });
+  });
+
+for (const width of [1280, 390])
+  test(`the air of a city at ${width} pixels: nitrogen dioxide on workdays and days off, and ozone`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    const api = await serveApi(page, cityAir(answers(READER)));
+    await page.goto('/org/example/dashboards/air-noise');
+    await expect(page.getByText(/^Little dust.*Nitrogen dioxide is above WHO's value/)).toBeVisible();
+    const gases = page.getByRole('region', { name: 'Gases' });
+    await expect(gases.getByText('28 µg/m³ in 24 hours')).toBeVisible();
+    await expect(gases.getByText('not a station of the state network, not public').first()).toBeVisible();
+    await expect(gases).toContainText('highest mean of eight hours in the last 24: 96 µg/m³');
+    const hour = gases.getByRole('list', { name: /^Crossroads/ }).getByRole('listitem').nth(7);
+    await expect(hour).toContainText('7–8 h: workday 50 µg/m³, day off 23 µg/m³');
+    await hour.hover();
+    await expect(gases.getByText('7–8 h: workday 50 µg/m³, day off 23 µg/m³').last()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    expect(api.unexpected).toEqual([]);
+    await page.screenshot({ path: info.outputPath(`city-air-${width}.png`), fullPage: true });
   });

@@ -84,6 +84,44 @@ class DustLimit(Model):
     from_year: int | None = Field(None, description="Not in force before this year.")
 
 
+class DayKinds(Model):
+    work: ByHour | None = None
+    off: ByHour | None = Field(None, description="Saturdays, Sundays and holidays.")
+
+
+class GasPlace(Model):
+    entity_id: int
+    name: str
+    lon: float
+    lat: float
+    series_id: int = Field(description="The series that goes on longest.")
+    own: bool = Field(description="In the municipality itself.")
+    official: bool
+    closed: bool = Field(description="Not public: shown to this reader by their rights.")
+    ts: dt.datetime = Field(description="Start of the newest hour.")
+    value: float | None = Field(None, description="Its mean, µg/m³; null when it is older than six hours.")
+    last_24h: float | None = Field(None, description="Mean of the last 24 hours; null when more than six are missing.")
+    highest_8h: float | None = Field(None, description="Highest mean of eight hours that ended in the last 24.")
+    by_hour: DayKinds = Field(description="The usual course of a day, over the last 28 days.")
+    year_mean: float | None = Field(None, description="NO2: mean of `year`; null with fewer than 310 days.")
+
+
+class GasLimit(Model):
+    who: Literal["eu", "who"]
+    over: Literal["hour", "eight_hours", "day", "year"]
+    value: float = Field(description="µg/m³")
+    times: int | None = Field(None, description="May be exceeded so often a year.")
+    from_year: int | None = Field(None, description="Not in force before this year.")
+
+
+class Gases(Model):
+    limits: dict[Literal["no2", "o3"], list[GasLimit]]
+    year: int = Field(description="The last whole year.")
+    ozone_season: bool = Field(description="April to September: outside it ozone stays low.")
+    no2: list[GasPlace]
+    o3: list[GasPlace]
+
+
 class AirNoise(Model):
     at: dt.datetime
     area: Literal["own", "around"]
@@ -92,6 +130,7 @@ class AirNoise(Model):
     official: AirPlace | None = Field(None, description="The nearest official station, wherever it is.")
     inversion_now: bool | None = Field(None, description="Null: not known.")
     heights: list[int] = Field(description="Metres above the sea of the thermometers that tell of an inversion.")
+    gases: Gases | None = Field(None, description="Null: no station in the municipality measures one.")
     noise: list[NoisePlace]
     attribution: list[Credit] = []
 

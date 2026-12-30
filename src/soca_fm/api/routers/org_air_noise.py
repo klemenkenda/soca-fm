@@ -36,7 +36,9 @@ def air_and_noise(
     """Dust at the places the caller may see: the newest hour, the last 24 hours, the last 14 days, by the hour of the
     day, and in calm air and in an inversion against the other hours, over the last 28 days. Beside them the nearest
     official station, with its years by weekday and heating season, and the noise of the last 28 days. Small sensors
-    are no official measurement. What there is too little of is null. Empty lists: nothing of it is measured there."""
+    are no official measurement. ``gases``: nitrogen dioxide and ozone, only when a station in the municipality itself
+    measures one of them; the hours of now go on from those of the archive of the same station. What there is too
+    little of is null. Empty lists: nothing of it is measured there."""
     row = _found(db, access, slug)
     own = row["municipality_id"]
     towns = [own, *(row["neighbour_ids"] if area == "around" else [])]
@@ -49,13 +51,13 @@ def air_and_noise(
     warmth = queries.thermometers(conn, access, own)
     here = queries.inside(conn, access, sorted({r["entity_id"] for r in local}), own)
 
-    def values(rows: list[dict[str, Any]], since: Any, resolution: str | None = None) -> pd.DataFrame:
-        return read.read_series([r["series_id"] for r in rows], since, now, access=access, resolution=resolution, conn=conn)  # fmt: skip
+    def values(rows: list[dict[str, Any]], since: Any, resolution: str | None = None, until: Any = now) -> pd.DataFrame:
+        return read.read_series([r["series_id"] for r in rows], since, until, access=access, resolution=resolution, conn=conn)  # fmt: skip
 
     # of now and by the hour: what comes at least hourly; finer values as means of the hour
     quick = [r for r in {r["series_id"]: r for r in (*local, *station, *warmth)}.values() if r["period_s"] <= HOUR]
     quick = [r for r in quick if r["quantity"] != "noise_level"]
-    ends = {r["series_id"] for r in quick if r["time_label"] == "end" and r["period_s"] == HOUR}
+    ends = {r["series_id"] for r in quick if r["time_label"] == "period_end" and r["period_s"] == HOUR}
     whole = [r for r in quick if r["period_s"] == HOUR]
     hours = air_noise.hourly(values(whole, start), ends)
     hours |= air_noise.hourly(values([r for r in quick if r["period_s"] != HOUR], start, "1h"), set())
@@ -112,6 +114,8 @@ def air_and_noise(
     if station and any(newest(station, q) for q in DUST):
         beside = place([*station, *(r for r in of.get(station[0]["entity_id"], []) if r["quantity"] == "wind_speed")], history, station[0]["entity_id"] in here)  # fmt: skip
 
+    gases, smelled = _gases(local, hours, values, here, now)
+
     loud = [r for r in local if r["period_s"] == DAY and r["variable"] in NOISE]
     levels: dict[int, dict[str, Any]] = {}
     sound = values(loud, start)
@@ -127,6 +131,7 @@ def air_and_noise(
         ]
     used = {r["source_id"] for rows in dusty.values() for r in rows if r["quantity"] in (*DUST, "wind_speed")}
     used |= {r["source_id"] for r in (*(station if beside else []), *loud, *(warmth if len(turned) else []))}
+    used |= smelled
     return _send(
         {
             "at": dt.datetime.now(dt.UTC),
@@ -138,10 +143,47 @@ def air_and_noise(
             if len(turned) and now - turned.index[-1] < pd.Timedelta(hours=4)
             else None,
             "heights": air_noise.telling([r["elevation_m"] for r in warmth]) if len(turned) else [],
+            "gases": gases,
             "noise": sorted(levels.values(), key=lambda p: (not p["own"], p["name"])),
             "attribution": credits(request, db, used),
         }
     )
+
+
+def _gases(
+    local: list[dict[str, Any]], hours: dict[int, pd.Series], values: Any, here: set[int], now: pd.Timestamp
+) -> tuple[dict[str, Any] | None, set[int]]:
+    """Nitrogen dioxide and ozone at each station, and the sources behind them. Series are taken as one only when they
+    are of the same station and quantity, hourly means, and official or closed alike."""
+    of: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
+    for r in local:
+        if r["quantity"] in air_noise.GASES and r["period_s"] == HOUR and r["series_id"] in hours:
+            of.setdefault((r["quantity"], r["entity_id"], r["official"], r["closed"]), []).append(r)
+    if not any(entity in here for _, entity, _, _ in of):
+        return None, set()
+    year = now.year - 1
+    no2 = [r for (quantity, *_), rows in of.items() if quantity == "no2" for r in rows]
+    start, end = (pd.Timestamp(year=y, month=1, day=1, tz=ZONE) for y in (year, year + 1))
+    history = values(no2, start, "1d", end)
+    found: dict[str, list[dict[str, Any]]] = {q: [] for q in air_noise.GASES}
+    for (quantity, entity, official, closed), rows in of.items():
+        newest = max(rows, key=lambda r: (hours[r["series_id"]].index[-1], -r["series_id"]))
+        found[quantity].append(
+            {
+                **{k: newest[k] for k in ("entity_id", "name", "lon", "lat", "series_id")},
+                "own": entity in here,
+                "official": official,
+                "closed": closed,
+                **air_noise.gas(air_noise.joined([hours[r["series_id"]] for r in rows]), now),
+                "year_mean": air_noise.year_mean(_days(rows, quantity, history), year) if quantity == "no2" else None,
+            }
+        )
+    return {
+        "limits": air_noise.GASES,
+        "year": year,
+        "ozone_season": now.month in air_noise.OZONE_MONTHS,
+        **{q: sorted(rows, key=lambda p: (not p["own"], p["name"])) for q, rows in found.items()},
+    }, {r["source_id"] for rows in of.values() for r in rows}
 
 
 def _days(rows: list[dict[str, Any]], quantity: str, history: pd.DataFrame) -> pd.Series:

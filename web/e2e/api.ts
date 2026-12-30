@@ -924,6 +924,32 @@ export function city(table: Record<string, Answer>): Record<string, Answer> {
   return table;
 }
 
+/** The air of a city: a dust sensor, stations of nitrogen dioxide, one of them not public, and ozone in summer. All invented. */
+export function cityAir(table: Record<string, Answer>): Record<string, Answer> {
+  org(table);
+  (table['GET /api/v1/org/example']!.body as { boards: string[] }).boards = ['air-noise'];
+  const ts = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000 - 3_600_000).toISOString();
+  const place = (i: number, name: string) => ({ entity_id: 400 + i, name, lon: 14.5, lat: 46.05, own: true });
+  const course = (rush: number) => ({ days: 9, means: Array.from({ length: 24 }, (_, h) => 15 + rush * (Math.exp(-((h - 7) ** 2) / 4) + Math.exp(-((h - 17) ** 2) / 6))) });
+  const station = (i: number, name: string, more: object) => ({ ...place(i, name), series_id: 800 + i, official: true, closed: false, ts, value: 31, last_24h: 28, highest_8h: 96, by_hour: { work: course(35), off: course(8) }, year_mean: 22, ...more });
+  const limit = (who: string, over: string, value: number, times: number | null = null, from_year: number | null = null) => ({ who, over, value, times, from_year });
+  const days = Array.from({ length: 14 }, (_, i) => ({ day: new Date(Date.now() - (14 - i) * 86_400_000).toISOString().slice(0, 10), value: 6 + i }));
+  table['GET /api/v1/org/example/boards/air-noise'] = {
+    body: {
+      at: ts, area: 'around', inversion_now: false, heights: [], noise: [], official: null, attribution: [{ ...CREDIT, attribution: 'Vir: Example' }],
+      limits: { pm10: [], pm2_5: [limit('eu', 'day', 25, null, 2030), limit('who', 'day', 15)].map(({ who, value, from_year }) => ({ who, value, from_year })) },
+      places: [{ ...place(1, 'Square'), official: false, pm10: null, wind: null, pm2_5: { series_id: 700, ts, value: 8, last_24h: 9, days, by_hour: null, calm: null, inversion: null, first: null, last: null, weekdays: null, seasons: null } }],
+      gases: {
+        year: 2025, ozone_season: true,
+        limits: { no2: [limit('who', 'day', 25), limit('eu', 'hour', 200, 18), limit('eu', 'year', 40), limit('eu', 'day', 50, 18, 2030), limit('eu', 'year', 20, null, 2030)], o3: [limit('eu', 'eight_hours', 120, 25), limit('eu', 'hour', 180)] },
+        no2: [station(2, 'Crossroads with a very long name of the street', {}), station(3, 'Mill', { official: false, closed: true, last_24h: 12, year_mean: null })],
+        o3: [station(4, 'Park', {})],
+      },
+    },
+  }; // prettier-ignore
+  return table;
+}
+
 /** The rivers with sensors in the water of one of them, and samples of past years. All invented. */
 export function riverWater(table: Record<string, Answer>): Record<string, Answer> {
   rivers(table);

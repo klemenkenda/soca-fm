@@ -39,6 +39,17 @@
 /* each name under its column */
 .week span { flex: 1 1 0; text-align: center; }
 
+.page h4 { margin: 18px 0 4px; font-size: 14px; }
+/* nitrogen dioxide on workdays and on days off: two lines, one of them dashed */
+.course { height: 150px; touch-action: pan-y; }
+.course svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.course path { fill: none; stroke: var(--cat-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.course path[data-line='off'] { stroke: var(--cat-2); stroke-dasharray: 6 5; }
+.read { min-height: 1.4em; margin: 0 0 4px; font-size: 13px; }
+.legend { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0; font-size: 13px; color: var(--muted); }
+.legend span::before { content: ''; display: inline-block; width: 18px; margin-right: 6px; border-top: 2px solid var(--cat-1); vertical-align: 4px; }
+.legend span[data-line='off']::before { border-top: 2px dashed var(--cat-2); }
+
 .two { display: grid; gap: 8px; font-size: 13.5px; }
 .two li { display: grid; grid-template-columns: minmax(0, 130px) minmax(0, 1fr) 92px; gap: 10px; align-items: center; }
 .says { margin: 8px 0 0; font-size: 13.5px; }
@@ -49,6 +60,8 @@
 .level { display: flex; flex: 0 1 190px; flex-direction: column; font-size: 13.5px; }
 .level b { font-size: 19px; }
 
+.rows .plain { grid-template-columns: minmax(0, 220px) minmax(0, 1fr); }
+
 @media (max-width: 640px) {
-  .rows li { grid-template-columns: minmax(0, 1fr); }
+  .rows li, .rows .plain { grid-template-columns: minmax(0, 1fr); }
 }

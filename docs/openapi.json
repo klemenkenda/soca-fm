@@ -129,6 +129,17 @@
             "title": "Attribution",
             "type": "array"
           },
+          "gases": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Gases"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: no station in the municipality measures one."
+          },
           "heights": {
             "description": "Metres above the sea of the thermometers that tell of an inversion.",
             "items": {
@@ -6362,6 +6373,34 @@
         "title": "DataSeries",
         "type": "object"
       },
+      "DayKinds": {
+        "additionalProperties": false,
+        "properties": {
+          "off": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ByHour"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Saturdays, Sundays and holidays."
+          },
+          "work": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ByHour"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "DayKinds",
+        "type": "object"
+      },
       "DayValue": {
         "additionalProperties": false,
         "properties": {
@@ -10327,6 +10366,231 @@
           "ts"
         ],
         "title": "ForecastStep",
+        "type": "object"
+      },
+      "GasLimit": {
+        "additionalProperties": false,
+        "properties": {
+          "from_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Not in force before this year.",
+            "title": "From Year"
+          },
+          "over": {
+            "enum": [
+              "hour",
+              "eight_hours",
+              "day",
+              "year"
+            ],
+            "title": "Over",
+            "type": "string"
+          },
+          "times": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "May be exceeded so often a year.",
+            "title": "Times"
+          },
+          "value": {
+            "description": "µg/m³",
+            "title": "Value",
+            "type": "number"
+          },
+          "who": {
+            "enum": [
+              "eu",
+              "who"
+            ],
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "who",
+          "over",
+          "value"
+        ],
+        "title": "GasLimit",
+        "type": "object"
+      },
+      "GasPlace": {
+        "additionalProperties": false,
+        "properties": {
+          "by_hour": {
+            "$ref": "#/components/schemas/DayKinds",
+            "description": "The usual course of a day, over the last 28 days."
+          },
+          "closed": {
+            "description": "Not public: shown to this reader by their rights.",
+            "title": "Closed",
+            "type": "boolean"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "highest_8h": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Highest mean of eight hours that ended in the last 24.",
+            "title": "Highest 8H"
+          },
+          "last_24h": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mean of the last 24 hours; null when more than six are missing.",
+            "title": "Last 24H"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "official": {
+            "title": "Official",
+            "type": "boolean"
+          },
+          "own": {
+            "description": "In the municipality itself.",
+            "title": "Own",
+            "type": "boolean"
+          },
+          "series_id": {
+            "description": "The series that goes on longest.",
+            "title": "Series Id",
+            "type": "integer"
+          },
+          "ts": {
+            "description": "Start of the newest hour.",
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its mean, µg/m³; null when it is older than six hours.",
+            "title": "Value"
+          },
+          "year_mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "NO2: mean of `year`; null with fewer than 310 days.",
+            "title": "Year Mean"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "lon",
+          "lat",
+          "series_id",
+          "own",
+          "official",
+          "closed",
+          "ts",
+          "by_hour"
+        ],
+        "title": "GasPlace",
+        "type": "object"
+      },
+      "Gases": {
+        "additionalProperties": false,
+        "properties": {
+          "limits": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/GasLimit"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "enum": [
+                "no2",
+                "o3"
+              ]
+            },
+            "title": "Limits",
+            "type": "object"
+          },
+          "no2": {
+            "items": {
+              "$ref": "#/components/schemas/GasPlace"
+            },
+            "title": "No2",
+            "type": "array"
+          },
+          "o3": {
+            "items": {
+              "$ref": "#/components/schemas/GasPlace"
+            },
+            "title": "O3",
+            "type": "array"
+          },
+          "ozone_season": {
+            "description": "April to September: outside it ozone stays low.",
+            "title": "Ozone Season",
+            "type": "boolean"
+          },
+          "year": {
+            "description": "The last whole year.",
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "limits",
+          "year",
+          "ozone_season",
+          "no2",
+          "o3"
+        ],
+        "title": "Gases",
         "type": "object"
       },
       "Gauge": {
@@ -38546,7 +38810,7 @@
     },
     "/api/v1/org/{slug}/boards/air-noise": {
       "get": {
-        "description": "Dust at the places the caller may see: the newest hour, the last 24 hours, the last 14 days, by the hour of the\nday, and in calm air and in an inversion against the other hours, over the last 28 days. Beside them the nearest\nofficial station, with its years by weekday and heating season, and the noise of the last 28 days. Small sensors\nare no official measurement. What there is too little of is null. Empty lists: nothing of it is measured there.",
+        "description": "Dust at the places the caller may see: the newest hour, the last 24 hours, the last 14 days, by the hour of the\nday, and in calm air and in an inversion against the other hours, over the last 28 days. Beside them the nearest\nofficial station, with its years by weekday and heating season, and the noise of the last 28 days. Small sensors\nare no official measurement. ``gases``: nitrogen dioxide and ozone, only when a station in the municipality itself\nmeasures one of them; the hours of now go on from those of the archive of the same station. What there is too\nlittle of is null. Empty lists: nothing of it is measured there.",
         "operationId": "air_and_noise_api_v1_org__slug__boards_air_noise_get",
         "parameters": [
           {

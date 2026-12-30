@@ -14,6 +14,7 @@ import org from '../../org.module.css';
 import { sharedTime, spanOf } from '../hours';
 import { Columns } from './Columns';
 import { having, picturedOf, placesOf, QUANTITIES, useAirNoise, verdict, whoOf, type AirNoise, type AirPlace, type Found, type Quantity } from './data';
+import { Gases } from './Gases';
 import { dustOf, levelOf } from './useNow';
 import css from './air.module.css';
 import './words';
@@ -68,6 +69,7 @@ function Board({ data }: { data: AirNoise }) {
           <Years found={found} shown={shown} />
         </>
       )}
+      {data.gases && <Gases gases={data.gases} />}
       <Noise data={data} />
       <Attribution credits={data.attribution} />
     </div>
