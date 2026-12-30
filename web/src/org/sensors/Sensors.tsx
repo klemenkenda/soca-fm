@@ -66,6 +66,7 @@ function Card({ station, chosen, alertsShown, now }: { station: Station; chosen:
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const nameOf = useNameOf();
+  const [open, setOpen] = useState(false);
   const lack = lacking(station);
   const alerts = alertsShown ? station.series.flatMap((s) => s.alerts) : [];
   const count = station.series.length;
