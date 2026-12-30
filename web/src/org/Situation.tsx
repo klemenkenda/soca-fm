@@ -204,9 +204,19 @@ function Ahead({ waters, expected }: { waters: Map<number, Water>; expected: { i
         })}
       </ul>
       {query.isPending ? <p>{t('state.loading')}</p> : rows.length + expected.length === 0 && <p>{t(query.isError ? 'org.overview.partMissing' : 'org.forecasts.none')}</p>}
-      {rows.length > 0 && <small>{t('org.board.flowNote')}</small>}
+      {rows.length > 0 && (
+        <small>
+          {t('org.board.flowNote')} {marks.size > 0 && t('org.board.barNote')}
+        </small>
+      )}
     </section>
   );
+}
+
+/** Said where a number is of the neighbours too. */
+function Around() {
+  const { t } = useTranslation();
+  return useOrg().neighbours.length > 0 && <small>{t('org.board.around')}</small>;
 }
 
 function LastDays({ events, pending, failed }: { events: EventItem[]; pending: boolean; failed: boolean }) {
@@ -221,7 +231,9 @@ function LastDays({ events, pending, failed }: { events: EventItem[]; pending: b
   rows.sort((a, b) => Date.parse(b.last.t_start) - Date.parse(a.last.t_start));
   return (
     <section className={css.part} aria-label={t('org.board.week')}>
-      <h2>{t('org.board.week')}</h2>
+      <h2>
+        {t('org.board.week')} <Around />
+      </h2>
       <ul className={css.rows}>
         {rows.slice(0, MOST).map(({ group, n, last }) => (
           <li key={group}>
@@ -249,12 +261,14 @@ function Working({ stations, pending }: { stations: { entity_id: number; name: s
   if (pending || stations.length === 0) return null;
   return (
     <section className={css.part} aria-label={t('org.board.sensors')}>
-      <h2>{t('org.board.sensors')}</h2>
+      <h2>
+        {t('org.board.sensors')} <Around />
+      </h2>
       <p>
         <span className={css.big}>{formatNumber(well, lang)}</span> {t('org.board.sending', { count: stations.length })}
       </p>
-      <span className={css.meter} style={{ display: 'block' }} aria-hidden="true">
-        <span style={{ width: `${(well / stations.length) * 100}%`, '--tone': silent.length > 0 ? 'var(--state-warning)' : 'var(--emerald)' } as CSSProperties} />
+      <span className={css.meter} style={{ display: 'block', background: silent.length > 0 ? 'var(--state-warning)' : undefined }} aria-hidden="true">
+        <span style={{ width: `${(well / stations.length) * 100}%`, '--tone': 'var(--emerald)' } as CSSProperties} />
       </span>
       {silent.length > 0 && <small>{t('org.board.silent', { names, more: silent.length > 3 ? ` +${silent.length - 3}` : '' })}</small>}
     </section>

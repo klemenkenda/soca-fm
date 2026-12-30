@@ -59,7 +59,9 @@ test('what needs a look comes first, with what is missing, since when and whose 
   expect(within(list).getByText('1 of 2 measurements does not come: Humidity')).toBeVisible();
   expect(within(list).getByText(/^No values, since/)).toBeVisible();
   expect(within(list).getAllByText(/Example owner/)).toHaveLength(3);
-  expect(within(list).getAllByText('97 %').length).toBeGreaterThan(0); // never rounded up to more than came
+  expect(within(list).queryByText('97 %')).toBeNull();
+  await userEvent.click(within(list).getByText('2 measurements'));
+  expect((await within(list).findAllByText('97 %')).length).toBeGreaterThan(0); // never rounded up to more than came
 });
 
 test('a state chosen above leaves only its places', async () => {

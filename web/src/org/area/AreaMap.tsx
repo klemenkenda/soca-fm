@@ -108,7 +108,7 @@ export function AreaMap({ items, label }: { items: Item[]; label: string }) {
 
   return (
     <div className={css.area}>
-      <LeafletMap base={base.data} dots={NONE} cells={NONE} cellDeg={0.05} selected={null} basemap="osm" dark={theme === 'dark'} onPick={nothing} onMap={setMap} label={label} focus={focus} />
+      <LeafletMap base={base.data} dots={NONE} cells={NONE} cellDeg={0.05} selected={null} basemap="terrain" dark={theme === 'dark'} onPick={nothing} onMap={setMap} label={label} focus={focus} />
       <div ref={over} className={css.over} data-moving={moving || undefined}>
         <svg className={css.names} width={w} height={h} aria-hidden="true">
           {names.map((n) => (

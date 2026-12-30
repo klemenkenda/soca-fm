@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: The first page and the board of a portal, looked over with real data (code)
+
+- An official warning counts for a municipality when its region holds the middle of it: in `/events` with `municipality`, and on the maps of a portal. Before, a region that only cut the border counted too, so the pages of a portal did not agree.
+- The board stands on the terrain map: OpenStreetMap draws its mountain peaks in the orange of our weather stations. It says what its bars mean and which numbers are with the neighbours.
+- First page: the sources of the rivers once, the time of a gauge upstream once, no name of a neighbour that the station's name says already, and at most 12 places to a card until more are asked for.
+- Sensors: the table of a place is made when it is opened, for a city with over a thousand measurements.
+- To deploy: pull, `jobs restart api`, build the web.
+
 ## 2026-12-30: Safety and outages, a dashboard of a portal; times said once (code, D-237)
 
 - New: `GET /org/{slug}/boards/safety` and the page `web/src/org/boards/safety`: what goes on and is announced (official warnings, power cuts, interventions), the interventions of the 112 system by year, kind and month, per 1,000 inhabitants beside the neighbours, the road accidents of the police since 2009, and the earthquakes located there.

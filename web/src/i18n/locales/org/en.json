@@ -36,7 +36,9 @@
     "noStations": "We follow no station here yet.",
     "since": "since {{time}}",
     "more_one": "And {{count}} more.",
-    "more_other": "And {{count}} more."
+    "more_other": "And {{count}} more.",
+    "showMore_one": "Show {{count}} more",
+    "showMore_other": "Show {{count}} more"
   },
   "forecasts": {
     "lead": "Forecasts for places here. The lines ahead are worked out by a model, not measured; the band shows how far off it may be.",
@@ -101,7 +103,9 @@
       "calm": "Rivers calm",
       "unknown": "Rivers not rising"
     },
-    "back": "Back to the overview"
+    "back": "Back to the overview",
+    "around": "with the neighbours",
+    "barNote": "Bar: how much of ARSO's first high-water mark that is."
   },
   "happening": {
     "ahead": "Now and ahead",
