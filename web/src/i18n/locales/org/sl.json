@@ -42,10 +42,6 @@
     "more_few": "In še {{count}}.",
     "more_other": "In še {{count}}."
   },
-  "situation": {
-    "lead": "Kaj se zdaj dogaja tukaj. Tega, kar je drugje, na tem zemljevidu ni.",
-    "calm": "Tu se zdaj nič ne dogaja."
-  },
   "forecasts": {
     "lead": "Napovedi za tukajšnje kraje. Črte naprej je izračunal model, niso izmerjene; pas pokaže, za koliko se lahko zmoti.",
     "none": "Za tukajšnje kraje še ni napovedi.",
@@ -55,5 +51,60 @@
   "dashboards": {
     "lead": "Nadzorne plošče, izbrane za to občino.",
     "none": "Nobena nadzorna plošča še ni izbrana."
+  },
+  "area": {
+    "from": "iz: {{name}}",
+    "usually": "običajno {{n}} h do {{to}}",
+    "silent": "ne pošilja",
+    "way": {
+      "up": "narašča",
+      "down": "upada",
+      "still": "se ne spreminja"
+    },
+    "quantity": {
+      "discharge": "pretok",
+      "water_level": "vodostaj",
+      "water_temperature": "temperatura vode",
+      "water_oxygen": "kisik v vodi",
+      "air_temperature": "temperatura",
+      "wind_speed": "veter",
+      "pm10": "PM10",
+      "pm2_5": "PM2,5",
+      "noise_level": "hrup",
+      "traffic_flow": "promet",
+      "vehicle_speed": "hitrost",
+      "groundwater_level_rel_surface": "podtalnica"
+    }
+  },
+  "board": {
+    "full": "Čez ves zaslon",
+    "map": "Zemljevid stanja: {{name}}",
+    "ahead": "Kaj prihaja",
+    "week": "Zadnjih 7 dni",
+    "nothing": "V zadnjih 7 dneh ni bilo dogodkov.",
+    "last": "zadnji: {{time}}",
+    "sensors": "Senzorji",
+    "sending_one": "od {{count}} merilnega mesta pošilja podatke",
+    "sending_two": "od {{count}} merilnih mest pošilja podatke",
+    "sending_few": "od {{count}} merilnih mest pošilja podatke",
+    "sending_other": "od {{count}} merilnih mest pošilja podatke",
+    "silent": "Ne pošiljajo: {{names}}{{more}}",
+    "ofMark": "{{share}} % prve visokovodne vrednosti",
+    "flowNote": "Pretok zdaj in najvišji v napovedi modela; ni uradna napoved.",
+    "official": "ARSO: {{hazard}}, {{severity}}",
+    "warningFrom": "opozorilo ({{hazard}}) od {{from}}",
+    "warningNow": "velja opozorilo ({{hazard}})",
+    "cuts_one": "{{count}} izklop elektrike",
+    "cuts_two": "{{count}} izklopa elektrike",
+    "cuts_few": "{{count}} izklopi elektrike",
+    "cuts_other": "{{count}} izklopov elektrike",
+    "rivers": {
+      "none": "Z rek ni podatkov",
+      "high": "Visoka voda: {{places}}",
+      "rising": "Voda narašča: {{places}}",
+      "calm": "Reke so mirne",
+      "unknown": "Reke ne naraščajo"
+    },
+    "back": "Nazaj na pregled"
   }
 }

@@ -15,44 +15,6 @@ export const unproject = (x: number, y: number): [number, number] => [BOX.west +
 export const inBox = (lon: number, lat: number) =>
   lon >= BOX.west && lon <= BOX.east && lat >= BOX.south && lat <= BOX.north;
 
-/** What of the country a drawing shows, and in how many units: names and icons are measured in them. */
-export interface View {
-  width: number;
-  height: number;
-  project: typeof project;
-  unproject: typeof unproject;
-  shows: typeof inBox;
-  /** What of the paths (`pathOf`) is seen, for the viewBox of the SVG. */
-  viewBox: string;
-  /** How many units one unit of the paths is. */
-  zoom: number;
-}
-export const COUNTRY: View = { width: WIDTH, height: HEIGHT, project, unproject, shows: inBox, viewBox: `0 0 ${WIDTH} ${HEIGHT}`, zoom: 1 };
-
-/** A part of the country (west, south, east, north), with a little room around it. Fewer units across make names and icons larger. */
-export function viewOf([west, south, east, north]: readonly [number, number, number, number], width = WIDTH): View {
-  const [left, top] = project(west, north);
-  const [right, bottom] = project(east, south);
-  const room = 0.05 * Math.max(right - left, bottom - top);
-  const [x0, y0, w, h] = [left - room, top - room, right - left + 2 * room, bottom - top + 2 * room];
-  const zoom = width / w;
-  return {
-    width,
-    height: h * zoom,
-    zoom,
-    viewBox: [x0, y0, w, h].map((v) => v.toFixed(2)).join(' '),
-    project: (lon, lat) => {
-      const [x, y] = project(lon, lat);
-      return [(x - x0) * zoom, (y - y0) * zoom];
-    },
-    unproject: (x, y) => unproject(x0 + x / zoom, y0 + y / zoom),
-    shows: (lon, lat) => {
-      const [x, y] = project(lon, lat);
-      return x >= x0 && x <= x0 + w && y >= y0 && y <= y0 + h;
-    },
-  };
-}
-
 type Position = number[];
 type Geometry = { [key: string]: unknown };
 

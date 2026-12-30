@@ -1,0 +1,75 @@
+/* The board of the municipality: its map with what stands on it, and what is said around it. All is measured in the
+   letters of the board (em), which follow the size of the screen. */
+.area { position: relative; min-width: 0; min-height: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); }
+.over { position: absolute; inset: 0; z-index: 460; pointer-events: none; overflow: hidden; transition: opacity 0.15s; }
+.over[data-moving] { opacity: 0; }
+.names { position: absolute; inset: 0; overflow: hidden; }
+.names text { fill: var(--muted); font-weight: 650; letter-spacing: 0.04em; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: var(--panel-solid); stroke-width: 0.28em; stroke-linejoin: round; }
+.lead { stroke: var(--fg); stroke-width: 1; stroke-opacity: 0.55; }
+.items { margin: 0; padding: 0; list-style: none; }
+.mark { position: absolute; display: block; pointer-events: auto; }
+.card { position: absolute; pointer-events: auto; }
+.card[data-off] { visibility: hidden; left: 0; top: 0; }
+
+.dot { display: block; box-sizing: border-box; width: 0.95em; height: 0.95em; border: 0.14em solid var(--panel-solid); border-radius: 50%; background: var(--tone, var(--dim)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 35%, transparent); }
+a.dot:focus-visible, .sign a:focus-visible, .value:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dot[data-small] { width: 0.72em; height: 0.72em; }
+.arrow { display: block; width: 2em; height: 2em; }
+.arrow path { fill: var(--field-water); stroke: var(--panel-solid); stroke-width: 1.4; }
+.sign { display: block; width: 1.7em; height: 1.7em; }
+.sign > * { display: block; width: 100%; height: 100%; }
+.sign [data-of] { box-shadow: 0 0 0 0.12em var(--panel-solid); }
+
+.value { display: block; padding: 0.22em 0.55em 0.28em; color: var(--fg); background: color-mix(in srgb, var(--panel-solid) 93%, transparent); border: 1px solid var(--line-strong); border-left: 0.28em solid var(--tone, var(--dim)); border-radius: 0.4em; box-shadow: 0 1px 4px rgb(0 0 0 / 0.16); line-height: 1.22; white-space: nowrap; font-variant-numeric: tabular-nums; }
+a.value:hover { text-decoration: none; border-color: var(--fg); }
+.value b { display: block; font-size: 0.8em; font-weight: 600; color: var(--muted); }
+.value strong { font-size: 1.18em; font-weight: 700; }
+.value span + span { margin-left: 0.55em; }
+.value small { display: block; font-size: 0.74em; color: var(--muted); }
+.value[data-silent] { color: var(--dim); }
+.trend { font-weight: 700; }
+.trend[data-way='up'] { color: var(--rose); }
+.trend[data-way='down'] { color: var(--emerald); }
+.trend[data-way='still'] { color: var(--muted); }
+.event { display: block; padding: 0.14em 0.5em; background: var(--panel-solid); border: 1px solid var(--line-strong); border-radius: 0.4em; font-size: 0.86em; white-space: nowrap; }
+.event small { color: var(--muted); }
+
+/* the board itself, over the whole window */
+.board { container-type: size; position: fixed; inset: 0; z-index: 900; color: var(--fg); background: var(--bg); }
+.fit { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 0.7em 0.8em; width: 100%; height: 100%; padding: 0.7em 0.9em 0.4em; font-size: clamp(13.5px, min(1.12cqw, 2.05cqh), 60px); }
+.back { display: flex; align-items: center; gap: 0.5em; color: var(--muted); font-weight: 600; }
+.back h1 { margin: 0; font-size: 1em; font-weight: 600; }
+.strip { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em 0.9em; min-width: 0; }
+.say { flex: 1 1 14em; margin: 0; font-size: 1.5em; font-weight: 650; line-height: 1.2; text-wrap: balance; }
+.warning { display: flex; align-items: center; gap: 0.6em; padding: 0.3em 0.8em 0.3em 0.4em; background: color-mix(in srgb, var(--tone) 20%, var(--panel-solid)); border: 0.12em solid var(--tone); border-radius: 0.6em; line-height: 1.25; }
+.warning[data-announced] { border-style: dashed; }
+.warning > span:first-child { flex: none; width: 2em; height: 2em; }
+.warning b { display: block; }
+.warning small { font-size: 0.86em; }
+.clock { font-size: 1.5em; font-weight: 650; font-variant-numeric: tabular-nums; }
+.full { padding: 0.35em 0.8em; font: inherit; font-size: 0.86em; color: var(--fg); background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius-s); cursor: pointer; }
+.board:fullscreen .full, .board:fullscreen .arrowBack { display: none; }
+.side { display: flex; flex-direction: column; gap: 0.7em; font-size: 0.87em; min-height: 0; overflow: hidden auto; scrollbar-width: thin; }
+.part { padding: 0.6em 0.95em 0.7em; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.part:last-child { flex: 1 0 auto; }
+.part h2 { margin: 0 0 0.45em; font-size: 0.88em; font-weight: 650; color: var(--muted); }
+.part p { margin: 0; }
+.rows { display: grid; gap: 0.5em; margin: 0; padding: 0; list-style: none; }
+.rows li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 0.9em; line-height: 1.3; }
+.rows small { color: var(--muted); font-size: 0.84em; }
+.rows b { font-variant-numeric: tabular-nums; }
+.rows .kind { display: flex; align-items: center; gap: 0.55em; }
+.rows .kind > :first-child { box-sizing: border-box; flex: none; width: 1.45em; height: 1.45em; }
+.meter { flex: 1 0 100%; height: 0.42em; margin-top: 0.15em; overflow: hidden; background: var(--chip); border-radius: 1em; }
+.meter > span { display: block; height: 100%; background: var(--tone); border-radius: 1em; }
+.big { font-size: 1.5em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.credits { grid-column: 1 / -1; max-height: 3.2em; overflow: auto; font-size: max(10.5px, 0.66em); }
+.credits p { margin: 0; }
+
+/* a phone: one below the other, and the page moves */
+@container (max-width: 760px) {
+  .fit { height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; font-size: 13.5px; }
+  .fit > .area { height: 62vh; }
+  .side { overflow: visible; }
+}
+@media (max-width: 760px) { .board { overflow: hidden auto; } }

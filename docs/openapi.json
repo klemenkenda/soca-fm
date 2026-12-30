@@ -16091,6 +16091,179 @@
         "title": "OrgSensors",
         "type": "object"
       },
+      "OrgSource": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution"
+          },
+          "citations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "last_ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest value or event there.",
+            "title": "Last Ts"
+          },
+          "licence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence"
+          },
+          "licence_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Url"
+          },
+          "measures": {
+            "description": "What it measures there.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Measures",
+            "type": "array"
+          },
+          "n_events": {
+            "description": "In the municipality and the neighbours, in the last two years.",
+            "title": "N Events",
+            "type": "integer"
+          },
+          "n_objects": {
+            "description": "Things there that come from its register, such as roads or buildings.",
+            "title": "N Objects",
+            "type": "integer"
+          },
+          "n_places": {
+            "description": "Places with measurements in the municipality.",
+            "title": "N Places",
+            "type": "integer"
+          },
+          "n_places_around": {
+            "description": "And in the neighbours.",
+            "title": "N Places Around",
+            "type": "integer"
+          },
+          "name": {
+            "description": "The identifier of the source.",
+            "title": "Name",
+            "type": "string"
+          },
+          "originals": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Original"
+            },
+            "title": "Originals",
+            "type": "array"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The owner.",
+            "title": "Publisher"
+          },
+          "reports": {
+            "description": "The kinds of events there in the last two years, the most frequent first.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Reports",
+            "type": "array"
+          },
+          "restricted": {
+            "description": "Not public: the caller sees it by a grant.",
+            "title": "Restricted",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "used_for": {
+            "description": "What the portal's pages draw from it whatever it has there.",
+            "items": {
+              "enum": [
+                "warnings",
+                "forecasts",
+                "map"
+              ],
+              "type": "string"
+            },
+            "title": "Used For",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "restricted",
+          "measures",
+          "reports",
+          "n_places",
+          "n_places_around",
+          "n_events",
+          "n_objects",
+          "used_for"
+        ],
+        "title": "OrgSource",
+        "type": "object"
+      },
+      "OrgSources": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrgSource"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "OrgSources",
+        "type": "object"
+      },
       "OrgTown": {
         "additionalProperties": false,
         "properties": {
@@ -36686,6 +36859,107 @@
           }
         },
         "summary": "Whether the sensors of a municipality work",
+        "tags": [
+          "org"
+        ]
+      }
+    },
+    "/api/v1/org/{slug}/sources": {
+      "get": {
+        "description": "The sources that the caller may see and that measure something in the municipality or its neighbours, report\nevents there or keep a register of what stands there; and those that the portal's pages draw from: official\nwarnings, forecasts for places there, and the map. What stopped more than two years ago is left out. Those that\nmeasure in the municipality come first, then in the neighbours, then the others.",
+        "operationId": "org_sources_api_v1_org__slug__sources_get",
+        "parameters": [
+          {
+            "description": "The portal's name in addresses.",
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "description": "The portal's name in addresses.",
+              "examples": [
+                "example"
+              ],
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$",
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgSources"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Whose the data of a portal are",
         "tags": [
           "org"
         ]

@@ -113,6 +113,48 @@ def sensors(conn: Conn, access: Access, ids: list[int], since: dt.date) -> list[
     return _rows(conn, query, {"towns": ids, "since": since, **_split()})
 
 
+def measured(conn: Conn, access: Access, ids: list[int]) -> list[Row]:
+    """Per source and quantity what is measured in these municipalities and had a value in the last two years
+    (``RECENT``): the places, and the time of the newest value."""
+    return _rows(
+        conn,
+        f"""SELECT s.source_id, q.name_en, q.name_sl, array_agg(DISTINCT e.entity_id) AS places,
+                   max(l.ts) FILTER (WHERE l.ts < now() + interval '3 hours') AS last_ts
+              FROM entity e JOIN series s ON s.entity_id = e.entity_id JOIN series_latest l ON l.series_id = s.series_id
+              LEFT JOIN quantity q ON q.quantity_id = s.quantity_id
+             WHERE {places_in_towns("e", access)} AND {existing("e")} AND e.type <> 'municipality' AND l.ts >= {RECENT}
+               AND s.kind = 'measured' AND {_IS_SERIES} AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}
+               AND {access.clause("e.access_class", place="e.entity_id")} GROUP BY 1, 2, 3 ORDER BY 1, 2""",
+        {"towns": ids},
+    )
+
+
+def registered(conn: Conn, access: Access, ids: list[int]) -> dict[str, int]:
+    """{name of a source: how many things in these municipalities are from its register}."""
+    rows = conn.execute(
+        f"""SELECT coalesce(e.attrs->'register'->>'source', split_part(e.attrs->>'origin', ':', 1)) AS source, count(*)
+              FROM entity e WHERE {places_in_towns("e", access)} AND {existing("e")} AND e.type <> 'municipality'
+               AND {access.clause("e.access_class", place="e.entity_id")} GROUP BY 1""",
+        {"towns": ids},
+    ).fetchall()
+    return {str(name): int(n) for name, n in rows if name}
+
+
+def terms(conn: Conn, access: Access, ids: list[int]) -> list[Row]:
+    """Whose these sources are and on what terms: those of them that the caller sees, or that a portal opens in its
+    area; the caller of this names one of the latter only for what it has there."""
+    opened = sorted({n for a in access.areas for n in a.sources})
+    return _rows(
+        conn,
+        f"""SELECT so.source_id, so.name, so.title, so.publisher, so.licence, so.licence_url, so.attribution,
+                  so.access_class <> 'public' AS restricted, coalesce(so.meta->'citations', '[]') AS citations,
+                  coalesce(so.meta->'originals', '[]') AS originals
+             FROM source so WHERE so.source_id = ANY(%(ids)s)
+              AND ({access.clause("so.access_class", "so.source_id")} OR so.source_id = ANY(%(opened)s))""",
+        {"ids": ids, "opened": opened},
+    )
+
+
 def delays(conn: Conn, source_ids: list[int], now: dt.datetime) -> dict[tuple[int, str], float]:
     """{(source, feed): how old in seconds its newest value usually is at most}: by the runs of the last week, else by
     the delay after the end of a day, for a feed that brings a day at once."""
@@ -135,4 +177,4 @@ def delays(conn: Conn, source_ids: list[int], now: dt.datetime) -> dict[tuple[in
     return out
 
 
-__all__ = ["delays", "emblem", "org", "orgs", "sensors", "towns"]
+__all__ = ["delays", "emblem", "measured", "org", "orgs", "registered", "sensors", "terms", "towns"]

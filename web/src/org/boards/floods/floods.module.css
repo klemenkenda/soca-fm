@@ -1,0 +1,81 @@
+/* The rivers of a municipality: scheme, waves, flood zones, past high waters. */
+.page { display: grid; gap: 20px; min-width: 0; }
+.page > * { min-width: 0; }
+.sentence { max-width: 76ch; margin: 0 0 18px; padding-left: 12px; border-left: 4px solid var(--field-water); font-size: 17px; line-height: 1.5; }
+.sentence[data-tone='warning'] { border-left-color: var(--state-warning); }
+.sentence[data-tone='critical'] { border-left-color: var(--rose); }
+.sentence small { color: var(--muted); font-size: 13px; }
+.lead { max-width: 76ch; margin: 0 0 14px; font-size: 14.5px; }
+.small, .state, .way { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+
+.scheme { display: grid; gap: 20px; overflow-wrap: anywhere; }
+.fork { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 34px; align-items: center; }
+.above { position: relative; display: grid; gap: 22px; }
+/* the bracket where the rivers meet */
+.above::after { content: ''; position: absolute; top: 25%; right: -18px; bottom: 25%; width: 12px; border: 3px solid var(--field-water); border-left: 0; border-radius: 0 10px 10px 0; }
+.stretch h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.stretch ol { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.gauge { padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--field-water); border-radius: var(--radius-s); background: var(--panel-2); }
+.gauge[data-level] { border-left-color: var(--state-warning); background: var(--warn-wash); }
+.gauge[data-level='3'] { border-left-color: var(--rose); background: var(--bad-wash); }
+.gauge[data-old] { border-left-color: var(--line-strong); }
+.gauge[data-old] .flow { color: var(--dim); }
+.gauge a { color: inherit; }
+.gauge > a { font-weight: 600; text-decoration: none; }
+.flow { margin: 4px 0 0; font-size: 22px; font-weight: 650; }
+.flow a { text-decoration: none; }
+.gauge a:hover { text-decoration: underline; }
+.trend { font-size: 13px; font-weight: 400; color: var(--muted); }
+.gauge[data-level] .state { font-weight: 600; color: var(--fg); }
+.way b { color: var(--fg); font-weight: 600; }
+
+.when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; font-size: 14px; }
+.when input { flex: 1 1 220px; min-width: 0; accent-color: var(--accent); }
+.when button { height: 30px; padding: 0 12px; font: inherit; font-size: 13.5px; color: var(--fg); background: var(--chip); border: 0; border-radius: 6px; cursor: pointer; }
+.when button:disabled { color: var(--dim); cursor: default; }
+.row { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 14px; margin: 0; padding: 8px 0; border-top: 1px solid var(--line); }
+.row figcaption { display: flex; flex-direction: column; min-width: 0; font-size: 13.5px; }
+.row small { color: var(--muted); font-size: 12px; }
+.reading { font-size: 17px; font-weight: 600; }
+.plot { position: relative; height: 92px; touch-action: pan-y; }
+.plot svg { display: block; width: 100%; height: 100%; }
+.plot path { vector-effect: non-scaling-stroke; fill: none; }
+.plot .day { stroke: var(--line); stroke-width: 1; }
+.plot .measured { stroke: var(--field-water); stroke-width: 2; stroke-linejoin: round; }
+.plot .coming { stroke: var(--field-water); stroke-width: 2; stroke-dasharray: 6 5; }
+.plot .band { fill: var(--field-water); fill-opacity: 0.16; }
+.plot .nowLine { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 3; }
+.plot .levelLine { stroke: var(--state-warning); stroke-width: 1.5; }
+.plot .levelLine[data-level='alarm'] { stroke: var(--rose); }
+.levelName { position: absolute; left: 4px; padding: 0 3px; background: var(--panel); }
+.cursor { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--fg); pointer-events: none; }
+.axis { position: relative; height: 20px; margin-left: 184px; font-size: 12px; color: var(--muted); }
+.axis span { position: absolute; padding-left: 3px; white-space: nowrap; }
+
+.zones { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 22px; margin-top: 14px; }
+.map { position: relative; height: 460px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-s); isolation: isolate; }
+.counts { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; }
+.counts dd { margin: 0; }
+.counts dd b { font-size: 20px; }
+.counts small { color: var(--muted); }
+
+.choose { font-size: 14px; }
+.past { display: grid; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
+.past li { display: grid; grid-template-columns: 110px minmax(0, 1fr) 90px; align-items: center; gap: 12px; font-size: 14px; }
+.past i { height: 12px; background: var(--field-water); border-radius: 0 4px 4px 0; }
+.past b { text-align: right; }
+
+@media (max-width: 900px) {
+  .fork { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .above::after { display: none; }
+  .zones { grid-template-columns: minmax(0, 1fr); }
+  .map { height: 360px; }
+}
+@media (max-width: 640px) {
+  .stretch ol { grid-auto-flow: row; }
+  .row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .row figcaption { flex-flow: row wrap; gap: 2px 10px; align-items: baseline; }
+  .axis { margin-left: 0; }
+  .axis span:nth-child(even) { display: none; }
+  .past li { grid-template-columns: 96px minmax(0, 1fr) 76px; gap: 8px; }
+}

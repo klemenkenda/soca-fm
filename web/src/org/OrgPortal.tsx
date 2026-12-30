@@ -78,18 +78,21 @@ function Portal({ slug }: { slug: string }) {
 function Pages({ answer }: { answer: OrgAnswer }) {
   const { t } = useTranslation();
   const me = useMe();
+  const { pathname } = useLocation();
   const org = useMemo(() => orgOf(answer), [answer]);
   const [wide, setWide] = useState(false); // holds from page to page
   const near = useMemo(() => (wide ? org : alone(org)), [org, wide]);
   const pages = pagesOf(answer.modules);
   const root = `/org/${encodeURIComponent(org.slug)}`;
   const site = `${t('app.name')} · ${org.name}`;
-  const draw = ({ path, label, tab, own, reach, Page }: OrgPage) => {
+  const at = pathname.slice(pathname.indexOf(`/org/`)).split('/').slice(3).join('/').replace(/\/$/, '');
+  const bare = pages.find((p) => p.bare && p.path === at);
+  const draw = ({ path, label, tab, reach, bare, Page }: OrgPage) => {
     const name = label ?? tab;
     return (
       <OrgContext value={reach ? near : org}>
         {name && <TabName name={path === '' ? null : t(name)} />}
-        {label && !own && (
+        {label && !bare && (
           <header className={css.head}>
             {path === '' && org.emblem && <img className={css.emblem} src={org.emblem.url} alt={org.emblem.alt} />}
             <h1>{path === '' ? org.name : t(label)}</h1>
@@ -109,6 +112,9 @@ function Pages({ answer }: { answer: OrgAnswer }) {
     <SiteName value={site}>
       {/* `/situation?event=` is the page of one event, which a portal does not have yet: not its board */}
       <Within root={root} paths={pages.map((p) => p.path).filter((p) => p !== 'situation')} closed={['catalogue', 'catalogue/sources/:name']}>
+        {bare ? (
+          <Suspense fallback={<Loading />}>{draw(bare)}</Suspense>
+        ) : (
         <Frame
           home={root}
           mark={org.emblem ? <img className={css.mark} src={org.emblem.url} alt="" /> : undefined}
@@ -133,6 +139,7 @@ function Pages({ answer }: { answer: OrgAnswer }) {
             </Suspense>
           </div>
         </Frame>
+        )}
       </Within>
     </SiteName>
   ); // prettier-ignore

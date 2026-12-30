@@ -3,7 +3,8 @@
 // (Running a saved scenario waits for plan 14.)
 import { expect, test, type Page } from '@playwright/test';
 
-import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, assistant, assistedAlerts, board, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, org, people, power, radiation, READER, refusedOn, roadBreaks, scenarios, serveApi, silentSource, sunPrice } from './api';
+import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, assistant, assistedAlerts, board, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, org, people, power, radiation, READER, refusedOn, rivers, roadBreaks, scenarios, serveApi, silentSource, sunPrice } from './api';
+import { area } from './area';
 
 // whatever a test answers itself: a page must not ask for what the real API refuses
 test.afterEach(({ page }) => expect(refusedOn(page)).toEqual([]));
@@ -2826,15 +2827,14 @@ for (const width of [1280, 390])
     };
     // the board: the two fires are in the municipality, what is in the others of the country is not on it
     await go('Situation board');
-    const marks = page.getByRole('list', { name: 'Warnings, events and risks' }).getByRole('listitem');
+    const marks = page.getByRole('list', { name: 'Map of the situation: Municipality of Example' }).getByRole('listitem');
     await expect(marks.filter({ hasText: 'fire' })).toHaveCount(1);
     await expect(marks.filter({ hasText: 'accident' })).toHaveCount(0);
-    const reach = page.getByRole('checkbox', { name: 'With the neighbouring municipalities' });
-    await expect(reach).not.toBeChecked();
-    await reach.check();
-    await expect(marks.filter({ hasText: 'fire' })).toHaveCount(1);
     await expect(page.getByRole('main')).toHaveCount(1);
+    await expect(pages).toHaveCount(0); // it fills the window: no menu, only a way back
     await fits();
+    await page.getByRole('link', { name: 'Back to the overview' }).click();
+    await expect(first).toBeVisible();
     await go('Forecasts');
     await expect(page.getByRole('region', { name: 'Rivers and streams now' })).toHaveCount(0); // the overview is gone
     await expect(page.getByRole('link', { name: 'A gauge at the upper bridge' })).toBeVisible();
@@ -2965,4 +2965,60 @@ for (const width of [1280, 390])
     await expect(page).toHaveTitle(/Municipality of Example/);
     await expect(page.getByRole('main').locator('a[href^="/entities/"], a[href^="/series/"], a[href^="/catalogue"]')).toHaveCount(0);
     await fits();
+  });
+
+for (const width of [1280, 390])
+  for (const dark of [false, true])
+    test(`the rivers of a municipality at ${width} pixels${dark ? ', dark' : ''}: the sentence, the scheme, the wave, what a flood would reach`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' });
+      const api = await serveApi(page, rivers(answers(READER)));
+      await page.route(/arcgisonline\.com|tile\.openstreetmap\.org/, (route) => route.abort());
+      await page.route('**/api/v1/tiles/floods/**', (route) => route.fulfill({ contentType: 'application/vnd.mapbox-vector-tile', body: floodTile() }));
+      await page.goto('/org/example/dashboards');
+      const card = page.getByRole('main').getByRole('listitem').first();
+      await expect(card).toContainText('No high water');
+      await card.getByRole('link', { name: 'Rivers and floods' }).click();
+      await expect(page).toHaveURL(/\/org\/example\/dashboards\/floods$/);
+      await expect(page.getByRole('heading', { level: 1, name: 'Rivers and floods' })).toBeVisible();
+      await expect(page.getByText(/^No high water: .* expects a rise at Lowest, to about .* above ARSO's first high-water level\./)).toBeVisible();
+      const scheme = page.getByRole('region', { name: 'The rivers now' });
+      await expect(scheme.getByRole('listitem')).toHaveCount(5);
+      await expect(scheme.getByText('usually 3.5 h')).toBeVisible();
+      const waves = page.getByRole('region', { name: 'The wave on its way' });
+      await expect(waves.getByRole('img')).toHaveCount(5);
+      await waves.getByRole('slider').press('ArrowLeft');
+      await waves.getByRole('button', { name: 'Now' }).click();
+      await expect(page.getByText('14.6 mm')).toBeVisible();
+      await expect(page.getByText('4.12 m below the ground')).toBeVisible();
+      const zones = page.getByRole('region', { name: 'What a flood would reach' });
+      await expect(zones.getByText('150', { exact: true })).toBeVisible();
+      await zones.getByRole('button', { name: '500-year' }).click();
+      await expect(zones.getByText('330', { exact: true })).toBeVisible();
+      await expect(zones.getByText('Fire station')).toBeVisible();
+      await expect(zones.getByText('Reservoir')).toHaveCount(0); // the water supply is for admins
+      await expect(page.getByRole('region', { name: 'The highest waters on record' }).getByRole('listitem')).toHaveCount(8);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      expect(api.unexpected).toEqual([]);
+      await page.screenshot({ path: info.outputPath(`rivers-${width}${dark ? '-dark' : ''}.png`), fullPage: true });
+    });
+
+for (const [name, width, height, calm] of [['laptop', 1512, 812, false], ['dark', 1512, 812, false], ['calm', 1920, 1080, true], ['wall', 2560, 1440, false], ['phone', 390, 844, false]] as const)
+  test(`the board of a portal, ${name}: the whole window, with the values at their places`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height });
+    if (name === 'dark') await page.addInitScript(() => localStorage.setItem('soca-dt.theme', 'dark'));
+    await serveApi(page, area(answers(READER), calm));
+    await page.goto('/org/example/situation');
+    const list = page.getByRole('list', { name: 'Map of the situation: Municipality of Example' });
+    await expect(list.getByRole('link', { name: /11\.6 m³\/s/ }).first()).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: calm ? 'Rivers calm.' : 'Water rising: Izmišljeno, warning (wind) from' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'What is coming' })).toContainText('188 m³/s');
+    await page.waitForTimeout(2000); // the ground comes from elsewhere
+    await page.screenshot({ path: info.outputPath(`board-${name}.png`), fullPage: name === 'phone' });
+    // no card lies over another
+    const boxes = await list.locator('[data-card]:not([data-off])').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON() as DOMRect));
+    expect(boxes.length).toBeGreaterThan(name === 'phone' ? 2 : 7);
+    for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).toBe(false);
+    if (name === 'phone') expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    else for (const part of ['What is coming', 'Last 7 days', 'Sensors']) await expect(page.getByRole('region', { name: part })).toBeInViewport({ ratio: 0.95 });
   });

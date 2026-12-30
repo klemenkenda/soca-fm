@@ -4,6 +4,31 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: The rivers and floods of a municipality, a dashboard of its portal (code)
+
+- `web/src/org/boards/floods`: the gauges from the upper reaches to the lowest one in the municipality as a scheme, with flow, level, ARSO's high-water levels and the usual travel times; the flow of the last seven days and our forecast at every gauge on one axis of time; rain and groundwater; what a 10-, 100- or 500-year flood would reach; the highest daily means on record.
+- It reads what the API already has. Its card stands first among the portal's dashboards where a municipality has gauges with known travel times. No restricted source is read.
+- To deploy: build the web.
+
+## 2026-12-30: The board of a portal fills the window, on the normal map (code)
+
+- No menu and no heading, only a way back; always with the neighbouring municipalities. On the site's map every gauge has its flow and level now, whether the water rises, and a colour by ARSO's high-water marks; the gauges upstream come in from the edge. Beside it weather, dust, roads, events and power cuts at their places.
+- Above: how it is in one sentence, and ARSO's warnings. At the side: the flow forecast, the last seven days, the sensors that work.
+- The drawing of a part of the country, which the first board was made of, is gone.
+- To deploy: build the web.
+
+## 2026-12-30: A portal's page of data and licences names only its own sources (code, D-233)
+
+- New: `GET /org/{slug}/sources`, the sources the caller may see that measure something in the municipality or its neighbours, report events there or keep a register of what stands there, and those the portal's pages draw from: official warnings, forecasts for places there, and the map. Each with its owner, licence, what it gives, how many places, and its newest value. What stopped more than two years ago is left out.
+- `/org/<slug>/licences` shows that list, those that measure in the municipality first. The page of the whole site is as before.
+- To deploy: pull, `jobs restart api`, build the web.
+
+## 2026-12-30: The newest values of a municipality come at once for every quantity (code)
+
+- `/latest?municipality=` took more than 30 s and ended in a 504 for some quantities, among them groundwater and PM10: for every place in the municipality the database read the newest values of all series again. It now takes the series of the quantity first and looks up each by its number.
+- Tried on sentinel, reading only: all 93 public quantities for one municipality, for nine and for the largest; the slowest took 1 s. Where the old query ended within 12 s, both gave the same places, series and alert levels.
+- To deploy: pull, `jobs restart api`.
+
 ## 2026-12-30: No dot outside the municipality on the map of its portal (code)
 
 - A larger area that only reaches into the municipality, such as a region, had its dot outside the border. It is no longer drawn, listed or counted there.
