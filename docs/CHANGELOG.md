@@ -8,7 +8,7 @@ Times are local (CET) unless marked UTC.
 
 - Three more pages under `/org/<slug>`: the measuring places with what works, is late or silent and who owns them; the map of the measurements and the map of objects, both opened on the municipality, with its border drawn and all around it pale.
 - `/map` and `/objects` stay as they were; the portal uses the same pages with an area. What somebody chooses in a portal does not change what they chose there.
-- The map of objects in a portal leaves out water sources, water treatment and reservoirs, whoever looks.
+- The map of objects in a portal leaves out water sources, water treatment and reservoirs for everybody but admins.
 - To deploy: after the first part and the API; build the web.
 
 ## 2026-12-30: A portal for an organisation, first part (code)

@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
 import type { Schemas } from '../api/client';
-import { useEntity, useEntitySearch, useEntityTypes, useMapBase, useMapGrid, useSources, useWaterAreas, useWaterNow } from '../api/queries';
+import { useEntity, useEntitySearch, useEntityTypes, useMapBase, useMapGrid, useMe, useSources, useWaterAreas, useWaterNow } from '../api/queries';
 import { Attribution } from '../components/Attribution';
 import { EntityDrawer } from '../components/map/EntityDrawer';
 import { corners, FIRST, GROUPS, lookOf, SECTIONS_FROM, type Look } from '../components/map/entityKinds';
@@ -64,7 +64,7 @@ function riverWidth(widthClass: number, zoom: number): number {
 
 /** What a municipality sees first: also what it looks after itself, and the lines by which one finds one's way. */
 const FIRST_IN_AREA = [...FIRST, 'pharmacy', 'bridge', 'watercourse', 'school'];
-/** Parts of the supply of drinking water: not on the map of an area, whoever looks. */
+/** Parts of the supply of drinking water: on the map of an area for admins only. */
 const NOT_IN_AREA = new Set(['water_source', 'water_treatment', 'reservoir']);
 
 function readOn(key: string, first: string[]): Set<string> {
@@ -167,9 +167,11 @@ export function EntityMapPage({ focus }: { focus?: Focus } = {}) {
   );
   const ids = useMemo(() => (focus ? [focus.own] : undefined), [focus]);
   const types = useEntityTypes(lang, ids);
+  const admin = useMe().data?.role === 'admin';
+  const hides = useCallback((code: string) => focus != null && !admin && NOT_IN_AREA.has(code), [focus, admin]);
   const known = useMemo(
-    () => (types.data?.items ?? []).filter((x) => !focus || (x.n_placed > 0 && !NOT_IN_AREA.has(x.code))),
-    [types.data, focus],
+    () => (types.data?.items ?? []).filter((x) => !focus || (x.n_placed > 0 && !hides(x.code))),
+    [types.data, focus, hides],
   );
   const Title = focus ? 'h2' : 'h1'; // the area has a heading of its own above
   const keyOf = (key: string) => (focus ? `${key}-${focus.key}` : key);
@@ -433,7 +435,7 @@ export function EntityMapPage({ focus }: { focus?: Focus } = {}) {
 
   const word = search.trim();
   const found = useEntitySearch(word, lang, ids);
-  const foundItems = (found.data?.items ?? []).filter((e) => !focus || !NOT_IN_AREA.has(e.type));
+  const foundItems = (found.data?.items ?? []).filter((e) => !hides(e.type));
   const pickFound = (e: { entity_id: number; type: string }) => {
     if (grid || e.type !== WATER_AREA || !mayWater) return pick(e.entity_id);
     pickWater([e.entity_id]);
@@ -735,7 +737,7 @@ export function EntityMapPage({ focus }: { focus?: Focus } = {}) {
           onClose={() => setWater(null)}
         />
       )}
-      {other != null && (grid || !waterAt) && !(focus && (!type || NOT_IN_AREA.has(type)) && selected != null) && <EntityDrawer key={other} id={other} nameOf={nameOf} onClose={close} onPick={pick} />}
+      {other != null && (grid || !waterAt) && !(focus && selected != null && (!type || hides(type))) && <EntityDrawer key={other} id={other} nameOf={nameOf} onClose={close} onPick={pick} />}
     </div>
   );
 }
