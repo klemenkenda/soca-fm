@@ -181,6 +181,18 @@ def _in_towns(access: Access) -> str:
     )
 
 
+def by_source(conn: Conn, access: Access, municipalities: list[int], start: dt.datetime, now: dt.datetime) -> list[Row]:
+    """Per source and type the events in these municipalities that began in ``[start, now]``: how many, and the last."""
+    return _rows(
+        conn,
+        f"""SELECT e.source_id, y.name_en, y.name_sl, count(*)::int AS n, max(e.t_start) AS last_ts
+              FROM event e JOIN event_type y ON y.code = e.type
+             WHERE {access.clause("e.access_class", "e.source_id", event="e")} AND e.t_start BETWEEN %(start)s AND %(now)s
+               AND {_in_towns(access)} GROUP BY 1, 2, 3 ORDER BY 1, n DESC, 2""",
+        {"towns": municipalities, "start": start, "now": now},
+    )
+
+
 def summary(
     conn: Conn, access: Access, *, start: dt.datetime, end: dt.datetime, municipalities: list[int] | None = None
 ) -> dict[str, Any]:

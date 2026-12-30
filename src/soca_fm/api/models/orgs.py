@@ -8,6 +8,7 @@ from typing import Any, Literal
 from pydantic import Field
 
 from .common import Credit, Model
+from .registry import Citation, Original
 
 State = Literal["works", "late", "silent", "off"]
 Box = tuple[float, float, float, float]
@@ -125,3 +126,29 @@ class OrgSensors(Model):
     stations: list[SensorStation]
     next: str | None = Field(None, description="`cursor` of the next page; null on the last one.")
     attribution: list[Credit] = []
+
+
+class OrgSource(Model):
+    name: str = Field(description="The identifier of the source.")
+    title: str
+    publisher: str | None = Field(None, description="The owner.")
+    licence: str | None = None
+    licence_url: str | None = None
+    attribution: str | None = None
+    citations: list[Citation] = []
+    originals: list[Original] = []
+    restricted: bool = Field(description="Not public: the caller sees it by a grant.")
+    measures: list[str] = Field(description="What it measures there.")
+    reports: list[str] = Field(description="The kinds of events there in the last two years, the most frequent first.")
+    n_places: int = Field(description="Places with measurements in the municipality.")
+    n_places_around: int = Field(description="And in the neighbours.")
+    n_events: int = Field(description="In the municipality and the neighbours, in the last two years.")
+    n_objects: int = Field(description="Things there that come from its register, such as roads or buildings.")
+    last_ts: dt.datetime | None = Field(None, description="The newest value or event there.")
+    used_for: list[Literal["warnings", "forecasts", "map"]] = Field(
+        description="What the portal's pages draw from it whatever it has there."
+    )
+
+
+class OrgSources(Model):
+    items: list[OrgSource]

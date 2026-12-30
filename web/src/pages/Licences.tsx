@@ -3,6 +3,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { Link } from '../components/Link';
+import type { Schemas } from '../api/client';
 import { useMe, useSources } from '../api/queries';
 import { hasRole } from '../auth';
 import { creditOf } from '../components/Attribution';
@@ -17,6 +18,59 @@ const here = (credit: string, listed: boolean) => (listed ? credit.replace('on t
 
 /** The rules' own events are ours: there is nobody to credit. */
 const OWN = 'soca_rules';
+
+type Terms = Pick<Schemas['Source'], 'title' | 'publisher' | 'attribution' | 'licence' | 'licence_url' | 'citations' | 'originals'>;
+
+/** How to name a source, with what we hold of it. */
+export function CreditCell({ source: s }: { source: Terms }) {
+  const { t } = useTranslation();
+  return (
+    <td className={css.credit} data-head={t('licences.credit')}>
+      {here(creditOf(s), !!s.citations?.length)}
+      {!!s.citations?.length && ( // an older API or a page left open has no list
+        <details>
+          <summary>{t('licences.cited', { count: s.citations.length })}</summary>
+          <ul>
+            {s.citations.map((c) => (
+              <li key={c.doi ?? c.text}>
+                {c.text}{' '}
+                {c.doi ? (
+                  <a href={`https://doi.org/${c.doi}`} rel="noreferrer noopener" target="_blank">
+                    {c.doi}
+                  </a>
+                ) : (
+                  t('licences.noDoi')
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {!!s.originals?.length && (
+        <details>
+          <summary>{t('source.originals')}</summary>
+          <Originals files={s.originals} />
+        </details>
+      )}
+    </td>
+  );
+}
+
+export function LicenceCell({ source: s }: { source: Terms }) {
+  const { t } = useTranslation();
+  return (
+    <td data-head={t('licences.licence')}>
+      {s.licence ?? t('licences.none')}
+      {isWeb(s.licence_url) && (
+        <span className={css.sub}>
+          <a href={s.licence_url} rel="noreferrer noopener" target="_blank">
+            {t('licences.terms')}
+          </a>
+        </span>
+      )}
+    </td>
+  );
+}
 
 export function Licences() {
   const { t, i18n } = useTranslation();
@@ -44,44 +98,8 @@ export function Licences() {
                       {insider ? <Link to={`/catalogue/sources/${s.name}`}>{s.title}</Link> : s.title}
                       {s.publisher && <span className={css.sub}>{s.publisher}</span>}
                     </td>
-                    <td className={css.credit} data-head={t('licences.credit')}>
-                      {here(creditOf(s), !!s.citations?.length)}
-                      {!!s.citations?.length && ( // an older API or a page left open has no list
-                        <details>
-                          <summary>{t('licences.cited', { count: s.citations.length })}</summary>
-                          <ul>
-                            {s.citations.map((c) => (
-                              <li key={c.doi ?? c.text}>
-                                {c.text}{' '}
-                                {c.doi ? (
-                                  <a href={`https://doi.org/${c.doi}`} rel="noreferrer noopener" target="_blank">
-                                    {c.doi}
-                                  </a>
-                                ) : (
-                                  t('licences.noDoi')
-                                )}
-                              </li>
-                            ))}
-                          </ul>
-                        </details>
-                      )}
-                      {!!s.originals?.length && (
-                        <details>
-                          <summary>{t('source.originals')}</summary>
-                          <Originals files={s.originals} />
-                        </details>
-                      )}
-                    </td>
-                    <td data-head={t('licences.licence')}>
-                      {s.licence ?? t('licences.none')}
-                      {isWeb(s.licence_url) && (
-                        <span className={css.sub}>
-                          <a href={s.licence_url} rel="noreferrer noopener" target="_blank">
-                            {t('licences.terms')}
-                          </a>
-                        </span>
-                      )}
-                    </td>
+                    <CreditCell source={s} />
+                    <LicenceCell source={s} />
                   </tr>
                 ))}
               </tbody>

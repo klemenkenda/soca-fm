@@ -9,6 +9,7 @@ export type OrgAnswer = Omit<Schemas['Org'], 'bbox' | 'bbox_around'> & { bbox: n
 export type OrgSensors = Schemas['OrgSensors'];
 export type OrgStation = OrgSensors['stations'][number];
 export type OrgSeries = OrgStation['series'][number];
+export type OrgSource = Schemas['OrgSource'];
 export type SensorState = OrgStation['state'];
 
 export function useOrgAnswer(slug: string) {
@@ -45,6 +46,16 @@ export function useOrgSensors(slug: string, area: OrgSensors['area']) {
     queryFn: () => allSensors(slug, area),
     staleTime: 120_000,
     refetchInterval: 300_000,
+  });
+}
+
+/** The sources that have something there, or that the portal's pages draw from. */
+export function useOrgSources(slug: string) {
+  const { i18n } = useTranslation();
+  return useQuery({
+    queryKey: ['org-sources', slug, i18n.language],
+    queryFn: () => unwrap(api.GET('/api/v1/org/{slug}/sources', { params: { path: { slug } } })),
+    staleTime: 300_000,
   });
 }
 

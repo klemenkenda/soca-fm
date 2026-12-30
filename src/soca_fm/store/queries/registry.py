@@ -257,6 +257,12 @@ def source_ids(conn: Conn, access: Access, names: Sequence[str]) -> dict[str, in
     return {str(n): int(i) for n, i in conn.execute(query, [list(names)]).fetchall()}
 
 
+def names(conn: Conn, access: Access) -> dict[str, int]:
+    """{name: id} of every source that the caller sees."""
+    query = f"SELECT so.name, so.source_id FROM source so WHERE {access.clause('so.access_class', 'so.source_id')}"
+    return {str(n): int(i) for n, i in conn.execute(query).fetchall()}
+
+
 def origin_ids(conn: Conn, access: Access, attrs: Row | None) -> set[int]:
     """The sources to credit for an entity: of the register it was made from (``attrs.origin``, "<source>:<code>")
     and of its power (``attrs.power``)."""

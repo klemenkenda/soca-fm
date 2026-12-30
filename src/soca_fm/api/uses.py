@@ -141,6 +141,24 @@ def _sources_in(inputs: Any) -> Iterator[str]:
             yield from _sources_in(value)
 
 
+def of_forecasts(conn: Conn, access: Access, ids: dict[str, int], municipalities: list[int]) -> set[int]:
+    """The sources of the forecasts for places in these municipalities: of what is forecast there, and of what their
+    newest runs read or the back-tests read before. ``ids``: the sources that the caller sees."""
+    try:
+        from soca_fm.forecast import serve, targets
+    except ImportError:  # the extra "forecast" is not installed on this machine
+        return set()
+    known = targets.load().groups
+    found: set[int] = set()
+    for g in serve.groups(conn, access, dt.datetime.now(dt.UTC)):
+        if here := registry.series_in(conn, access, g["series"], municipalities):
+            found |= set(queries.of_series(conn, access, here).values())
+            names = {*_sources_in(queries.run_inputs(conn, g["id"], g["model"]))}
+            names |= set(known[g["id"]].history if g["id"] in known else ())
+            found |= {ids[n] for n in names if n in ids}
+    return found
+
+
 def _forecasts(conn: Conn, access: Access, ids: dict[str, int]) -> dict[int, list[dict[str, str]]]:
     try:
         from soca_fm.forecast import serve, targets

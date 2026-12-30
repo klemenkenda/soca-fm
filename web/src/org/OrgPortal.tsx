@@ -87,12 +87,12 @@ function Pages({ answer }: { answer: OrgAnswer }) {
   const site = `${t('app.name')} · ${org.name}`;
   const at = pathname.slice(pathname.indexOf(`/org/`)).split('/').slice(3).join('/').replace(/\/$/, '');
   const bare = pages.find((p) => p.bare && p.path === at);
-  const draw = ({ path, label, tab, own, reach, bare, Page }: OrgPage) => {
+  const draw = ({ path, label, tab, reach, bare, Page }: OrgPage) => {
     const name = label ?? tab;
     return (
       <OrgContext value={reach ? near : org}>
         {name && <TabName name={path === '' ? null : t(name)} />}
-        {label && !own && !bare && (
+        {label && !bare && (
           <header className={css.head}>
             {path === '' && org.emblem && <img className={css.emblem} src={org.emblem.url} alt={org.emblem.alt} />}
             <h1>{path === '' ? org.name : t(label)}</h1>

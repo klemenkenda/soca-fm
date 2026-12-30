@@ -17,6 +17,12 @@ Times are local (CET) unless marked UTC.
 - The drawing of a part of the country, which the first board was made of, is gone.
 - To deploy: build the web.
 
+## 2026-12-30: A portal's page of data and licences names only its own sources (code, D-233)
+
+- New: `GET /org/{slug}/sources`, the sources the caller may see that measure something in the municipality or its neighbours, report events there or keep a register of what stands there, and those the portal's pages draw from: official warnings, forecasts for places there, and the map. Each with its owner, licence, what it gives, how many places, and its newest value. What stopped more than two years ago is left out.
+- `/org/<slug>/licences` shows that list, those that measure in the municipality first. The page of the whole site is as before.
+- To deploy: pull, `jobs restart api`, build the web.
+
 ## 2026-12-30: The newest values of a municipality come at once for every quantity (code)
 
 - `/latest?municipality=` took more than 30 s and ended in a 504 for some quantities, among them groundwater and PM10: for every place in the municipality the database read the newest values of all series again. It now takes the series of the quantity first and looks up each by its number.
