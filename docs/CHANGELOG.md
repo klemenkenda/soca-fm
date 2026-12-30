@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: A portal has a page of its warnings (code)
+
+- `/org/<slug>/alerts`, second in the menu of every portal: ARSO's official warnings for it, what the forecasts expect, our open warnings with those of the neighbours under their names, and the past ones. Links to the alerts from within a portal lead there and no longer to the page of the whole country.
+- To deploy: build the web.
+
 ## 2026-12-30: The board of a portal: only the water and what happens have words on the map (code)
 
 - With real data the cards still covered the municipality. Air, weather and roads of its own now stand in a list at the side, "In the municipality now". A power cut planned for later than the next day is not shown as the state of now. The sentence no longer repeats the warnings beside it.

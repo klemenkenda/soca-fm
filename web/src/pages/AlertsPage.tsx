@@ -434,7 +434,7 @@ function MissingPlaceRow({ place: p, open, onToggle, operator, nameOf, now }: {
   );
 }
 
-function AlertRow({
+export function AlertRow({
   alert: a,
   others,
   open,

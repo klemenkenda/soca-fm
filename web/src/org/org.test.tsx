@@ -170,7 +170,7 @@ test('the menu has the pages of the portal, and the tab its name', async () => {
   await renderApp('/org/example');
   const menu = await screen.findByRole('navigation', { name: 'Main menu' });
   const links = within(menu).getAllByRole('link');
-  expect(links.map((l) => l.getAttribute('href'))).toEqual(['/org/example', '/org/example/dashboards', '/org/example/forecasts', '/org/example/licences']);
+  expect(links.map((l) => l.getAttribute('href'))).toEqual(['/org/example', '/org/example/alerts', '/org/example/dashboards', '/org/example/forecasts', '/org/example/licences']);
   await waitFor(() => expect(document.title).toBe('SOCA-DT · Example'));
   expect(screen.queryByRole('link', { name: 'The whole of SOCA-DT' })).toBeNull();
 });
@@ -239,7 +239,34 @@ test('data and licences: only what the portal draws from, with what each gives t
 });
 
 test('the pages are those of its modules, in its order, and one unknown here is passed over', () => {
-  expect(pagesOf(ANSWER.modules).map((p) => p.path)).toEqual(['', 'dashboards', 'dashboards/:slug', 'forecasts', 'entities/:id', 'series/:id', 'licences', 'account']);
+  expect(pagesOf(ANSWER.modules).map((p) => p.path)).toEqual(['', 'alerts', 'dashboards', 'dashboards/:slug', 'forecasts', 'entities/:id', 'series/:id', 'licences', 'account']);
+});
+
+test('the warnings of the municipality, those of a neighbour under its name when it is added, and the past ones', async () => {
+  const past = { ...alert(9, 'High water long ago', 14.1), state: 'closed', closed_at: NOW };
+  const calls = stubApi({
+    ...TABLE,
+    'GET /api/v1/alerts': {
+      body: (r: Request) => {
+        const q = new URL(r.url).searchParams;
+        const open = [alert(3, 'High water here', 14.1), ...(q.getAll('municipality').includes('2') ? [alert(2, 'High water beside', 14.3)] : [])];
+        return { ...empty, items: q.get('state') === 'closed' ? [past] : open };
+      },
+    },
+  });
+  await renderApp('/org/example/alerts');
+  const now = await screen.findByRole('region', { name: 'Our warnings now' });
+  expect(await within(now).findByText(/High water here/)).toBeVisible();
+  expect(within(now).queryByText(/High water beside/)).toBeNull();
+  expect(await within(screen.getByRole('region', { name: 'Past warnings' })).findByText(/High water long ago/)).toBeVisible();
+  expect(screen.getByRole('region', { name: 'Official warnings of ARSO' })).toHaveTextContent('No official warnings.');
+  await userEvent.click(screen.getByRole('checkbox', { name: 'With the neighbouring municipalities' }));
+  const added = await screen.findByRole('region', { name: 'Our warnings now' });
+  expect(await within(added).findByRole('heading', { level: 3, name: 'Next' })).toBeVisible();
+  expect(within(added).getByText(/High water beside/)).toBeVisible();
+  // never without saying where: a member sees some of it in this area only
+  const asked = calls.map((c) => new URL(c.url)).filter((u) => u.pathname === '/api/v1/alerts');
+  expect(asked.every((u) => u.searchParams.has('municipality'))).toBe(true);
 });
 
 test('what lies in the municipality comes before what lies in a neighbour', () => {

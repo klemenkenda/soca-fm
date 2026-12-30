@@ -52,10 +52,11 @@ export function OfficialWarnings({ at, hazards }: Props) {
   );
 }
 
-/** All of them as the content of a widget, which has the title; it says so when there is none. */
-export function OfficialList() {
+/** All of them, or those that `keep` keeps, as the content of a widget, which has the title; it says so when there is none. */
+export function OfficialList({ keep }: { keep?: (o: Official) => boolean }) {
   const { t } = useTranslation();
-  const { query, groups } = useOfficial();
+  const { query, items, groups: all } = useOfficial();
+  const groups = keep ? gather(items.filter(keep)) : all;
   return (
     <Answer query={query}>
       {(page) => (

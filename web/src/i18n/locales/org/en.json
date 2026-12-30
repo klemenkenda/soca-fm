@@ -4,6 +4,7 @@
   "whole": "The whole of SOCA-DT",
   "nav": {
     "overview": "Overview",
+    "warnings": "Warnings",
     "situation": "Situation board",
     "forecasts": "Forecasts",
     "dashboards": "Dashboards",
@@ -23,7 +24,7 @@
     "lead_other": "What is going on now in the municipality and in those beside it: {{neighbours}}.",
     "warnings": "Warnings",
     "noWarnings": "No warnings here now, and the forecasts expect none.",
-    "allWarnings": "All warnings in the country",
+    "allWarnings": "All warnings, also past ones",
     "partMissing": "Not everything could be loaded, so something may be missing here.",
     "rivers": "Rivers and streams now",
     "noRivers": "No gauge has reported here.",
@@ -116,5 +117,13 @@
     "unknown": "how long high water takes from here to {{to}} cannot be told yet",
     "note": "From past high waters. It can be faster, so it is no promise of time to prepare.",
     "failed": "The gauges upstream could not be loaded."
+  },
+  "warnings": {
+    "lead": "The official warnings are given out by ARSO. Ours open by themselves when a measurement passes a threshold, and are not official.",
+    "open": "Our warnings now",
+    "noOpen": "No measurement is above a threshold now.",
+    "past": "Past warnings",
+    "noPast": "There have been none so far.",
+    "border": "Near the border of the municipality"
   }
 }
