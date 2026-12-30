@@ -4,6 +4,16 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: A portal of a large municipality: a calm board and first page (web)
+
+- Board: the map opens on the municipality itself. Words have its own gauges, at most three beside it (high water first, then those upstream that bring the most) and at most three events of the last 6 hours; of the traffic counters the 12 busiest are drawn.
+- Board: rising water is a headline from half of its first high-water mark on; a forecast that reaches the mark is one of its own. ARSO's warnings are those for the municipality itself, not a worse one next door.
+- Board: the side is seen whole from a height of 760 pixels.
+- First page: roadworks without an end are one line, and what matters comes first; the strength of an earthquake stands beside its row; of the laboratory samples the first four places are open.
+- Maps of a portal: bicycle stations, fuel and car parks are layers to switch on.
+- Everywhere: a citizen sensor is called so in Slovenian too, without its number.
+- To deploy: build the web.
+
 ## 2026-12-30: The dashboards of a portal name their sources once, at the end (code, D-233)
 
 - The sources of the sentence at the top stood in its card, and those of each part under that part. Now all of them stand together at the end of the page, each once.

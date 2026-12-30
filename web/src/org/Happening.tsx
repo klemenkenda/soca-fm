@@ -21,6 +21,14 @@ const HOUR = 3_600_000;
 const DAYS = 30;
 const FARTHEST = 3 * 365;
 const WORKS = 'roadworks';
+/** What comes first in the list: people in need, then roads that are shut, warnings, no electricity; works on the roads last. */
+const FIRST = [/^intervention/, /accident/, /^closure/, /^(official_)?warning/, /^(power_cut|grid_outage)/];
+const rankOf = (type: string): number => {
+  const at = FIRST.findIndex((x) => x.test(type));
+  return type.startsWith(WORKS) ? FIRST.length + 1 : at < 0 ? FIRST.length : at;
+};
+/** Works whose end nobody tells: a city always has a dozen of them, so they are one line. */
+const endless = (e: EventItem, now: number) => e.type.startsWith(WORKS) && (!e.t_end || Date.parse(e.t_end) < now);
 
 interface Point {
   /** an event under the pointer or in focus; null: none any more */
@@ -42,7 +50,14 @@ export function Happening(point: Point) {
     const kept = new Set(inWeek(all));
     return all.filter((e) => kept.has(e) || e.type.startsWith(WORKS));
   };
-  const ahead = [...fold(of(now), reader), ...fold(of(coming), reader)];
+  const going = of(now);
+  const long = going.filter((e) => endless(e, hour));
+  const many = long.length > 2;
+  const byRank = (lines: Fold[]) => lines.sort((a, b) => rankOf(a.events[0]!.type) - rankOf(b.events[0]!.type));
+  const lines = [...byRank(fold(many ? going.filter((e) => !long.includes(e)) : going, reader)), ...byRank(fold(of(coming), reader))];
+  const isWork = (l: Fold) => l.events[0]!.type.startsWith(WORKS);
+  const oneLine: Fold[] = many ? [{ key: WORKS, events: long, places: [], folded: true }] : [];
+  const ahead = [...lines.filter((l) => !isWork(l)), ...oneLine, ...lines.filter(isWork)];
   const before = fold(of(over).sort((a, b) => Date.parse(b.t_start) - Date.parse(a.t_start)), reader);
   const older = () => {
     if (over.hasNextPage) void over.fetchNextPage();
@@ -84,6 +99,8 @@ function Lines({ lines, pending, failed, none, onPoint }: { lines: Fold[]; pendi
         const first = line.events[0]!;
         const { d, colour } = signOf(first);
         const told = tell(first, reader);
+        const works = line.key === WORKS;
+        const roads = works ? [...new Set(line.events.map((e) => tell(e, reader).where).filter(Boolean))] : [];
         const where = line.places.length > 1 ? line.places.join(', ') : told.where;
         return (
           <li key={`${line.key}-${first.event_id}`}>
@@ -92,9 +109,9 @@ function Lines({ lines, pending, failed, none, onPoint }: { lines: Fold[]; pendi
                 <path d={d} />
               </svg>
               <span>
-                {line.folded ? <b>{t(`eventLine.${countedAs(first, reader.now)}`, { count: line.events.length })}</b> : <b>{told.name}</b>}
+                {works ? <b>{t('org.happening.works', { n: line.events.length })}</b> : line.folded ? <b>{t(`eventLine.${countedAs(first, reader.now)}`, { count: line.events.length })}</b> : <b>{told.name}</b>}
                 {!line.folded && where && `: ${where}`}
-                <small>{line.folded ? sumOf(line.events, reader) : [told.when, ...told.more].join(' · ')}</small>
+                <small>{works ? roads.slice(0, 3).join(' · ') + (roads.length > 3 ? ` +${roads.length - 3}` : '') : line.folded ? sumOf(line.events, reader) : [told.when, ...told.more].join(' · ')}</small>
               </span>
             </Link>
           </li>

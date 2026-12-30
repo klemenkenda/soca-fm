@@ -891,7 +891,9 @@
       "pit": "Unnamed flooded pit",
       "reservoir": "Unnamed reservoir",
       "dam": "Earth dam",
-      "damOf": "Dam of {{name}}"
+      "damOf": "Dam of {{name}}",
+      "citizen": "{{place}} (citizen sensor)",
+      "citizenNear": "near {{place}} (citizen sensor)"
     },
     "roads": {
       "local": "Local road",

@@ -10,6 +10,7 @@ import { placeName } from '../placeName';
 import { useOrgSensors, type OrgSeries, type OrgStation } from './api';
 import { useOrg } from './context';
 import css from './org.module.css';
+import { Rows } from './Rows';
 import './words';
 
 /** What is told at once; the rest is behind one line. */
@@ -53,7 +54,7 @@ export function LabSamples() {
   return (
     <section className={css.card} aria-label={t('orgLab.title')}>
       <h2>{t('orgLab.title')}</h2>
-      <ul className={css.places}>
+      <Rows most={4}>
         {rows.map(({ station, samples, beside }) => (
           <li key={station.entity_id}>
             <span>
@@ -69,7 +70,7 @@ export function LabSamples() {
             )}
           </li>
         ))}
-      </ul>
+      </Rows>
       <p className={css.quiet}>{t('orgLab.about')}</p>
       <Attribution credits={(sensors.data?.attribution ?? []).filter((c) => from.has(c.source))} />
     </section>

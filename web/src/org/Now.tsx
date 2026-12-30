@@ -7,8 +7,8 @@ import { useEventsBetween, type EventItem } from '../api/queries';
 import { Attribution } from '../components/Attribution';
 import { Activity } from '../components/overview/Activity';
 import { useEventNames } from '../components/overview/eventNames';
-import { QuakeLegend } from '../components/overview/QuakeLegend';
 import { Loading } from '../components/states';
+import { formatNumber } from '../format';
 import { useNow, useWidth } from '../hooks';
 import { groupOfImportant, IMPORTANT, inWeek } from '../important';
 import { useOrg } from './context';
@@ -43,6 +43,9 @@ export function Now() {
     }),
     [week, start, end],
   );
+  // here an earthquake is rare: how strong it was is said beside it, not in a key of all the colours
+  const strongest = Math.max(-Infinity, ...week.flatMap((e) => (e.type === 'earthquake' && e.magnitude != null ? [e.magnitude] : [])));
+  const named = (group: string) => (group === 'earthquake' && strongest > -Infinity ? t('org.now.quake', { name: nameOf(group), m: formatNumber(strongest, i18n.language, 1) }) : nameOf(group));
   const title = t('org.now.hours', { count: DAYS });
   return (
     <>
@@ -60,14 +63,13 @@ export function Now() {
       </div>
       <section className={css.card} aria-labelledby="org-hours-title">
         <h2 id="org-hours-title">{title}</h2>
-        {week.some((e) => e.type === 'earthquake') && <QuakeLegend />}
         <div ref={box}>
           {found.isPending ? (
             <p className={css.quiet}>{t('state.loading')}</p>
           ) : found.isError ? (
             <p className={css.quiet}>{t('org.overview.partMissing')}</p>
           ) : (
-            <Activity summary={summary} groupOf={(type) => groupOfImportant(type) ?? type} nameOf={nameOf} width={width} label={title} />
+            <Activity summary={summary} groupOf={(type) => groupOfImportant(type) ?? type} nameOf={named} width={width} label={title} />
           )}
         </div>
         <Attribution credits={found.attribution} />

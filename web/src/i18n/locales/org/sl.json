@@ -112,13 +112,14 @@
       "high": "Visoka voda: {{places}}",
       "rising": "Voda narašča: {{places}}",
       "calm": "Reke so mirne",
-      "unknown": "Reke ne naraščajo"
+      "unknown": "Reke ne naraščajo",
+      "coming": "Napoved dosega visoko vodo: {{places}}"
     },
     "back": "Nazaj na pregled",
     "around": "s sosednjimi občinami",
     "barNote": "Črta: kolikšen del prve visokovodne vrednosti ARSO je to.",
     "bikes": "prosta kolesa: {{n}}",
-    "spaces": "prosta parkirna mesta: {{n}}",
+    "spaces": "prosta parkirišča: {{n}}",
     "diesel": "dizel: {{price}} €/l"
   },
   "happening": {
@@ -130,13 +131,15 @@
     "noBefore_few": "V zadnjih {{count}} dneh ni bilo dogodkov.",
     "noBefore_other": "V zadnjih {{count}} dneh ni bilo dogodkov.",
     "older": "Pokaži starejše",
-    "search": "Iskanje po vseh dogodkih"
+    "search": "Iskanje po vseh dogodkih",
+    "works": "Dela na cesti: {{n}}"
   },
   "now": {
     "hours_one": "Dogodki po urah, zadnji dan",
     "hours_two": "Dogodki po urah, zadnja {{count}} dneva",
     "hours_few": "Dogodki po urah, zadnji {{count}} dnevi",
-    "hours_other": "Dogodki po urah, zadnjih {{count}} dni"
+    "hours_other": "Dogodki po urah, zadnjih {{count}} dni",
+    "quake": "{{name}}, magnituda do {{m}}"
   },
   "cutsGap": {
     "all": "Izklopov Elektra {{company}} tu nimamo.",

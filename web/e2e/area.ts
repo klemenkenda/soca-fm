@@ -69,6 +69,9 @@ export function area(table: Record<string, Answer>, calm = false): Record<string
     const what = i % 3 === 0 ? series('bikes_available', 3, '{count}') : i % 3 === 1 ? series('pm10', 20, 'ug/m3') : series('traffic_flow', 300, '{vehicles}/h');
     stations.push(station(`Many ${i}`, x, y, null, [what], { municipality_id: i % 3 === 0 ? own : 801 }));
   }
+  // a city: dozens of counters, and more gauges around it than there is room for words
+  for (let i = 0; i < 40; i++) stations.push(station(`Counter ${i}`, -0.05 + (i % 8) * 0.012, -0.03 + Math.floor(i / 8) * 0.012, null, [series('traffic_flow', i * 30, '{vehicles}/h'), series('vehicle_speed', i === 0 ? 0 : 50, 'km/h')]));
+  for (let i = 0; i < 14; i++) stations.push(station(`Beside ${i}`, 0.17 * Math.cos(i), 0.11 * Math.sin(i), 'hydro', [series('discharge', 1 + i, 'm3/s'), series('water_level', 50 + i, 'cm')], { municipality_id: 803 }));
   (table['GET /api/v1/org/example/sensors']!.body as { stations: object[] }).stations = stations;
   // the forecast and the marks of high water
   const list = gauges.map((g, i) => ({ s: g.series[0] as { series_id: number; last_value: number }, h: g.series[1] as { series_id: number; last_value: number }, name: g.name, mark: flows[i]![5], top: [96, 61, 188][i]! }));
@@ -98,6 +101,8 @@ export function area(table: Record<string, Answer>, calm = false): Record<string
   const events = calm
     ? [event('intervention_transport', -70, -69, 0.04, 0.02)]
     : [event('intervention_fire', -0.6, null, 0.035, 0.03), event('power_cut_unplanned', -1.5, 2, -0.045, 0.015), event('intervention_transport', -30, -29, 0.02, -0.03), event('intervention_transport', -80, -79, -0.05, 0.05), event('earthquake', -52, null, -0.03, -0.02, { magnitude: 1.4 })];
+  // two next to each other just now, and more of them this morning
+  if (!calm) for (let i = 0; i < 9; i++) events.push(event('intervention_transport', i < 3 ? -2 - i : -8 - i, i < 3 ? -1.5 - i : -7.5 - i, 0.01 + (i % 3) * 0.006, 0.02 - i * 0.004));
   table['GET /api/v1/events'] = {
     body: (_: unknown, url: URL) => {
       const [types, start, phase] = [url.searchParams.getAll('type'), url.searchParams.get('start'), url.searchParams.get('phase')];
