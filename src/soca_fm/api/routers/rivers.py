@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
+from pydantic import Field
 from starlette.responses import Response
 
+from soca_fm.rules import engine
 from soca_fm.store.queries import rivers as queries
 
 from .. import cache, models
@@ -14,6 +16,29 @@ from ..deps import Caller, Database, Towns, credits
 from ..models.common import ERRORS
 
 router = APIRouter(tags=["rivers"], responses=ERRORS)
+
+
+@router.get("/rivers/now", response_model=models.RiversNow, summary="How high the water is and which way it goes")
+def rivers_now(
+    request: Request,
+    db: Database,
+    access: Caller,
+    series_id: Annotated[
+        list[Annotated[int, Field(ge=1, le=2**63 - 1)]],
+        Query(min_length=1, max_length=200, description="A series of flow or level. May be repeated."),
+    ],
+) -> Response:
+    """For many gauges at once: the thresholds of each series, its newest value and the one some hours before. A series
+    that the caller may not see, or that does not exist, is left out."""
+
+    def build() -> tuple[Any, list[int]]:
+        rows = queries.lately(db.conn, access, series_id)
+        marks = engine.hazard_marks(db.conn, [r["series_id"] for r in rows])
+        sources = sorted({r.pop("source_id") for r in rows})
+        items = [{**r, "marks": marks.get(r["series_id"], [])} for r in rows]
+        return {"items": items, "attribution": credits(request, db, sources)}, sources
+
+    return cache.respond(request, access, ttl=cache.TTL_LATEST, build=build, live=True)
 
 
 @router.get(

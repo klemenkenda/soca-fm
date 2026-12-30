@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: The answers of a portal for a city: sensors four times faster, all gauges at once (code)
+
+- `/org/{slug}/sensors`: what measures is found first and then asked where it lies, once for a place. The capital with its 14 neighbours (513 places, 2,777 series): 3.6 s before, 0.8 s now, with the same rows. No index and no cache.
+- New: `GET /rivers/now?series_id=…` gives for up to 200 series the high-water marks, the newest value and the one two hours or more before. The board of a portal asks this once, in place of two requests for each series.
+- To deploy: pull, `jobs restart api`, build the web.
+
 ## 2026-12-30: Sensors of a portal that were called silent and are not (code)
 
 - The wells of ARSO: about half of them bring the day before a day after the others. The delay that `completeness/feeds.csv` states (34 h after the end of the day) is no longer replaced by the one learned from the newest value of the whole feed; 73 of 120 wells were called silent for that.
