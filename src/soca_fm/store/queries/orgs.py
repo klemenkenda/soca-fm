@@ -54,7 +54,7 @@ def org(conn: Conn, access: Access, slug: str) -> Row | None:
     opens, params = _opens(access)
     found = _rows(
         conn,
-        f"""SELECT o.slug, o.title_en, o.title_sl, o.municipality_id, o.neighbour_ids, o.modules, o.emblem_alt_en, o.emblem_alt_sl,
+        f"""SELECT o.slug, o.title_en, o.title_sl, o.municipality_id, o.neighbour_ids, o.modules, o.boards, o.emblem_alt_en, o.emblem_alt_sl,
                    ARRAY(SELECT d.slug FROM unnest(o.dashboards) WITH ORDINALITY AS w (slug, n) JOIN dashboard d ON d.slug = w.slug
                           WHERE {access.clause("d.access_class")} ORDER BY w.n) AS dashboards
               FROM org o WHERE o.slug = %(slug)s AND {opens}""",

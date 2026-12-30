@@ -3025,7 +3025,7 @@ for (const [name, width, height, calm] of [['laptop', 1512, 812, false], ['dark'
     await page.goto('/org/example/situation');
     const list = page.getByRole('list', { name: 'Map of the situation: Municipality of Example' });
     await expect(list.getByRole('link', { name: /11\.6 m³\/s/ }).first()).toBeVisible();
-    await expect(page.getByRole('status').filter({ hasText: calm ? 'Rivers calm.' : 'Water rising: Izmišljeno, warning (wind) from' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: calm ? 'Rivers calm.' : 'Water rising: Izmišljeno, 1 power cut.' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'What is coming' })).toContainText('188 m³/s');
     await page.waitForTimeout(2000); // the ground comes from elsewhere
     await page.screenshot({ path: info.outputPath(`board-${name}.png`), fullPage: name === 'phone' });
@@ -3033,8 +3033,8 @@ for (const [name, width, height, calm] of [['laptop', 1512, 812, false], ['dark'
     // each gauge of the municipality has its value, also in a crowd; no card lies over another
     if (name !== 'phone') for (const own of ['Izmišljeno', 'Zgornji Mlin', 'Spodnji Mlin', 'Zelenka']) await expect(list.locator('[data-card]:not([data-off])').filter({ hasText: own }).first()).toBeVisible();
     const boxes = await list.locator('[data-card]:not([data-off])').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON() as DOMRect));
-    expect(boxes.length).toBeGreaterThan(name === 'phone' ? 2 : 7);
+    expect(boxes.length).toBeGreaterThan(name === 'phone' ? 2 : 5);
     for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).toBe(false);
     if (name === 'phone') expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-    else for (const part of ['What is coming', 'Last 7 days', 'Sensors']) await expect(page.getByRole('region', { name: part })).toBeInViewport({ ratio: 0.95 });
+    else for (const part of ['What is coming', 'In the municipality now', 'Last 7 days', 'Sensors']) await expect(page.getByRole('region', { name: part })).toBeInViewport({ ratio: 0.95 });
   });

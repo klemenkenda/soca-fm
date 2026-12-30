@@ -1,0 +1,82 @@
+{
+  "airNoise": {
+    "title": "Air and noise",
+    "now": {
+      "below": "Little dust: over the last 24 hours every place in the municipality with enough values is below WHO's daily values. The most {{what}} was at {{place}}, {{value}}.",
+      "above": "More dust than WHO recommends: {{place}} had {{value}} of {{what}} over the last 24 hours. WHO's value for a day is {{limit}}.",
+      "trapped": "It is warmer higher up now, so the air in the valleys mixes badly: a likely cause.",
+      "sensor": "This is a small sensor, not an official measurement.",
+      "few": "Too few values of dust came in the last 24 hours to say how the air is now.",
+      "noise": "No dust is measured in the municipality. The last night at {{place}} had {{value}} of noise."
+    },
+    "which": "Dust",
+    "pm2_5": "PM2.5, fine dust",
+    "pm10": "PM10, all dust that is inhaled",
+    "note": "Most places are small sensors. They show well when and where there is more dust, but they are no official measurement, and their values must not be read as a breach of a limit.",
+    "official": "official station",
+    "beside": "in a neighbouring municipality",
+    "sensorShort": "sensor",
+    "limits": {
+      "who": "WHO, value for a day: {{value}}",
+      "eu": "EU, limit for a day: {{value}}",
+      "eu_later": "EU, limit for a day from {{year}}: {{value}}"
+    },
+    "today": {
+      "title": "Dust over the last 24 hours",
+      "none": "too few values",
+      "hour": "last hour {{value}} ({{time}})",
+      "wind": "wind {{value}}"
+    },
+    "days": {
+      "title": "The last 14 days",
+      "lead": "Means of whole days. A day with fewer than 18 hours of values is left empty.",
+      "of": "{{day}}: {{value}}",
+      "empty": "{{day}}: too few values",
+      "above_one": "{{n}} of {{of}} days above WHO's value",
+      "above_other": "{{n}} of {{of}} days above WHO's value"
+    },
+    "hours": {
+      "title": "At what time of day",
+      "lead": "The usual course of a day at each place, from its last days.",
+      "from_one": "from {{n}} day",
+      "from_other": "from {{n}} days",
+      "of": "{{hour}}–{{next}} h: {{value}}",
+      "empty": "{{hour}} h: too few values",
+      "worst": "most at {{hour}}–{{next}} h",
+      "few": "Too few days so far."
+    },
+    "why": {
+      "title": "What it goes with",
+      "lead": "Dust stays where the air does not move. Compared are hours of the last 28 days at the same place. This shows a likely cause, not a proof.",
+      "calm": "Calm air (wind under 1 m/s)",
+      "calmElse": "Windier hours",
+      "inversion": "Inversion: warmer higher up",
+      "inversionElse": "Other hours",
+      "more": "{{times}} times as much dust",
+      "same": "no clear difference",
+      "less": "less dust, so this is not the cause here",
+      "hours_one": "{{n}} hour",
+      "hours_other": "{{n}} hours",
+      "heights": "An inversion is taken from ARSO's thermometers around, between {{low}} and {{high}} m above the sea."
+    },
+    "years": {
+      "title": "Weekdays and the heating season",
+      "official": "From the official station {{place}} only, {{first}} to {{last}}. The sensors have not measured for long enough.",
+      "own": "{{place}}, {{first}} to {{last}}",
+      "week": "By the day of the week",
+      "season": "Heating season against the rest",
+      "cold": "October to April",
+      "warm": "May to September",
+      "days_one": "{{n}} day",
+      "days_other": "{{n}} days"
+    },
+    "noise": {
+      "title": "Noise",
+      "lead": "The level of each day and of its night, as the sensors give it. For the whole day, the evening and the night count more, as people are then more disturbed.",
+      "all_day": "Whole day",
+      "night": "Night",
+      "last": "Last: {{day}}",
+      "range": "{{low}} to {{high}} in {{n}} days"
+    }
+  }
+}

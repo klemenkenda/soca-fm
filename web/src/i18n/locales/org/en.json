@@ -76,6 +76,7 @@
     "full": "Full screen",
     "map": "Map of the situation: {{name}}",
     "ahead": "What is coming",
+    "here": "In the municipality now",
     "week": "Last 7 days",
     "nothing": "There were no events in the last 7 days.",
     "last": "last: {{time}}",
@@ -86,8 +87,6 @@
     "ofMark": "{{share}}% of the first high-water mark",
     "flowNote": "Flow now and the highest in the model's forecast; it is not an official one.",
     "official": "ARSO: {{hazard}}, {{severity}}",
-    "warningFrom": "warning ({{hazard}}) from {{from}}",
-    "warningNow": "warning in force ({{hazard}})",
     "cuts_one": "{{count}} power cut",
     "cuts_other": "{{count}} power cuts",
     "rivers": {
