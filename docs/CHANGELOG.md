@@ -10,6 +10,11 @@ Times are local (CET) unless marked UTC.
 - An area with up to 1,000 stations gets one answer as before, in the new order.
 - To deploy: pull, `jobs restart api`. No migration, no build of the web.
 
+## 2026-12-30: A portal shows the last laboratory samples of the rivers (code)
+
+- A card of its own on the first page: for each place the date of the last sample, five measurements, and the others behind one line. They are no longer missing only because they are not of today, and they do not stand among the values of now.
+- To deploy: build the web.
+
 ## 2026-12-30: A portal shows what has sent a value in the last two years (code)
 
 - `/org/{slug}/sensors`, and `/map/sites` and `/latest` with `municipality=`, leave out series whose newest value is more than two years old, and places with no other. The totals and the numbers on the map follow. What has been silent for less stays: finding it is what the page is for.
