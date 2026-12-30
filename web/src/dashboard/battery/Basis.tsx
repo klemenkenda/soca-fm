@@ -5,6 +5,7 @@ import { useWords } from '../radiation/words';
 import css from './battery.module.css';
 import { caseOf, RULES, settings, useChoice, type Battery } from './data';
 import { Known } from './Known';
+import { Least } from './Least';
 import { SolarBasis } from './Panels';
 import { useSun } from './solar';
 
@@ -33,6 +34,7 @@ function How({ battery: b }: { battery: Battery }) {
           <li>{t('gridBattery.how.plan')}</li>
           <li>{t('gridBattery.how.battery', { trip: num(100 * b.battery.round_trip), cycles: num(b.battery.cycles_a_day) })}</li>
           {limits && <li>{t('gridBattery.how.limits', { kw: limits.map((v) => num((v * size) / choice.hours)).join(', ') })}</li>}
+          <Least first={b.first_year} share={b.battery.smallest_power} later={b.later} />
           <li>{t('gridBattery.how.group')}</li>
           <li>{t('gridBattery.how.free')}</li>
         </ul>

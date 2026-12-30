@@ -17,6 +17,13 @@ Times are local (CET) unless marked UTC.
 - `python -m soca_fm.events ill` counts the rows that are left and writes nothing; `--apply` changes them and keeps only the ids, in `data/repair/ill-places`. Nothing is deleted.
 - To deploy, in this order: pull; `python -m soca_fm.events ill`; `python -m soca_fm.events ill --apply`; at once restart the loader, or its old code brings the points back within 15 minutes; after the next poll `python -m soca_fm.events ill` again (all 0).
 
+## 2026-12-30: The least agreed power of a battery by its year: 20 % in 2027, 25 % from 2028 (code, D-200)
+
+- The amendment of the act on the network charge (Uradni list 753/2026, in use from 1 January 2027) raises the least agreed power in block 1 above 43 kW: 15 % of the connection until the end of 2026, 20 % in 2027, 25 % from 2028 on.
+- `/battery` and `/battery/solar` have `first_year` and `later`: the cases of each later step. The page reckons every year of the battery with the share of that year, and says the shares and the act among what the calculation stands on.
+- One step costs a battery about 1 % of what is left in a year, before upkeep and the purchase.
+- To deploy: pull, `jobs restart api`, build the web, then `python -m soca_fm.battery` and, in the evening as usual, `--solar` (it reckons again by itself, as its key has changed). Until they have run, the page shows the old results and does not say the shares.
+
 ## 2026-12-30: "What if" in a portal: landslides and wildfire (code)
 
 - New: `/org/<slug>/what-if`, for a portal whose definition has the module `scenarios`: how many buildings, residents (estimate, to the nearest ten) and important facilities stand in the zones of landslides and wildfire by degree, and the share of the buildings beside the neighbours. The sums are those of `GET /exposure`; no scenario is run and no right is new.

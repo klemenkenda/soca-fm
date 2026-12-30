@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { api, unwrap, type Schemas } from '../../api/client';
-import { CODES, rateOf, useChoice, type Choice, type Grid } from './data';
+import { CODES, casesIn, rateOf, useChoice, type Choice, type Grid } from './data';
 
 export type Solar = Schemas['BatterySolar'];
 type Case = Schemas['SolarCase'];
@@ -64,10 +64,17 @@ function told(investment: number, nets: number[], rest: number): Sum {
 
 /** The money of any two sizes, each step apart. Without panels all is the battery alone. */
 export function reckon(answer: Solar, { hours, grid }: Pick<Choice, 'hours' | 'grid'>, s: SolarInputs) {
-  const rows = new Map<Grid, Case[]>();
-  const rowOf = (g: Grid) => {
-    if (!rows.has(g)) rows.set(g, answer.cases.filter((c) => c.hours === hours && c.grid === g).sort((a, b) => a.solar - b.solar));
-    return rows.get(g)!;
+  const rows = new Map<string, Case[]>();
+  const rowOf = (g: Grid, year: number) => {
+    const key = `${g} ${year}`;
+    const row = (cases: Case[]) => cases.filter((c) => c.hours === hours && c.grid === g).sort((a, b) => a.solar - b.solar);
+    let found = rows.get(key);
+    if (!found) {
+      found = row(casesIn(answer, year));
+      if (found.length === 0) found = row(answer.cases); // without the network charge no year differs
+      rows.set(key, found);
+    }
+    return found;
   };
   const n = Math.max(1, Math.round(s.solar_lifetime));
   const life = Math.max(1, Math.round(s.lifetime));
@@ -84,7 +91,7 @@ export function reckon(answer: Solar, { hours, grid }: Pick<Choice, 'hours' | 'g
       if (kwh > 0) {
         const holds = kwh * (1 - s.capacity_loss / 100) ** (y % life);
         const ratio = panels / holds;
-        const row = rowOf(grid === 'mv_free' && y >= 3 ? 'mv' : grid);
+        const row = rowOf(grid === 'mv_free' && y >= 3 ? 'mv' : grid, y + 1);
         const v = (key: Column) => at(row, ratio, key, sold);
         net += ((v('sold') - v('bought') - ratio * sold) * holds * s.future_income) / 100;
         net -= v('network_energy') * holds + v('network_power') * kwh + (v('charged_kwh') * holds * s.fees) / 1000;

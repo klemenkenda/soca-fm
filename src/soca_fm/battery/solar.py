@@ -164,7 +164,7 @@ def compute(rows: pd.DataFrame, whole: pd.Series, sky: pd.Series, last: dt.date,
         "first_day": first.isoformat(), "last_day": last.isoformat(), "days": battery.DAYS - len(missing),
         "missing": [d.isoformat() for d in missing], "whole_year": len(missing) <= battery.MISSING,
         "rules": rules, "rules_since": cast(dt.date, charge.VALID[rules][0]).isoformat(),
-        "prices_of": min(today.year, max(charge.BILLED)),
+        "prices_of": min(today.year, max(charge.BILLED)), "first_year": today.year,
         "station": {"name": STATION.name, "lat": STATION.lat, "lon": STATION.lon},
         "assumed": {"tilt": TILT, "kept": KEPT, "smallest_power": battery.smallest(today), "smallest_kw": battery.SMALLEST_KW,
                     "round_trip": plan.ROUND_TRIP, "cycles_a_day": plan.CYCLES, "fee": battery.FEE},
@@ -177,25 +177,32 @@ def compute(rows: pd.DataFrame, whole: pd.Series, sky: pd.Series, last: dt.date,
         before, light_before = prices, light
     times, number, price = pd.DatetimeIndex(prices.index), battery._number(prices), prices.to_numpy() / 1000
 
-    def one(hours: int, grid: str, ratio: float) -> dict[str, Any]:
+    after: dict[int, list[dict[str, Any]]] = {y: [] for y in battery.later(today)}
+
+    def one(hours: int, grid: str, ratio: float, ahead: bool = False) -> dict[str, Any]:
         group, kw, size = battery.GRIDS[grid], plan.KWH / hours, ratio * plan.KWH
         net = None if group is None else battery.network(times, group, today)
         way_out = max(kw, size)  # the connection is as large as the larger of the two
         limits = None
         if group is not None:
             limits = battery.agreed(before, hours, group, today, plan.Sun(light_before * size, way_out))
-        made = plan.by_day(price, number, kw, battery.FEE / 1000, net, limits, plan.Sun(light * size, way_out))
+        sun = plan.Sun(light * size, way_out)
+        if ahead and limits is not None:
+            for year, least in battery.later(today).items():
+                then = plan.by_day(price, number, kw, battery.FEE / 1000, net, battery.raised(limits, least, kw), sun)
+                after[year].append(case(prices, then, ratio, hours, grid, net))
+        made = plan.by_day(price, number, kw, battery.FEE / 1000, net, limits, sun)
         return case(prices, made, ratio, hours, grid, net)
 
     cases = []
     for hours in battery.HOURS:
         for grid in battery.GRIDS:
-            cases += [one(hours, grid, ratio) for ratio in RATIOS]
+            cases += [one(hours, grid, ratio, ahead=True) for ratio in RATIOS]
             log.info("%d hours, %s: %d cases", hours, grid, len(cases))
     hours, grid, ratio = PROOF
     direct, line = left(one(hours, grid, ratio)), between(cases, hours, grid, ratio)
     proof = {"hours": hours, "grid": grid, "solar": ratio, "direct": round(direct, 3), "between": round(line, 3)}
-    return {**about, "panels": alone(prices, light), "cases": cases, "proof": proof}
+    return {**about, "panels": alone(prices, light), "cases": cases, "later": battery.steps(after, today), "proof": proof}
 
 
 def refresh(conn: Any, access: Any, today: dt.date, force: bool = False) -> str:
@@ -245,7 +252,8 @@ def _last_day(prices: pd.DataFrame, whole: pd.Series, sky: pd.Series, today: dt.
 def compute_key(today: dt.date) -> str:
     """Changes with the year of the tariffs, the rules and the way of reckoning; not with the values."""
     text = (
-        f"{today.year}|{charge.rules_on(today)}|{charge.LISTS}{charge.DIRECT}|{battery.FEE}|{battery.smallest(today)}"
+        f"{today.year}|{charge.rules_on(today)}|{charge.LISTS}{charge.DIRECT}|{battery.FEE}"
+        f"|{battery.smallest(today)}{battery.later(today)}"
     )
     text += f"|{STATION}|{TILT}|{KEPT}|{RATIOS}|{VERSION}"
     return hashlib.sha256(text.encode()).hexdigest()[:16]
