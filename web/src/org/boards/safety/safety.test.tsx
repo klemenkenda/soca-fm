@@ -69,7 +69,7 @@ test('successive warnings for one hazard and region are one', () => {
   type Events = Parameters<typeof inOne>[0];
   const now = [warned(1, '30T05:00', '30T11:00', 1), warned(2, '30T05:00', '30T11:00', 1, 'B'), { ...event(3, 'power_cut_planned'), t_end: '2026-12-30T11:00:00Z' }];
   const coming = [warned(4, '30T11:00', '30T23:00', 2), warned(5, '31T10:00', '31T12:00', 1), warned(6, '30T11:00', '30T12:00', 1, 'A', 'warning_wind')];
-  const made = inOne(now as Events, coming as Events);
+  const made = inOne(now as unknown as Events, coming as unknown as Events);
   expect(made.now.map((e) => [e.event_id, e.t_end, e.severity])).toEqual([[1, '2026-12-30T23:00:00Z', 2], [2, '2026-12-30T11:00:00Z', 1], [3, '2026-12-30T11:00:00Z', null]]);
   expect(made.coming.map((e) => e.event_id)).toEqual([6, 5]); // a pause of hours is an end
 });
