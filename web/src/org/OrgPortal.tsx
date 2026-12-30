@@ -37,6 +37,7 @@ export function orgOf(answer: OrgAnswer, base: MapBase): Org {
       const geometry = outline.get(n.entity_id);
       return geometry ? [{ ...n, geometry }] : [];
     }),
+    ids: [answer.municipality, ...answer.neighbours].map((a) => a.entity_id),
     box: answer.bbox as Box,
     around: answer.bbox_around as Box,
     dashboards: answer.dashboards,

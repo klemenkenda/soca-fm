@@ -18,6 +18,8 @@ export interface Org {
   emblem: { url: string; alt: string } | null;
   municipality: Area;
   neighbours: Area[];
+  /** The entity ids of all of them, its own first: what a page asks the API for. */
+  ids: number[];
   /** The municipality alone. */
   box: Box;
   /** With its neighbours. */

@@ -57,8 +57,8 @@ function Beside({ area }: { area: Area }) {
 function Warnings() {
   const { t, i18n } = useTranslation();
   const org = useOrg();
-  const alerts = useAlerts(['hazard'], i18n.language);
-  const expected = useExpected(i18n.language);
+  const alerts = useAlerts(['hazard'], i18n.language, true, org.ids);
+  const expected = useExpected(i18n.language, org.ids);
   const { query, items } = useOfficial();
   const middle = centreOf(org.municipality.geometry);
   const at = middle ? { lon: middle[0], lat: middle[1] } : undefined;
@@ -92,9 +92,8 @@ function Values({ title, quantities, none }: { title: string; quantities: [strin
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const org = useOrg();
-  const ids = [org.municipality, ...org.neighbours].map((a) => a.entity_id);
-  const first = useLatestIn(quantities[0], ids);
-  const second = useLatestIn(quantities[1], ids);
+  const first = useLatestIn(quantities[0], org.ids);
+  const second = useLatestIn(quantities[1], org.ids);
   const both = [first, second];
   const rows = both.flatMap((q, i) => nearby(org, q.data?.items ?? []).map((x) => ({ ...x, quantity: quantities[i]! })));
   // the quantities of a place stand together, the municipality's own places first
@@ -143,7 +142,7 @@ function Values({ title, quantities, none }: { title: string; quantities: [strin
 function Events() {
   const { t, i18n } = useTranslation();
   const org = useOrg();
-  const { events, items } = useIncidents();
+  const { events, items } = useIncidents(org.ids);
   const areas = [org.municipality, ...org.neighbours];
   const here = items.flatMap(({ e, kind }) => {
     const area = areaAt(org, e) ?? (e.lon == null ? areas.find((a) => a.entity_id === e.entity_id) : undefined);

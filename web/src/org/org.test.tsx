@@ -45,7 +45,10 @@ test('the overview shows what lies there, the own before the neighbours, and not
   const gauges = await within(rivers).findAllByRole('link', { name: /^Gauge/ });
   expect(gauges.map((g) => g.textContent)).toEqual(['Gauge here', 'Gauge beside']);
   const asked = calls.map((c) => new URL(c.url)).find((u) => u.pathname === '/api/v1/latest')!;
-  expect(asked.searchParams.getAll('municipality')).toEqual(['1', '2']);
+  expect(asked.searchParams.getAll('municipality')).toEqual(['1', '2', '9']);
+  // what a member sees in this area only is not given without naming it
+  for (const path of ['/api/v1/alerts', '/api/v1/forecasts/warnings', '/api/v1/events'])
+    expect(calls.map((c) => new URL(c.url)).some((u) => u.pathname === path && u.searchParams.getAll('municipality').join() === '1,2,9'), path).toBe(true);
   const warnings = screen.getByRole('region', { name: 'Warnings' });
   expect(await within(warnings).findByText(/High water here/)).toBeInTheDocument();
   expect(within(warnings).queryByText(/Far away/)).toBeNull();

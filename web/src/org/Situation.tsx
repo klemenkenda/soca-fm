@@ -18,7 +18,7 @@ import own from './org.module.css';
 /** Of what the board has for the country, that of the municipality and its neighbours. */
 export function cutTo(data: BoardData, org: Org): BoardData {
   const areas = [org.municipality, ...org.neighbours];
-  const ids = new Set<number>(areas.map((a) => a.entity_id));
+  const ids = new Set(org.ids);
   const here = (at: { lon?: number | null; lat?: number | null }) => areaAt(org, at) !== null;
   const middles = areas.map((a) => centreOf(a.geometry)).filter((c) => c !== null);
   const cuts = data.power?.cuts.filter(here) ?? [];
@@ -44,12 +44,12 @@ export function OrgSituation() {
   const { t, i18n } = useTranslation();
   const org = useOrg();
   const narrow = useNarrow();
-  const live = useLive(i18n.language);
+  const live = useLive(i18n.language, org.ids);
   const roads = useMapRoads();
   const data = useMemo(() => cutTo(live, org), [live, org]);
   // on a phone fewer units across, so that the names can be read
   const part = useMemo(
-    () => ({ view: viewOf(org.around, narrow ? 420 : 1000), own: org.municipality.entity_id, all: new Set([org.municipality, ...org.neighbours].map((a) => a.entity_id)) }),
+    () => ({ view: viewOf(org.around, narrow ? 420 : 1000), own: org.municipality.entity_id, all: new Set(org.ids) }),
     [org, narrow],
   );
   const calm = data.alerts.length + data.expected.length + data.events.length + data.official.length + data.nowAtRisk.length + (data.power?.cuts.length ?? 0) + (data.road?.length ?? 0) === 0;

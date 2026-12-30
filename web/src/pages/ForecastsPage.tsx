@@ -13,6 +13,7 @@ import {
   useStatus,
   type ForecastGroup,
   type ForecastSeriesItem,
+  type Within,
 } from '../api/queries';
 import { hasRole } from '../auth';
 import { OfficialWarnings } from '../components/alerts/OfficialWarnings';
@@ -132,12 +133,11 @@ function Way({ from, to }: { from: number; to: number }) {
   );
 }
 
-/** `keep`: only these series, on a page about one part of the country. */
-export function GroupSeries({ group, daily, keep }: { group: string; daily: boolean; keep?: (s: ForecastSeriesItem) => boolean }) {
+export function GroupSeries({ group, daily, municipality }: { group: string; daily: boolean; municipality?: Within }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const series = useForecastSeries(group);
-  const curves = useForecastCurves(group);
+  const series = useForecastSeries(group, municipality);
+  const curves = useForecastCurves(group, municipality);
   const curveOf = useMemo(() => new Map(curves.data?.items.map((c) => [c.series_id, c])), [curves.data]);
   const quantities = useQuantities(lang);
   const [search, setSearch] = useState('');
@@ -149,14 +149,13 @@ export function GroupSeries({ group, daily, keep }: { group: string; daily: bool
   return (
     <Answer query={series}>
       {(data) => {
-        const items = keep ? data.items.filter(keep) : data.items;
-        const codes = [...new Set(items.map((s) => s.quantity ?? ''))].filter(Boolean).sort();
-        const found = items.filter(
+        const codes = [...new Set(data.items.map((s) => s.quantity ?? ''))].filter(Boolean).sort();
+        const found = data.items.filter(
           (s) =>
             (!quantity || s.quantity === quantity) &&
             `${s.place ?? ''} ${s.name ?? ''}`.toLocaleLowerCase(lang).includes(search.trim().toLocaleLowerCase(lang)),
         );
-        const wells = items.filter(isDepth);
+        const wells = data.items.filter(isDepth);
         const sorted = order === 'place' ? found : inOrder(found, order);
         const rows = all ? sorted : sorted.slice(0, SHOWN);
         return (

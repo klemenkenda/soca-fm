@@ -819,7 +819,9 @@ export function org(table: Record<string, Answer>): Record<string, Answer> {
   const page = table['GET /api/v1/latest']!.body as { items: object[] };
   page.items = [{ ...page.items[0], entity_id: 6, name: 'A gauge at the upper bridge', ...at, value: 131, unit: 'cm' }];
   const list = table['GET /api/v1/forecasts/rivers/series']!.body as { items: object[] };
-  list.items = [{ ...list.items[0], ...at, place: 'A gauge at the upper bridge' }, { ...list.items[0], series_id: 3, lon: 13.4, lat: 46.4, place: 'A gauge far away' }];
+  const [near, far] = [{ ...list.items[0], ...at, place: 'A gauge at the upper bridge' }, { ...list.items[0], series_id: 3, lon: 13.4, lat: 46.4, place: 'A gauge far away' }];
+  // as the real one: cut to the municipalities it is asked for
+  table['GET /api/v1/forecasts/rivers/series'] = { body: (_: unknown, url: URL) => ({ ...list, items: url.searchParams.has('municipality') ? [near] : [near, far] }) };
   return table;
 }
 
