@@ -318,7 +318,7 @@ class Desk:
         shut = conn.execute("SELECT source_id FROM source WHERE name = ANY(%s)", [list(admins_only.NAMES)]).fetchall()
         out = frozenset(int(r[0]) for r in shut)
         self.access = dataclasses.replace(
-            access,
+            access.without_areas(),
             left_out=access.left_out | out,
             restricted_sources=access.restricted_sources - out,
             internal_sources=access.internal_sources - out,

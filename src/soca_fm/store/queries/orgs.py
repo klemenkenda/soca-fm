@@ -79,7 +79,7 @@ def towns(conn: Conn, access: Access, ids: list[int]) -> list[Row]:
         f"""SELECT e.entity_id, e.name, ST_XMin(e.geom) AS w, ST_YMin(e.geom) AS s, ST_XMax(e.geom) AS e, ST_YMax(e.geom) AS n,
                    CASE WHEN w.n = 1 THEN ST_AsGeoJSON(ST_SimplifyPreserveTopology(e.geom, %(tol)s), 5) END AS border
               FROM unnest(%(ids)s::bigint[]) WITH ORDINALITY AS w (id, n) JOIN entity e ON e.entity_id = w.id
-             WHERE e.type = 'municipality' AND e.geom IS NOT NULL AND {access.clause("e.access_class")} ORDER BY w.n""",
+             WHERE e.type = 'municipality' AND e.geom IS NOT NULL AND {access.clause("e.access_class", place="e.entity_id")} ORDER BY w.n""",
         {"ids": ids, "tol": BORDER_DEG},
     )
 
@@ -106,7 +106,7 @@ def sensors(conn: Conn, access: Access, ids: list[int], since: dt.date) -> list[
           LEFT JOIN completeness_series k ON k.series_id = s.series_id
          CROSS JOIN LATERAL (SELECT {_POINT.format(g="e.geom")} AS pt) p
          WHERE {in_towns("p.pt", access)} AND {places_in_towns("e", access)} AND {existing("e")} AND e.type <> 'municipality'
-           AND s.kind = 'measured' AND {_IS_SERIES} AND {access.clause("s.access_class", "s.source_id")} AND {access.clause("e.access_class")}
+           AND s.kind = 'measured' AND {_IS_SERIES} AND {access.clause("s.access_class", "s.source_id", "s.entity_id")} AND {access.clause("e.access_class", place="e.entity_id")}
          ORDER BY e.name, e.entity_id, q.code, s.series_id
     """
     return _rows(conn, query, {"towns": ids, "since": since, **_split()})

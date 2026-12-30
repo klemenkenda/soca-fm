@@ -76,11 +76,11 @@ def hours(conn: Conn, access: Access, since: dt.datetime, source: str | None = N
 def places_by_hour(conn: Conn, access: Access, source: str, since: dt.datetime) -> list[Row]:
     """The series of a source with something missing in an hour. A place the caller may not see has no name here."""
     query = f"""
-        SELECT s.series_id, s.key, s.entity_id AS place, CASE WHEN {access.clause("e.access_class")} THEN e.name END AS name,
+        SELECT s.series_id, s.key, s.entity_id AS place, CASE WHEN {access.clause("e.access_class", place="e.entity_id")} THEN e.name END AS name,
                g.start, g.due, g.came
           FROM completeness_hour_gap g JOIN series s ON s.series_id = g.series_id JOIN source so ON so.source_id = s.source_id
           LEFT JOIN entity e ON e.entity_id = s.entity_id
-         WHERE so.name = %(source)s AND g.start >= %(since)s AND {access.clause("s.access_class", "s.source_id")}
+         WHERE so.name = %(source)s AND g.start >= %(since)s AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}
          ORDER BY s.series_id, g.start
     """
     return _rows(conn, query, {"source": source, "since": since})
@@ -106,7 +106,7 @@ def feeds(conn: Conn, access: Access, source: str | None = None) -> list[Row]:
           FROM source so JOIN LATERAL (
                SELECT {_FEED} AS feed, min(s.first_ts) AS first_ts, max(s.last_ts) AS last_ts
                  FROM series s WHERE s.source_id = so.source_id AND s.backend = 'db' AND s.first_ts IS NOT NULL
-                  AND {access.clause("s.access_class", "s.source_id")}
+                  AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}
                 GROUP BY 1) s ON true
          WHERE %(source)s::text IS NULL OR so.name = %(source)s
          ORDER BY 1, 3
@@ -120,9 +120,9 @@ def feed_places(conn: Conn, access: Access) -> dict[tuple[str, str], str]:
     query = f"""
         SELECT so.name AS source, {_FEED} AS feed, min(e.name) AS place
           FROM source so JOIN series s ON s.source_id = so.source_id LEFT JOIN entity e ON e.entity_id = s.entity_id
-         WHERE so.name = ANY(%(sources)s) AND s.backend = 'db' AND {access.clause("s.access_class", "s.source_id")}
+         WHERE so.name = ANY(%(sources)s) AND s.backend = 'db' AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}
          GROUP BY 1, 2
-        HAVING count(DISTINCT s.entity_id) = 1 AND count(*) = count(e.name) FILTER (WHERE {access.clause("e.access_class")})
+        HAVING count(DISTINCT s.entity_id) = 1 AND count(*) = count(e.name) FILTER (WHERE {access.clause("e.access_class", place="e.entity_id")})
     """
     words = _split()
     rows = _rows(conn, query, {"sources": list(json.loads(words["split"])), **words})
@@ -156,13 +156,13 @@ def places(conn: Conn, access: Access, source: str | None, unit: str, since: dt.
     Only cells with a gap. A place the caller may not see has no name here."""
     query = f"""
         SELECT s.series_id, s.key, so.name AS source, s.entity_id AS place,
-               CASE WHEN {access.clause("e.access_class")} THEN e.name END AS name,
+               CASE WHEN {access.clause("e.access_class", place="e.entity_id")} THEN e.name END AS name,
                date_trunc(%(unit)s, g.start::timestamp)::date AS start, sum(g.due)::bigint AS due, sum(g.came)::bigint AS came,
                count(*) FILTER (WHERE g.came = 0)::int AS whole
           FROM completeness_gap g JOIN series s ON s.series_id = g.series_id JOIN source so ON so.source_id = s.source_id
           LEFT JOIN entity e ON e.entity_id = s.entity_id
          WHERE (%(source)s::text IS NULL OR so.name = %(source)s) AND g.unit = %(of)s AND g.start >= %(since)s AND g.start < %(until)s
-           AND {access.clause("s.access_class", "s.source_id")}
+           AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}
            AND (%(entity)s::bigint IS NULL OR s.entity_id = %(entity)s)
            AND (%(feed)s::text IS NULL OR {_FEED} = %(feed)s)
          GROUP BY 1, 2, 3, 4, 5, 6 ORDER BY 1, 6
@@ -183,13 +183,15 @@ def places(conn: Conn, access: Access, source: str | None, unit: str, since: dt.
 def judged_at(conn: Conn, access: Access, entity: int) -> list[Row] | None:
     """The series of a place that are counted (``usual`` is known); None: the caller sees no such place."""
     if not _rows(
-        conn, f"SELECT 1 FROM entity e WHERE e.entity_id = %(e)s AND {access.clause('e.access_class')}", {"e": entity}
+        conn,
+        f"SELECT 1 FROM entity e WHERE e.entity_id = %(e)s AND {access.clause('e.access_class', place='e.entity_id')}",
+        {"e": entity},
     ):
         return None
     query = f"""
         SELECT so.name AS source, s.key FROM series s JOIN source so ON so.source_id = s.source_id
           JOIN completeness_series k ON k.series_id = s.series_id AND k.usual IS NOT NULL
-         WHERE s.entity_id = %(e)s AND {access.clause("s.access_class", "s.source_id")}
+         WHERE s.entity_id = %(e)s AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}
     """
     return _rows(conn, query, {"e": entity})
 
@@ -209,7 +211,7 @@ def newest(conn: Conn, access: Access, sources: list[str]) -> list[Row]:
           FROM source so JOIN series s ON s.source_id = so.source_id JOIN series_latest l ON l.series_id = s.series_id
           JOIN entity e ON e.entity_id = s.entity_id
          WHERE so.name = ANY(%(sources)s) AND s.kind = 'measured' AND s.official AND {existing("e")}
-           AND {access.clause("s.access_class", "s.source_id")} AND {access.clause("e.access_class")}
+           AND {access.clause("s.access_class", "s.source_id", "s.entity_id")} AND {access.clause("e.access_class", place="e.entity_id")}
          GROUP BY 1, 2, 3, 4
     """
     return _rows(conn, query, {"sources": sources, **_split()})
@@ -229,7 +231,7 @@ def lookups(conn: Conn, access: Access, since: dt.date, until: dt.date, source: 
                sum(g.due - g.came) FILTER (WHERE c.series_id IS NULL)::bigint AS unknown
           FROM completeness_gap g JOIN series s ON s.series_id = g.series_id JOIN source so ON so.source_id = s.source_id
           LEFT JOIN completeness_check c ON c.series_id = g.series_id AND c.start = g.start AND c.came = g.came
-         WHERE g.unit = 'day' AND g.start >= %(since)s AND g.start < %(until)s AND {access.clause("s.access_class", "s.source_id")}
+         WHERE g.unit = 'day' AND g.start >= %(since)s AND g.start < %(until)s AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}
            AND (%(source)s::text IS NULL OR so.name = %(source)s)
          GROUP BY 1, 2, 3, 4
     """

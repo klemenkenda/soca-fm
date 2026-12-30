@@ -74,8 +74,8 @@ def alerts(
     is no operator; only for a portal's own municipality, once it is known that the caller may open it. What the caller may not see is left out."""
     where = [
         _SEEN.format(
-            series=access.clause("s.access_class", "s.source_id"),
-            entity=access.clause("e.access_class"),
+            series=access.clause("s.access_class", "s.source_id", "s.entity_id"),
+            entity=access.clause("e.access_class", place="e.entity_id"),
             hazard="" if on_data or access.has_scope("ops") else " AND a.class = 'hazard'",
         )
     ]
@@ -118,8 +118,8 @@ def alerts(
 def seen(conn: Conn, access: Access, alert_ids: list[int]) -> set[int]:
     """Those of the alerts that the caller may see."""
     clause = _SEEN.format(
-        series=access.clause("s.access_class", "s.source_id"),
-        entity=access.clause("e.access_class"),
+        series=access.clause("s.access_class", "s.source_id", "s.entity_id"),
+        entity=access.clause("e.access_class", place="e.entity_id"),
         hazard="" if access.has_scope("ops") else " AND a.class = 'hazard'",
     )
     rows = _rows(conn, f"SELECT a.alert_id {_FROM} WHERE a.alert_id = ANY(%(ids)s) AND {clause}", {"ids": alert_ids})
@@ -130,8 +130,8 @@ def alert(conn: Conn, access: Access, alert_id: int) -> Row | None:
     """One alert, if the caller may see it; with ``escalated_from_at``, the opening time of the
     alert it rose from (for CAP's ``references``), when the caller may see that one too."""
     seen = _SEEN.format(
-        series=access.clause("s.access_class", "s.source_id"),
-        entity=access.clause("e.access_class"),
+        series=access.clause("s.access_class", "s.source_id", "s.entity_id"),
+        entity=access.clause("e.access_class", place="e.entity_id"),
         hazard="" if access.has_scope("ops") else " AND a.class = 'hazard'",
     )
     rows = _rows(conn, f"SELECT {_COLUMNS} {_FROM} WHERE a.alert_id = %(id)s AND {seen}", {"id": alert_id})
@@ -175,7 +175,7 @@ def missing(conn: Conn, access: Access) -> tuple[list[Row], list[Row]]:
         else:
             by.setdefault((f"{r['entity_id'] or r['subject']}|{r['source_id']}", _cause(r)), []).append(r)
     ids = sorted({r["entity_id"] for r in rows if r["entity_id"]})
-    seen = f"{access.clause('s.access_class', 's.source_id')} AND {access.clause('e.access_class')}"
+    seen = f"{access.clause('s.access_class', 's.source_id', 's.entity_id')} AND {access.clause('e.access_class', place='e.entity_id')}"
     newest = {
         (r["entity_id"], r["source_id"]): r
         for r in _rows(
@@ -320,5 +320,5 @@ def outline(conn: Conn, access: Access, entity: int) -> tuple[str, list[list[lis
 
 def series_seen(conn: Conn, access: Access, series_id: int) -> bool:
     """Whether the caller may see the series."""
-    clause = access.clause("s.access_class", "s.source_id")
+    clause = access.clause("s.access_class", "s.source_id", "s.entity_id")
     return bool(_rows(conn, f"SELECT 1 FROM series s WHERE s.series_id = %(id)s AND {clause}", {"id": series_id}))

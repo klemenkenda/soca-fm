@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: A portal opens sources in its own area only (code, D-236)
+
+- New key `grants` in the definition of a portal: sources that are not public, open to its members at places and events in its municipality and the neighbours, on every page. A grant on a source, as before, holds for the whole country and is another thing.
+- The sensors of a portal: members see the open alerts on data of the neighbours too.
+- To deploy: stop the loaders for the migration if one runs for long (it puts triggers on `entity` and `event`), pull, `alembic upgrade head` (0043), `jobs restart api`. No build of the web. Then `python -m soca_fm.auth org set FILE.json` with the list in the file, by an admin.
+
 ## 2026-12-30: The portal's sensors with their alerts, and no water supply by municipality (code, D-233)
 
 - `/org/{slug}/sensors` gives members the open alerts on data of the stations in the own municipality. Those of the neighbours, and `/alerts` itself, stay as they were: for operators.

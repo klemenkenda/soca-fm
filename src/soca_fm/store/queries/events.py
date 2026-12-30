@@ -96,7 +96,7 @@ def events(
     ``before``: the (start, id) of the last event of the page before. ``geometry``: also the
     geometry as GeoJSON text. ``municipalities``: in one of them, by the event's own place; one without a place by the
     municipality it names, or by where the thing lies that it is tied to."""
-    where = [access.clause("e.access_class", "e.source_id")]
+    where = [access.clause("e.access_class", "e.source_id", event="e")]
     params: dict[str, Any] = {"limit": limit}
     if types is not None:
         where.append("e.type = ANY(%(types)s)")
@@ -122,7 +122,7 @@ def events(
     if municipalities is not None:
         where.append(
             f"({in_towns('e.geom', access)} OR (e.geom IS NULL AND (e.entity_id = ANY(%(towns)s) OR e.entity_id IN "
-            f"(SELECT x.entity_id FROM entity x WHERE x.type <> 'municipality' AND {access.clause('x.access_class')} "
+            f"(SELECT x.entity_id FROM entity x WHERE x.type <> 'municipality' AND {access.clause('x.access_class', place='x.entity_id')} "
             f"AND {in_towns('x.geom', access)}))))"
         )
         params["towns"] = municipalities
@@ -165,7 +165,7 @@ def event(conn: Conn, access: Access, event_id: int) -> Row | None:
         conn,
         f"""
         SELECT {_COLUMNS}, ST_AsGeoJSON(e.geom, 6) AS geometry {_FROM}
-        WHERE e.event_id = %(id)s AND {access.clause("e.access_class", "e.source_id")}
+        WHERE e.event_id = %(id)s AND {access.clause("e.access_class", "e.source_id", event="e")}
         """,
         {"id": event_id},
     )
@@ -178,7 +178,7 @@ CELL_DEG = 0.05  # the grid of the density map: about 4 km by 5.5 km in Slovenia
 def summary(conn: Conn, access: Access, *, start: dt.datetime, end: dt.datetime) -> dict[str, Any]:
     """How many events began in ``[start, end)``: per type and hour, and per type and cell of a
     ``CELL_DEG`` grid (the cell's south-west corner). Polygons count at a point on their surface. With the sources they are from."""
-    clause = access.clause("e.access_class", "e.source_id")
+    clause = access.clause("e.access_class", "e.source_id", event="e")
     params = {"start": start, "end": end, "cell": CELL_DEG}
     by_hour = _rows(
         conn,
@@ -212,7 +212,7 @@ def counts(
 ) -> list[Row]:
     """How many events began in ``[start, end)``: per type, source and day in Slovenia. ``types``: exactly these.
     ``within``: only those that touch the geometry of this entity, if the caller sees it."""
-    where = [access.clause("e.access_class", "e.source_id"), "e.t_start >= %(start)s", "e.t_start < %(end)s"]
+    where = [access.clause("e.access_class", "e.source_id", event="e"), "e.t_start >= %(start)s", "e.t_start < %(end)s"]
     if types is not None:
         where.append("e.type = ANY(%(types)s)")
     if within is not None:
@@ -234,7 +234,7 @@ AREA = (12.8, 45.0, 17.2, 47.2)  # Slovenia and its surroundings; an earthquake 
 
 def newest(conn: Conn, access: Access, types: list[str]) -> dt.datetime | None:
     """When the newest event of these types began: the police publish their accidents months later."""
-    clause = access.clause("e.access_class", "e.source_id")
+    clause = access.clause("e.access_class", "e.source_id", event="e")
     row = conn.execute(
         f"SELECT max(e.t_start) FROM event e WHERE {clause} AND e.type = ANY(%(types)s) AND e.t_start <= now()",
         {"types": types},
@@ -253,7 +253,11 @@ def density(
 ) -> dict[str, Any]:
     """Events of these types in ``[start, end]`` per cell of a ``DENSITY_DEG`` grid around Slovenia, how
     many there were in all, how many of them have no place, and the sources they are from."""
-    where = [access.clause("e.access_class", "e.source_id"), "e.type = ANY(%(types)s)", "e.t_start <= %(end)s"]
+    where = [
+        access.clause("e.access_class", "e.source_id", event="e"),
+        "e.type = ANY(%(types)s)",
+        "e.t_start <= %(end)s",
+    ]
     if start is not None:
         where.append("e.t_start > %(start)s")
     if min_severity is not None:

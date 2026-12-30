@@ -50,8 +50,8 @@ def latest(
     where = [
         "s.quantity_id = %(quantity)s",
         "s.key <> ALL(%(not_compared)s)",
-        access.clause("s.access_class", "s.source_id"),
-        access.clause("e.access_class"),
+        access.clause("s.access_class", "s.source_id", "s.entity_id"),
+        access.clause("e.access_class", place="e.entity_id"),
         existing("e"),
     ]
     params: dict[str, Any] = {

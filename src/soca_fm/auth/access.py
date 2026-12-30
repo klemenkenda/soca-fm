@@ -15,6 +15,9 @@ The rule (plan 17 C, D-033):
   says up to which class.
 - ``restricted`` and ``internal`` rows that belong to no source (entities, relations, scenarios,
   dashboards) are visible up to the person's own ceiling, ``app_user.data_class``.
+- A portal (``org``, D-236) opens sources to its members in its own area only, in ``areas``. ``clause`` lets such a row
+  through only when the query says where the row's place stands (``place``, ``event``): a query that does not say it
+  shows the member no more than the other rules do. Only the class ``restricted`` is opened, never ``internal``.
 - An admin sees everything. A role says what one may *do*, a grant what one may *see*.
 - A source in ``soca_fm.admins_only`` is seen by an admin who is logged in and by nobody else: a grant
   on it opens nothing, and no token shows it, not an admin's either (D-202).
@@ -70,6 +73,15 @@ def second_factor_required() -> bool:
 
 
 @dataclasses.dataclass(frozen=True)
+class Area:
+    """What one portal opens to its members: these sources, at the places and events of its area."""
+
+    org_id: int
+    sources: frozenset[int]
+    as_of: str  # of the last change of the portal or its area: answers kept from before are not given
+
+
+@dataclasses.dataclass(frozen=True)
 class Access:
     user_id: int | None = None
     login: str | None = None
@@ -80,6 +92,7 @@ class Access:
     classes: frozenset[str] = frozenset({"public"})  # for rows without a source
     restricted_sources: frozenset[int] = frozenset()  # source ids whose restricted rows are visible
     internal_sources: frozenset[int] = frozenset()  # source ids whose internal rows are visible
+    areas: tuple[Area, ...] = ()  # sources open in the area of a portal only
     everything: bool = False
     left_out: frozenset[int] = frozenset()  # sources that even ``everything`` does not cover (a token of an admin)
     clear_cookie: bool = False  # the request carried a session cookie that is no longer good
@@ -132,9 +145,17 @@ class Access:
             return source_id in self.restricted_sources
         return access_class == "internal" and source_id in self.internal_sources
 
-    def clause(self, class_column: str, source_column: str | None = None) -> str:
-        """The same rule as an SQL condition, to be joined with AND into a WHERE."""
-        for column in (class_column, source_column):
+    def without_areas(self) -> Access:
+        """The same caller without what a portal opens: for downloads in bulk, and for what leaves the server."""
+        return dataclasses.replace(self, areas=())
+
+    def clause(
+        self, class_column: str, source_column: str | None = None, place: str | None = None, *, event: str | None = None
+    ) -> str:
+        """The same rule as an SQL condition, to be joined with AND into a WHERE. For the sources that a portal opens in
+        its area: ``place`` is the column with the entity of a series, or of the entity itself (then without
+        ``source_column``); ``event`` is the alias of the table ``event``."""
+        for column in (class_column, source_column, place, event):
             if column is not None and not _COLUMN.fullmatch(column):
                 raise ValueError(f"not a column name: {column!r}")
         if self.everything:
@@ -144,12 +165,22 @@ class Access:
             return f"({source_column} IS NULL OR {source_column} NOT IN ({listed}))"
         if source_column is None:
             words = ", ".join(f"'{c}'" for c in CLASSES if c == "public" or c in self.classes)
-            return f"{class_column} IN ({words})"
+            shown = f"{class_column} IN ({words})"
+            if place is None or not self.areas or "restricted" in self.classes:
+                return shown
+            return f"({shown} OR ({class_column} = 'restricted' AND ({' OR '.join(_opened(a, place) for a in self.areas)})))"
         parts = [f"{class_column} = 'public'"]
         for name, ids in (("restricted", self.restricted_sources), ("internal", self.internal_sources)):
             if ids:
                 listed = ", ".join(str(int(i)) for i in sorted(ids))
                 parts.append(f"({class_column} = '{name}' AND {source_column} IN ({listed}))")
+        for a in self.areas if place or event else ():
+            there = (
+                _in_area(a, place)
+                if place
+                else f"({_in_area(a, f'{event}.event_id', 'event')} OR ({event}.geom IS NULL AND {_in_area(a, f'{event}.entity_id')}))"
+            )
+            parts.append(f"({class_column} = 'restricted' AND {source_column} IN ({_listed(a.sources)}) AND {there})")
         return "(" + " OR ".join(parts) + ")"
 
     @property
@@ -157,16 +188,41 @@ class Access:
         """Equal for callers that see the same data, so that they may share cached answers."""
         if self.everything:
             return "all but " + ",".join(map(str, sorted(self.left_out))) if self.left_out else "all"
-        if self.classes == {"public"} and not self.restricted_sources and not self.internal_sources:
+        if self.classes == {"public"} and not (self.restricted_sources or self.internal_sources or self.areas):
             return "public"
         text = "|".join(
             (
                 ",".join(sorted(self.classes)),
                 ",".join(map(str, sorted(self.restricted_sources))),
                 ",".join(map(str, sorted(self.internal_sources))),
+                *(f"{a.org_id}:{a.as_of}:{_listed(a.sources)}" for a in self.areas),
             )
         )
         return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def _listed(ids: frozenset[int]) -> str:
+    return ", ".join(str(int(i)) for i in sorted(ids))
+
+
+def _in_area(area: Area, column: str, what: str = "entity") -> str:
+    table, key = ("org_event", "event_id") if what == "event" else ("org_place", "entity_id")
+    return f"{column} IN (SELECT ap.{key} FROM {table} ap WHERE ap.org_id = {int(area.org_id)})"
+
+
+def _opened(area: Area, column: str) -> str:
+    """That a place which is itself not public is one of the area, known by a source that is open there, and by no other
+    source that is closed to the caller: its name or position may come from that one."""
+    ids = _listed(area.sources)
+    return (
+        f"{column} IN (SELECT ap.entity_id FROM org_place ap JOIN entity ae ON ae.entity_id = ap.entity_id "
+        f"WHERE ap.org_id = {int(area.org_id)} AND ae.access_class = 'restricted' "
+        f"AND EXISTS (SELECT FROM series v WHERE v.entity_id = ap.entity_id AND v.source_id IN ({ids})) "
+        "AND NOT EXISTS (SELECT FROM series v JOIN source vs ON vs.source_id = v.source_id "
+        f"WHERE v.entity_id = ap.entity_id AND vs.access_class <> 'public' AND vs.source_id NOT IN ({ids})) "
+        "AND (NOT ae.attrs ? 'register' OR EXISTS (SELECT FROM source vs WHERE vs.name = ae.attrs->'register'->>'source' "
+        f"AND (vs.access_class = 'public' OR vs.source_id IN ({ids})))))"
+    )
 
 
 def for_user(
@@ -222,6 +278,13 @@ def for_user(
             "OR g.group_id IN (SELECT group_id FROM user_group_member WHERE user_id = %s)) AND s.name <> ALL(%s)",
             [user_id, user["org"], user_id, list(admins_only.NAMES)],
         ).fetchall()
+        areas = cur.execute(
+            "SELECT o.org_id, array_agg(g.source_id) AS sources, max(greatest(o.updated_at, a.made_at)) AS as_of "
+            "FROM org o JOIN user_group_member m USING (group_id) JOIN org_area a USING (org_id) JOIN org_grant g USING (org_id) "
+            "JOIN source s ON s.source_id = g.source_id WHERE m.user_id = %s AND s.name <> ALL(%s) "
+            "AND s.access_class <> 'internal' GROUP BY o.org_id ORDER BY o.org_id",
+            [user_id, list(admins_only.NAMES)],
+        ).fetchall()
     internal = frozenset(g["source_id"] for g in grants if g["access_class"] == "internal")
     restricted = frozenset(g["source_id"] for g in grants) | internal
     ceiling = CLASSES.index(user["data_class"])
@@ -230,4 +293,5 @@ def for_user(
         classes=frozenset(CLASSES[: ceiling + 1]),
         restricted_sources=restricted,
         internal_sources=internal,
+        areas=tuple(Area(a["org_id"], frozenset(a["sources"]), a["as_of"].isoformat()) for a in areas),
     )
