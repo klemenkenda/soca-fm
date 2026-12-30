@@ -4,7 +4,6 @@ import { useMemo, useRef, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useEventsBetween, useForecastSeries, type EventItem } from '../api/queries';
-import { Attribution } from '../components/Attribution';
 import { Link } from '../components/Link';
 import { SEVERITY_COLOUR, type Official } from '../components/board/official';
 import { OfficialIcon } from '../components/board/OfficialIcon';
@@ -121,7 +120,7 @@ export function OrgSituation() {
             <Working stations={(sensors.data?.stations ?? []).filter((s) => s.state !== 'off')} pending={sensors.isPending} />
           </div>
         <div className={css.credits}>
-          <Attribution credits={[...live.credits, ...(sensors.data?.attribution ?? []), ...(travel.data?.attribution ?? [])]} />
+          <Link to="/licences">{t('licences.title')}</Link>
         </div>
       </div>
     </main>
