@@ -17,6 +17,12 @@ Times are local (CET) unless marked UTC.
 - The drawing of a part of the country, which the first board was made of, is gone.
 - To deploy: build the web.
 
+## 2026-12-30: The newest values of a municipality come at once for every quantity (code)
+
+- `/latest?municipality=` took more than 30 s and ended in a 504 for some quantities, among them groundwater and PM10: for every place in the municipality the database read the newest values of all series again. It now takes the series of the quantity first and looks up each by its number.
+- Tried on sentinel, reading only: all 93 public quantities for one municipality, for nine and for the largest; the slowest took 1 s. Where the old query ended within 12 s, both gave the same places, series and alert levels.
+- To deploy: pull, `jobs restart api`.
+
 ## 2026-12-30: No dot outside the municipality on the map of its portal (code)
 
 - A larger area that only reaches into the municipality, such as a region, had its dot outside the border. It is no longer drawn, listed or counted there.

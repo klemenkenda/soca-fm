@@ -526,3 +526,33 @@ def test_the_sensors_of_the_municipality(portal):
     assert at["Station 5"].sources[0].restricted and not at["Station 3"].sources[0].restricted
     # the neighbours only when they are asked for
     assert set(ask("member", area="around")[1]) == {"Station 1", "Station 3", "Station 4", "Station 5"}
+
+
+def test_the_newest_values_are_looked_up_from_the_series_of_the_quantity(portal):
+    """Not from the newest values of all series, once more for every place of the municipality: that took minutes."""
+    from soca_fm.store.queries import latest, registry
+
+    twin, _who, _ = portal  # noqa: F811
+    asked = []
+
+    class Cursor:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def execute(self, query, params):
+            asked.append((query, params))
+            return self
+
+        def fetchall(self):
+            return []
+
+    with twin.connect() as conn:
+        quantity = registry.quantity_id(conn, "air_temperature")
+        fake = type("Conn", (), {"cursor": lambda self, **k: Cursor()})()
+        latest.latest(fake, SYSTEM, quantity, municipalities=[town(twin, OWN)])
+        conn.execute("SET LOCAL enable_seqscan = off")  # the tables of a test are small: what could go by an index does
+        plan = "\n".join(r[0] for r in conn.execute("EXPLAIN " + asked[0][0], asked[0][1]).fetchall())
+    assert "CTE mine" in plan and "Seq Scan on series_latest" not in plan
