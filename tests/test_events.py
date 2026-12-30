@@ -534,6 +534,54 @@ def test_no_row_of_an_incident_with_ill_people_keeps_or_gets_a_place(store, data
     assert q(store, placed, ["Bled", new]) == [(1, 1)] == q(store, placed, ["Kranj", "2026-12-26T10:31:16Z"])
 
 
+def test_the_report_takes_the_place_from_a_live_row_of_ill_people(store, data, capsys):
+    from soca_fm.events import cli
+
+    ill, corrected = "2026-12-26T10:31:15Z", "2026-12-26T10:33:00Z"
+
+    def poll(minute):
+        path = live_parquet(data / "raw/sos112/files/live_events.parquet", [
+            (ill, "Tehnična in druga pomoč", "Odpiranje vrat", "Kranj", 46.09, 14.52),
+            (corrected, "Tehnična in druga pomoč", "Odpiranje vrat", "Kranj", 46.09, 14.52),  # the same call, its start corrected
+            (ill, "Požar, eksplozija", FIRE, "Bled", 46.36, 14.11),                           # another municipality
+            ("2026-12-26T18:00:00Z", "Požar, eksplozija", FIRE, "Kranj", 46.09, 14.52)])      # another call
+        frame = pd.read_parquet(path)
+        frame["reported"] = pd.to_datetime(["2026-12-26T10:30Z"] * 3 + ["2026-12-26T17:59Z"], utc=True)
+        frame.to_parquet(path, index=False)
+        t = pd.Timestamp(f"2026-12-26T19:{minute}:00Z").timestamp()
+        os.utime(path, (t, t))
+        event_files.load_file(path, "sos112", again=True)
+
+    def live():
+        return q(store, """SELECT attrs->>'municipality', t_start, geom IS NOT NULL, geom_quality, attrs->>'subtype_name' FROM event
+                            WHERE attrs->>'live' = 'true' ORDER BY t_start, 1""")
+
+    def told(*args):
+        assert cli.main(["ill", *args]) == 0
+        return json.loads(capsys.readouterr().out)
+
+    poll("10")
+    assert [r[2] for r in live()] == [True] * 4 and told()["rows"] == 0
+    year = put(data, "raw/sos112/files/interventions_2026.json.gz", spin_year([
+        spin_row("2026-12-26T11:31:15", 20000, 20600, 20601, 1, "Kranj"), spin_row("2026-12-26T19:00:00", 40000, 40300, 40305, 1, "Kranj")]))
+    event_files.load_file(year, "sos112")
+    gone, kept = (False, "unknown", None), (True, "approximate", FIRE)
+    after = live()
+    assert [r[0] for r in after] == ["Bled", "Kranj", "Kranj", "Kranj"] and [r[2:] for r in after] == [kept, gone, gone, kept]
+    poll("20")                                                                               # the list brings them again
+    assert live() == after and told() == {"rows": 0, "with_place": 0, "with_name": 0, "applied": False}
+
+    with store.connect() as conn:                                                            # as they were written before
+        conn.execute("""UPDATE event SET geom = ST_SetSRID(ST_MakePoint(14.52, 46.09), 4326), geom_quality = 'approximate'
+                         WHERE attrs->>'live' = 'true' AND attrs->>'municipality' = 'Kranj' AND t_start = %s""", [ill])
+    before = q(store, "SELECT count(*) FROM event")
+    assert told() == {"rows": 1, "with_place": 1, "with_name": 0, "applied": False} == told()   # nothing written
+    done = told("--apply")
+    assert done["changed"] == 1 and live() == after and told()["rows"] == 0 and q(store, "SELECT count(*) FROM event") == before
+    kept_ids = json.loads((data / "repair/ill-places" / done["ids"]).read_text(encoding="utf-8"))
+    assert list(kept_ids) == ["event_ids"] and len(kept_ids["event_ids"]) == 1               # the ids and no place
+
+
 def test_a_nameless_incident_that_is_still_on_the_list_stays(data):
     path = live_parquet(data / "raw/sos112/files/live_events.parquet", [
         ("2026-12-26T10:31:15Z", "Požar, eksplozija", n, "Kranj", 46.09, 14.52) for n in (None, FIRE)])

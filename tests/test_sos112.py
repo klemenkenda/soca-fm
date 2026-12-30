@@ -98,6 +98,51 @@ def test_live_list_replaces_its_period_and_keeps_older_events():
     assert tot.tolist() == [1, 1, 0, 0] and "novo" in meta
 
 
+def test_the_file_of_the_live_list_forgets_place_and_name_of_ill_people(tmp_path, monkeypatch):
+    """Named so by the report only; also the row of that call with a corrected start."""
+    import gzip
+    import json
+
+    from soca_fm.events import interventions
+
+    (tmp_path / "files").mkdir()
+    monkeypatch.setattr(s, "source_dir", lambda _: tmp_path)
+    monkeypatch.setattr(s, "note_events_file", lambda *a: None)
+    monkeypatch.setattr(s, "save_frame", lambda *a: None)
+    monkeypatch.setattr(s, "out_path", lambda *a: tmp_path / "none")
+    monkeypatch.setattr(s, "write_series_meta", lambda *a: None)
+    store = tmp_path / "files" / "live_events.parquet"
+    items = [live("2026-12-19T10:00:00", "2026-12-19T09:59:00", name="Odpiranje vrat"),
+             live("2026-12-19T10:02:00", "2026-12-19T09:59:00", name="Odpiranje vrat"),
+             live("2026-12-19T10:00:00", "2026-12-19T09:59:00", town="Bled"), live("2026-12-19T12:00:00")]
+
+    class Answer:
+        headers = {"Last-Modified": "Sat, 19 Dec 2026 13:00:00 GMT", "Date": "Sat, 19 Dec 2026 13:01:00 GMT"}
+        raise_for_status = staticmethod(lambda: None)
+        json = staticmethod(lambda: {"value": items})
+
+    class Session:
+        get = staticmethod(lambda *a, **k: Answer)
+
+    def poll():
+        s.run_live(Session)
+        return pd.read_parquet(store).sort_values(["start", "municipality"], ignore_index=True)
+
+    d = poll()
+    assert d["lat"].notna().all() and not d["cleared"].any() and len(interventions.parse_live(store).rows) == 4
+    ids = set(interventions.parse_live(store).rows["ext_id"])
+    report = {"value": [row("2026-12-19T10:00:00", group=20000, sub=20600) | {"obcinaNaziv": "Kranj"},
+                        row("2026-12-19T12:00:00") | {"obcinaNaziv": "Kranj"}]}
+    (tmp_path / "files" / "interventions_2026.json.gz").write_bytes(gzip.compress(json.dumps(report).encode()))
+    for _ in range(2):                                                                      # the list brings them again
+        d = poll()
+        assert d["municipality"].tolist() == ["Bled", "Kranj", "Kranj", "Kranj"]             # no row is lost
+        assert d["cleared"].tolist() == [False, True, True, False]
+        assert d["lat"].isna().tolist() == d["lon"].isna().tolist() == d["event"].isna().tolist() == [False, True, True, False]
+        left = interventions.parse_live(store)
+        assert len(left.rows) == 2 and set(left.rows["ext_id"]) < ids and left.renamed == []  # no second event without a name
+
+
 def test_aggregate_leaves_the_module_tables_alone():
     before = dict(s.GROUPS), dict(s.TYPES)
     df, meta = s.aggregate([row("2025-01-01T10:00:00", group=770000, sub=770100)], 2025, dt.date(2025, 1, 1), REG)

@@ -10,6 +10,13 @@ Times are local (CET) unless marked UTC.
 - An archive that is not asked again for newer values (`once` in `feeds.csv`: `arso_meteo`, the rivers of `arso_hydro`) is `off` with the new reason `archive`, not silent, and has no share of the last 30 days.
 - To deploy: pull, `jobs restart api`, build the web.
 
+## 2026-12-30: No place for help with ill people, also when only the report calls it that (code and a repair)
+
+- Until now only the live list's own word counted. Now a live row whose incident the yearly report calls help with ill people (same start and municipality) loses its point and the name the list gave it, after every load of the report and of the live list. The same holds for a second row of that call with a corrected start. The municipality stays, as in the report.
+- The connector does the same in its own file of the list (`live_events.parquet`) with every poll, by our copy of the report; such rows are marked `cleared` and the loader leaves them out.
+- `python -m soca_fm.events ill` counts the rows that are left and writes nothing; `--apply` changes them and keeps only the ids, in `data/repair/ill-places`. Nothing is deleted.
+- To deploy, in this order: pull; `python -m soca_fm.events ill`; `python -m soca_fm.events ill --apply`; at once restart the loader, or its old code brings the points back within 15 minutes; after the next poll `python -m soca_fm.events ill` again (all 0).
+
 ## 2026-12-30: "What if" in a portal: landslides and wildfire (code)
 
 - New: `/org/<slug>/what-if`, for a portal whose definition has the module `scenarios`: how many buildings, residents (estimate, to the nearest ten) and important facilities stand in the zones of landslides and wildfire by degree, and the share of the buildings beside the neighbours. The sums are those of `GET /exposure`; no scenario is run and no right is new.
