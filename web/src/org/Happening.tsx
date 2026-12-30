@@ -56,8 +56,8 @@ export function Happening(point: Point) {
   const byRank = (lines: Fold[]) => lines.sort((a, b) => rankOf(a.events[0]!.type) - rankOf(b.events[0]!.type));
   const lines = [...byRank(fold(many ? going.filter((e) => !long.includes(e)) : going, reader)), ...byRank(fold(of(coming), reader))];
   const isWork = (l: Fold) => l.events[0]!.type.startsWith(WORKS);
-  const works: Fold[] = many ? [{ key: WORKS, events: long, places: [], folded: true }] : [];
-  const ahead = [...lines.filter((l) => !isWork(l)), ...works, ...lines.filter(isWork)];
+  const oneLine: Fold[] = many ? [{ key: WORKS, events: long, places: [], folded: true }] : [];
+  const ahead = [...lines.filter((l) => !isWork(l)), ...oneLine, ...lines.filter(isWork)];
   const before = fold(of(over).sort((a, b) => Date.parse(b.t_start) - Date.parse(a.t_start)), reader);
   const older = () => {
     if (over.hasNextPage) void over.fetchNextPage();

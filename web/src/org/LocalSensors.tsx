@@ -102,7 +102,6 @@ function Places({ title, digits, leaveOut, none, rivers = false }: { title: stri
                             ? '–'
                             : told(t, `${formatNumber(s.last_value, lang, digits[s.quantity!])} ${formatUnit(s.unit)}`.trim(), s.flag)}
                       </b>{' '}
-                      {(behind || s.state === 'silent') && ' '}
                       {(behind || s.state === 'silent') && <small>{formatAge(ageSeconds(s.last_ts!, now), lang)}</small>}
                     </Link>
                   );
