@@ -4,11 +4,19 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: A portal for an organisation: sensors, map, objects (code)
+
+- Three more pages under `/org/<slug>`: the measuring places with what works, is late or silent and who owns them; the map of the measurements and the map of objects, both opened on the municipality, with its border drawn and all around it pale.
+- `/map` and `/objects` stay as they were; the portal uses the same pages with an area. What somebody chooses in a portal does not change what they chose there.
+- The map of objects in a portal leaves out water sources, water treatment and reservoirs, whoever looks.
+- To deploy: after the first part and the API; build the web.
+
 ## 2026-12-30: A portal for an organisation, first part (code)
 
 - `/org/<slug>`: pages for a municipality, with its name, its emblem and a navigation of its own. The first part has an overview (warnings, rivers, dust, incidents, silent stations), the forecasts for places there, and its dashboards. Only what lies in the municipality or beside it is shown.
 - For its members and admins only, as the API says; everybody else is told that there is no such page. Which municipality it is, its neighbours, pages and dashboards are in the database, not in the code.
 - To deploy: with the API of the organisations; build the web.
+
 ## 2026-12-30: A portal for an organisation: who may open it, and its data (code, D-233)
 
 - New: `/org/{slug}`, `/org/{slug}/emblem` and `/org/{slug}/sensors` in the API. Admins and the members of the portal's group get an answer, everybody else the 404 of a name that does not exist. `/auth/me` lists the portals of the caller. The pages follow in other pull requests.
