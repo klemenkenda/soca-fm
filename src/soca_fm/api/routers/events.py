@@ -43,6 +43,16 @@ def _event(row: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in row.items() if k not in ("source_id", "geometry")}
 
 
+Once = Annotated[
+    bool,
+    Query(
+        description="Interventions only: each incident once. The live list and the yearly report have the same ones "
+        "under different ids; a live one is left out when the report has one with the same start in the same "
+        "municipality, whatever its kind there."
+    ),
+]
+
+
 @router.get("/events/types", response_model=models.EventTypeList, summary="The types of events")
 def event_types(request: Request, db: Database, access: Caller, lang: Lang) -> Response:
     """Every type with the type it is a kind of and with what its severity means."""
@@ -97,14 +107,7 @@ def events(
             "counts as going on for six hours. Left out: all of them, by their start, the newest first."
         ),
     ] = None,
-    once: Annotated[
-        bool,
-        Query(
-            description="Interventions only: each incident once. The live list and the yearly report have the same ones "
-            "under different ids; a live one is left out when the report has one with the same start in the same "
-            "municipality, whatever its kind there."
-        ),
-    ] = False,
+    once: Once = False,
     limit: Annotated[
         int, Query(ge=1, le=GEOJSON_MAX, description="Items per page: up to 1000, as GeoJSON up to 5000.")
     ] = 100,
@@ -181,6 +184,7 @@ def event_summary(
     access: Caller,
     days: Annotated[int, Query(ge=1, le=SUMMARY_DAYS_MAX, description="The days up to now.")] = 7,
     municipalities: Towns = None,
+    once: Once = False,
 ) -> Response:
     """Counts of the events that began in the last ``days`` days, per type and hour and per type and
     cell of a grid: what a heatmap of activity needs, without the events themselves."""
@@ -188,7 +192,7 @@ def event_summary(
     start = end - dt.timedelta(days=days)
 
     def build() -> tuple[Any, set[int]]:
-        found = queries.summary(db.conn, access, start=start, end=end, municipalities=municipalities)
+        found = queries.summary(db.conn, access, start=start, end=end, municipalities=municipalities, once=once)
         sources = found.pop("sources")
         body = {"start": start, "end": end, "cell_deg": queries.CELL_DEG, **found}
         return {**body, "attribution": credits(request, db, sources)}, sources
@@ -216,6 +220,7 @@ def event_density(
     period: Annotated[Literal["month", "year", "years3", "all"], Query(description="Up to now.")] = "year",
     min_severity: Annotated[int | None, Query(ge=0, le=4, description="At least this severity.")] = None,
     municipalities: Towns = None,
+    once: Once = False,
 ) -> Response:
     """For a map of where things happen. The period ends now, or with the newest event where a source
     publishes months later (the police accidents). Events without a place are counted, not drawn."""
@@ -237,6 +242,7 @@ def event_density(
             end=end,
             min_severity=min_severity,
             municipalities=municipalities,
+            once=once,
         )
         sources = found.pop("sources")
         first = found.pop("first")

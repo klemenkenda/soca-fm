@@ -18960,6 +18960,8 @@ export interface operations {
                 min_severity?: number | null;
                 /** @description Entity id of a municipality: only what lies in it, or crosses it. May be repeated. */
                 municipality?: number[] | null;
+                /** @description Interventions only: each incident once. The live list and the yearly report have the same ones under different ids; a live one is left out when the report has one with the same start in the same municipality, whatever its kind there. */
+                once?: boolean;
             };
             header?: never;
             path?: never;
@@ -19021,6 +19023,8 @@ export interface operations {
                 days?: number;
                 /** @description Entity id of a municipality: only what lies in it, or crosses it. May be repeated. */
                 municipality?: number[] | null;
+                /** @description Interventions only: each incident once. The live list and the yearly report have the same ones under different ids; a live one is left out when the report has one with the same start in the same municipality, whatever its kind there. */
+                once?: boolean;
             };
             header?: never;
             path?: never;

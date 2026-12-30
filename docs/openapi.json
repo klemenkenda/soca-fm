@@ -34230,6 +34230,18 @@
               "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
               "title": "Municipality"
             }
+          },
+          {
+            "description": "Interventions only: each incident once. The live list and the yearly report have the same ones under different ids; a live one is left out when the report has one with the same start in the same municipality, whatever its kind there.",
+            "in": "query",
+            "name": "once",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Interventions only: each incident once. The live list and the yearly report have the same ones under different ids; a live one is left out when the report has one with the same start in the same municipality, whatever its kind there.",
+              "title": "Once",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -34331,6 +34343,18 @@
               ],
               "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
               "title": "Municipality"
+            }
+          },
+          {
+            "description": "Interventions only: each incident once. The live list and the yearly report have the same ones under different ids; a live one is left out when the report has one with the same start in the same municipality, whatever its kind there.",
+            "in": "query",
+            "name": "once",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Interventions only: each incident once. The live list and the yearly report have the same ones under different ids; a live one is left out when the report has one with the same start in the same municipality, whatever its kind there.",
+              "title": "Once",
+              "type": "boolean"
             }
           }
         ],
