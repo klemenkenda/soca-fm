@@ -106,7 +106,7 @@ def org_sensors(
 ) -> Response:
     """Every station there with its measurements, of the sources the caller may see: the last value, how often values
     usually come, since when there are none, and how much of the last 30 days came. Left out is what sent
-    nothing for more than a year."""
+    nothing for more than two years."""
     row = _found(db, access, slug)
     towns = [row["municipality_id"], *(row["neighbour_ids"] if area == "around" else [])]
     now = dt.datetime.now(dt.UTC)

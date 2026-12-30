@@ -45,7 +45,7 @@ def latest(
     and the highest level of the alerts open on that series (``alert_level``, None without one).
     Of two series of the same time the mean goes before the maximum: the wind, not its gust. A forecast stands
     only where nothing was measured in the day before it. Values of the future are not of now.
-    Of ``municipalities`` only what has a value of the last year. Series that are not to be compared with other places are left out (``registry.doubtful``).
+    Of ``municipalities`` only what has a value of the last two years. Series that are not to be compared with other places are left out (``registry.doubtful``).
     A value whose flag masks is left out; its time stays. ``flag`` is for the caller to put into words."""
     where = [
         "s.quantity_id = %(quantity)s",

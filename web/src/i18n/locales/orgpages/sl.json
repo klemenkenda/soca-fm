@@ -1,6 +1,6 @@
 {
   "orgMaps": {
-    "recent": "Prikazano je, kar je v zadnjem letu poslalo kakšno vrednost.",
+    "recent": "Prikazano je, kar je v zadnjih dveh letih poslalo kakšno vrednost.",
     "wide": "Tudi sosednje občine",
     "mapOf": "Zemljevid: {{name}}",
     "objectsOf": "Zemljevid objektov: {{name}}",
@@ -26,7 +26,7 @@
   },
   "orgSensors": {
     "title": "Senzorji",
-    "lead": "Katera merilna mesta delujejo in katera je treba pogledati. Meritve imajo različne lastnike; čigavo je merilno mesto, piše ob njem. Česar ni že več kot leto dni, tu ni.",
+    "lead": "Katera merilna mesta delujejo in katera je treba pogledati. Meritve imajo različne lastnike; čigavo je merilno mesto, piše ob njem. Česar ni že več kot dve leti, tu ni.",
     "area": "Območje",
     "own": "Ta občina",
     "around": "S sosednjimi občinami",

@@ -2878,7 +2878,7 @@ for (const width of [1280, 390])
     await pages.getByRole('link', { name: 'Map', exact: true }).click();
     const map = page.getByRole('region', { name: 'Map: Municipality of Example' });
     await expect(map).toBeVisible();
-    await expect(page.getByText('Shown is what has sent a value in the last year.')).toBeVisible();
+    await expect(page.getByText('Shown is what has sent a value in the last two years.')).toBeVisible();
     await expect(map.locator('.leaflet-focus-pane path')).toHaveCount(4); // what is pale, two neighbours, the border
     const asked = api.made.map((r) => new URL(r.url())).filter((u) => u.pathname === '/api/v1/map/sites');
     expect(asked.map((u) => u.searchParams.getAll('municipality').length)).toEqual([1]);

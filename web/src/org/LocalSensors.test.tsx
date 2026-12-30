@@ -1,5 +1,6 @@
 // The cards of the water and of the town sensors: which value of a place they show, in which order, and when there is none.
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { person, renderApp, stubApi } from '../test/app';
 import type { OrgStation } from './api';
@@ -38,7 +39,10 @@ test('the water of the own rivers comes first, each value a link, and a well is 
     station(8, 'Square', 1, [series(80, 'noise_level', 51, 'dB{A}', { variable: 'noise_night' }), series(81, 'noise_level', 57, 'dB{A}', { variable: 'noise_den' })]),
   ])); // prettier-ignore
   await renderApp('/org/example');
-  const water = await screen.findByRole('region', { name: 'Water in the rivers now' });
+  expect(await screen.findByRole('region', { name: 'Water in the rivers now' })).not.toHaveTextContent('Weir beside');
+  await userEvent.click(screen.getByRole('checkbox', { name: 'With the neighbouring municipalities' }));
+  await screen.findByRole('link', { name: 'Weir beside' });
+  const water = screen.getByRole('region', { name: 'Water in the rivers now' });
   const links = within(water).getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')]);
   expect(links).toEqual([
     ['Weir here', '/entities/6'],

@@ -1603,7 +1603,7 @@ export interface paths {
          * @description One item per entity that measures the quantity: its newest value, when it was measured, how
          *     old that is, and the level of an open alert. Where an entity has several series of the quantity,
          *     the official one is taken, else the freshest. `country` is set for places abroad: leave them out
-         *     of anything said about Slovenia. With `municipality` a value more than a year old is left out.
+         *     of anything said about Slovenia. With `municipality` a value more than two years old is left out.
          */
         get: operations["latest_api_v1_latest_get"];
         put?: never;
@@ -1730,7 +1730,7 @@ export interface paths {
          * Every place with series, for the map
          * @description The places the caller may see series of, with their position and their series counted by
          *     kind and source: what the map's tree of layers and its markers need in one answer. With `municipality` only series
-         *     with a value of the last year are counted, and a place without one is left out.
+         *     with a value of the last two years are counted, and a place without one is left out.
          */
         get: operations["map_sites_api_v1_map_sites_get"];
         put?: never;
@@ -2263,7 +2263,7 @@ export interface paths {
          * Whether the sensors of a municipality work
          * @description Every station there with its measurements, of the sources the caller may see: the last value, how often values
          *     usually come, since when there are none, and how much of the last 30 days came. Left out is what sent
-         *     nothing for more than a year.
+         *     nothing for more than two years.
          */
         get: operations["org_sensors_api_v1_org__slug__sensors_get"];
         put?: never;

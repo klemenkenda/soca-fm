@@ -175,7 +175,7 @@ def test_the_command_grants_nothing(portal):
 # ------------------------------------------------------------------ what lies in a municipality
 def test_answers_are_cut_to_the_municipalities(portal):
     twin, who, _ = portal  # noqa: F811
-    with twin.connect() as conn:  # the values of the twin are of one January, and a town shows those of the last year
+    with twin.connect() as conn:  # the values of the twin are of one January, and a town shows those of the last two years
         conn.execute("UPDATE series SET last_ts = now()")
     own, near = town(twin, OWN), town(twin, NEXT)
     client = who["admin"]
@@ -202,14 +202,14 @@ def test_answers_are_cut_to_the_municipalities(portal):
     assert client.get(V1 + "/entities", params={"municipality": [own] * 31}).status_code == 422
 
 
-def test_what_stopped_more_than_a_year_ago_is_not_in_the_lists_of_a_municipality(portal):
+def test_what_stopped_more_than_two_years_ago_is_not_in_the_lists_of_a_municipality(portal):
     twin, who, _ = portal  # noqa: F811
     with twin.connect() as conn:
         conn.execute("DELETE FROM series_latest")
         conn.execute("UPDATE series SET last_ts = NULL")
         place = {r[1]: r[0] for r in conn.execute("SELECT entity_id, name FROM entity").fetchall()}
         table = {}
-        for station, days in (("Station 3", 300), ("Station 3", 366), ("Station 4", 366), ("Station 5", 300)):
+        for station, days in (("Station 3", 700), ("Station 3", 735), ("Station 4", 735), ("Station 5", 700)):
             table[station, days] = conn.execute(
                 "INSERT INTO series (key, source_id, entity_id, quantity_id, variable, unit, kind, access_class) "
                 "SELECT %s, 1, %s, quantity_id, 'air_temp_c', 'Cel', 'measured', 'public' FROM quantity WHERE code = 'air_temperature' "
@@ -229,7 +229,7 @@ def test_what_stopped_more_than_a_year_ago_is_not_in_the_lists_of_a_municipality
 
     sensors = get("/org/example/sensors")
     kept = {s["name"]: [m["series_id"] for m in s["series"]] for s in sensors["stations"]}
-    assert kept == {"Station 3": [table["Station 3", 300]], "Station 5": [table["Station 5", 300]]}
+    assert kept == {"Station 3": [table["Station 3", 700]], "Station 5": [table["Station 5", 700]]}
     assert sensors["totals"]["stations"] == 2 == sum(n for k, n in sensors["totals"].items() if k != "stations")
     assert {s["name"]: s["n_series"] for s in get("/map/sites", **towns)["sites"]} == {"Station 3": 1, "Station 5": 1}
     latest = {"quantity": "air_temperature"}

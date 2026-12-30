@@ -85,7 +85,7 @@ def towns(conn: Conn, access: Access, ids: list[int]) -> list[Row]:
 
 
 def sensors(conn: Conn, access: Access, ids: list[int], since: dt.date) -> list[Row]:
-    """Every series measured in these municipalities that has a value of the last year (``RECENT``), with what the nightly count knows of it:
+    """Every series measured in these municipalities that has a value of the last two years (``RECENT``), with what the nightly count knows of it:
     ``usual`` values in a day (or in one of ``step`` days), and how many were ``missing`` since ``since``."""
     query = f"""
         SELECT s.series_id, s.entity_id, e.name AS place, e.type, e.attrs->>'kind' AS kind, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat,
