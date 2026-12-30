@@ -7,7 +7,13 @@
       "trapped": "Više je zdaj topleje, zato se zrak v dolinah slabo meša: to je verjeten vzrok.",
       "sensor": "To je majhen senzor, ne uradna meritev.",
       "few": "V zadnjih 24 urah je prišlo premalo vrednosti o prahu, da bi lahko povedali, kakšen je zrak zdaj.",
-      "noise": "Prahu v občini nihče ne meri. Hrup zadnje noči, {{place}}: {{value}}."
+      "noise": "Prahu v občini nihče ne meri. Hrup zadnje noči, {{place}}: {{value}}.",
+      "no2Above": "Nad dnevno vrednostjo WHO je tudi dušikov dioksid. {{place}}: v zadnjih 24 urah {{value}}, vrednost WHO je {{limit}}.",
+      "no2Below": "Dušikov dioksid je pod dnevno vrednostjo WHO, {{limit}}. Največ ga je bilo v zadnjih 24 urah tu: {{place}}, {{value}}.",
+      "ozone": {
+        "hour": "Ozona je veliko. {{place}}: v zadnji uri {{value}}, nad opozorilno vrednostjo {{limit}}.",
+        "eight_hours": "Ozona je bilo veliko. {{place}}: v osmih urah {{value}}, nad ciljno vrednostjo EU {{limit}}."
+      }
     },
     "which": "Prah",
     "pm2_5": "PM2,5, drobni prah",
@@ -90,6 +96,31 @@
       "night": "Noč",
       "last": "Zadnji: {{day}}",
       "range": "od {{low}} do {{high}} v {{n}} dneh"
+    },
+    "gases": {
+      "title": "Plini",
+      "closed": "Vrednosti z oznako »ni javno« vidite po svojih pravicah. Prosimo, ne posredujte jih naprej.",
+      "other": "ni postaja državne mreže",
+      "notPublic": "ni javno",
+      "no2": "Dušikov dioksid (NO₂)",
+      "no2Lead": "Nastaja predvsem v prometu in pri ogrevanju. Prikazano je povprečje zadnjih 24 ur.",
+      "day": "{{value}} v 24 urah",
+      "noHour": "iz zadnjih ur ni vrednosti",
+      "year": "povprečje leta {{year}}: {{value}}",
+      "eu": {
+        "hour": "Veljavni mejni vrednosti EU: {{value}} v eni uri, kar je lahko preseženo {{n}} ur na leto,",
+        "year": "in {{value}} kot povprečje leta.",
+        "yearLater": "Od leta {{year}} bo letno povprečje lahko največ {{value}}."
+      },
+      "course": "Delavniki in dela prosti dnevi",
+      "courseLead": "Običajen potek dneva v zadnjih 28 dneh. Kjer ga je ob delavnikih zjutraj in popoldne več kot ob dela prostih dnevih, je razlika večinoma promet.",
+      "work": "delavnik",
+      "off": "dela prost dan",
+      "top": "Lestvica od 0 do {{value}} µg/m³",
+      "o3": "Ozon (O₃)",
+      "o3Lead": "Nastaja na soncu iz drugih plinov, zato ga je največ popoldne. Ciljna vrednost EU je {{eight}} kot povprečje osmih ur in je lahko presežena {{n}} dni na leto. Pri {{one}} v eni uri je treba ljudi obvestiti.",
+      "eight": "najvišje povprečje osmih ur v zadnjih 24 urah: {{value}}",
+      "winter": "Tu merijo tudi ozon ({{places}}). V hladni polovici leta ga je malo, zato je prikazan od aprila do septembra."
     }
   }
 }

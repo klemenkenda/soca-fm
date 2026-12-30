@@ -12,6 +12,8 @@ import pandas as pd
 
 from soca_fm.completeness import ZONE
 
+from .roads import KINDS, kind
+
 DAYS = 28  # whole days that the hours of the day and the causes are taken from
 SHOWN = 14  # whole days shown one by one
 HOURS = 18  # of a day, for its mean
@@ -24,11 +26,30 @@ YEARS = 5  # of the official station's archive
 COLD = (10, 11, 12, 1, 2, 3, 4)  # months of heating
 HIGHER = (100, 700)  # metres above the lowest thermometer: where the air is warmer in an inversion
 
-# µg/m³ as a mean of a day. EU: Directive 2008/50/EC now, (EU) 2024/2881 from 2030; WHO: guidelines of 2021
+# µg/m³ as a mean of a day. EU: Directive (EU) 2024/2881, Annex I, table 2 now and table 1 from 2030; WHO: guidelines of 2021
 LIMITS = {
     "pm10": [{"who": "eu", "value": 50, "from_year": None}, {"who": "who", "value": 45, "from_year": None}],
     "pm2_5": [{"who": "eu", "value": 25, "from_year": 2030}, {"who": "who", "value": 15, "from_year": None}],
 }
+
+# µg/m³, over what time, and how often a year it may be exceeded. Ozone: the target value, and the information threshold,
+# from which people are told
+GASES: dict[str, list[dict[str, Any]]] = {
+    "no2": [
+        {"who": "who", "over": "day", "value": 25, "times": None, "from_year": None},
+        {"who": "eu", "over": "hour", "value": 200, "times": 18, "from_year": None},
+        {"who": "eu", "over": "year", "value": 40, "times": None, "from_year": None},
+        {"who": "eu", "over": "day", "value": 50, "times": 18, "from_year": 2030},
+        {"who": "eu", "over": "year", "value": 20, "times": None, "from_year": 2030},
+    ],
+    "o3": [
+        {"who": "eu", "over": "eight_hours", "value": 120, "times": 25, "from_year": None},
+        {"who": "eu", "over": "hour", "value": 180, "times": None, "from_year": None},
+    ],
+}
+OZONE_MONTHS = range(4, 10)  # the sun makes ozone: outside these months there is nothing to tell
+LATE = pd.Timedelta(hours=6)  # an hour older than this is not of now
+YEAR_DAYS = 310  # of a year (85 %), for its mean
 
 
 def hourly(values: pd.DataFrame, ends: set[int]) -> dict[int, pd.Series]:
@@ -67,6 +88,46 @@ def by_hour(hours: pd.Series, now: pd.Timestamp) -> dict[str, Any] | None:
     by = recent.groupby(recent.index.hour).agg(["mean", "count"])
     means = by["mean"].where(by["count"] >= FEWEST_DAYS)
     return {"days": n, "means": [rounded(means.get(h)) for h in range(24)]}
+
+
+def joined(parts: list[pd.Series]) -> pd.Series:
+    """The hours of one quantity at one station from several of its series, such as the values of now and their archive:
+    those of the series that goes on longest, and where it has none those of the others."""
+    parts = sorted((p for p in parts if len(p)), key=lambda p: p.index[-1], reverse=True)
+    if not parts:
+        return pd.Series(dtype=float)
+    out = parts[0]
+    for p in parts[1:]:
+        out = out.combine_first(p)
+    return out.sort_index()
+
+
+def gas(hours: pd.Series, now: pd.Timestamp) -> dict[str, Any]:
+    """A gas at a station: its newest hour, the last 24 hours, and the usual course of a workday and of a day off."""
+    kinds = {d: kind(d) for d in set(hours.index.date)}
+    of = pd.Series([kinds[d] for d in hours.index.date], index=hours.index, dtype=object)
+    return {
+        "ts": hours.index[-1],
+        "value": rounded(hours.iloc[-1]) if now - hours.index[-1] < LATE else None,
+        "last_24h": last_day(hours, now),
+        "highest_8h": eight_hours(hours, now),
+        "by_hour": {k: by_hour(hours[of == k], now) for k in KINDS},
+    }
+
+
+def eight_hours(hours: pd.Series, now: pd.Timestamp) -> float | None:
+    """The highest mean of eight hours in a row, at least six of them there, of those that ended in the last 24 hours."""
+    recent = hours[hours.index > now - pd.Timedelta(hours=33)]
+    if recent.empty:
+        return None
+    means = recent.asfreq("h").rolling(8, min_periods=6).mean()
+    return rounded(means[means.index > now - pd.Timedelta(hours=25)].max())
+
+
+def year_mean(days: pd.Series, year: int) -> float | None:
+    """The mean of a year from the means of its days, when there are enough of them."""
+    of = days[[d.year == year for d in days.index]]
+    return rounded(of.mean()) if len(of) >= YEAR_DAYS else None
 
 
 def compared(dust: pd.Series, on: pd.Series) -> dict[str, Any] | None:

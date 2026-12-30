@@ -14,6 +14,15 @@ Times are local (CET) unless marked UTC.
 - Everywhere: a citizen sensor is called so in Slovenian too, without its number.
 - To deploy: build the web.
 
+## 2026-12-30: Nitrogen dioxide and ozone in "Air and noise" of a portal (code, D-237)
+
+- New section "Gases" (`gases` in `GET /org/{slug}/boards/air-noise`), only where a station in the municipality itself measures one. Nitrogen dioxide: the last hour, the mean of 24 hours beside WHO's 25 µg/m³, the EU limits in force (200 in an hour, 40 as the mean of a year; a limit for a day, 50, only from 2030) and the usual workday beside the usual day off, which shows the traffic. Ozone from April to September: the last hour against 180, and the highest eight hours against 120; else one line.
+- The hours of now and the archive of the same station are one line: over 10 to 24 December they differed by 0.2 to 0.4 µg/m³ on average at all stations that have both, and by 0.9 for ozone at one.
+- Stations that are not public are there by the reader's rights and are named as not public.
+- The sentence at the top tells of a gas above its value.
+- Corrected: the hours of dust at the official stations stood one hour too late on this page. Their values are stamped with the end of the hour, and the code looked for another word for that.
+- To deploy: pull, `jobs restart api`, build the web.
+
 ## 2026-12-30: The dashboards of a portal name their sources once, at the end (code, D-233)
 
 - The sources of the sentence at the top stood in its card, and those of each part under that part. Now all of them stand together at the end of the page, each once.

@@ -6,6 +6,8 @@ import { api, unwrap, type Schemas } from '../../../api/client';
 export type AirNoise = Schemas['AirNoise'];
 export type AirPlace = Schemas['AirPlace'];
 export type Dust = Schemas['Dust'];
+export type Gases = Schemas['Gases'];
+export type GasPlace = Schemas['GasPlace'];
 export type Quantity = 'pm2_5' | 'pm10';
 export const QUANTITIES: Quantity[] = ['pm2_5', 'pm10'];
 
@@ -20,6 +22,24 @@ export function useAirNoise(slug: string, area: 'own' | 'around') {
 
 /** WHO's value for a day: the lower of the two, which the sentence and the counts go by. */
 export const whoOf = (data: AirNoise, quantity: Quantity): number => data.limits[quantity]?.find((l) => l.who === 'who')?.value ?? Infinity;
+
+/** WHO's value of nitrogen dioxide for a day. */
+export const whoNo2 = (gases: Gases): number => gases.limits.no2?.find((l) => l.who === 'who' && l.over === 'day')?.value ?? Infinity;
+
+/** The station in the municipality with the most nitrogen dioxide over the last 24 hours. */
+export function mostNo2(gases: Gases | null | undefined): { place: GasPlace; value: number; limit: number } | null {
+  const all = (gases?.no2 ?? []).flatMap((place) => (place.own && place.last_24h != null ? [{ place, value: place.last_24h, limit: whoNo2(gases!) }] : []));
+  return all.sort((a, b) => b.value - a.value)[0] ?? null;
+}
+
+/** The station in the municipality with the most ozone, when it is above one of its two values; told in its season only. */
+export function highOzone(gases: Gases | null | undefined): { place: GasPlace; value: number; limit: number; over: 'hour' | 'eight_hours' } | null {
+  if (!gases?.ozone_season) return null;
+  const limit = (over: string) => gases.limits.o3?.find((l) => l.over === over)?.value ?? Infinity;
+  const above = (over: 'hour' | 'eight_hours', of: (p: GasPlace) => number | null | undefined) =>
+    gases.o3.flatMap((place) => ((of(place) ?? 0) > limit(over) && place.own ? [{ place, value: of(place)!, limit: limit(over), over }] : [])).sort((a, b) => b.value - a.value);
+  return [...above('hour', (p) => p.value), ...above('eight_hours', (p) => p.highest_8h)][0] ?? null;
+}
 
 export interface Worst {
   place: AirPlace;

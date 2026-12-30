@@ -16,12 +16,13 @@ Conn = psycopg.Connection[Any]
 Row = dict[str, Any]
 
 FRESH = "now() - interval '30 days'"  # a place that sent nothing for longer is not on the dashboard
-QUANTITIES = ("pm10", "pm2_5", "wind_speed", "noise_level")
+QUANTITIES = ("pm10", "pm2_5", "wind_speed", "noise_level", "no2", "o3")
 HEIGHTS_KM = 25  # official thermometers up to so far from the municipality's middle tell of an inversion
 
 _SERIES = f"""
     SELECT s.series_id, s.entity_id, s.source_id, e.name, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat, q.code AS quantity,
            s.variable, s.unit, s.official, s.time_label,
+           (so.access_class <> 'public' OR s.access_class <> 'public') AS closed,
            coalesce(extract(epoch FROM s.period), 0)::float8 AS period_s, l.ts AS last_ts
       FROM series s JOIN series_latest l ON l.series_id = s.series_id JOIN entity e ON e.entity_id = s.entity_id AND {existing("e")}
       JOIN source so ON so.source_id = s.source_id JOIN quantity q ON q.quantity_id = s.quantity_id
@@ -34,7 +35,7 @@ def _rows(conn: Conn, query: str, params: Any) -> list[Row]:
 
 
 def series(conn: Conn, access: Access, towns: list[int]) -> list[Row]:
-    """Dust, wind and noise at places in these municipalities with a value of the last 30 days."""
+    """Dust, gases, wind and noise at places in these municipalities with a value of the last 30 days."""
     seen = (
         f"s.kind = 'measured' AND {access.clause('s.access_class', 's.source_id', 's.entity_id')} "
         f"AND {access.clause('e.access_class', place='e.entity_id')}"
