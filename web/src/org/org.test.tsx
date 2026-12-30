@@ -90,7 +90,7 @@ test('the menu leads to the portals of the reader', async () => {
 });
 
 test('the pages are those of its modules, in its order, and one unknown here is passed over', () => {
-  expect(pagesOf(ANSWER.modules).map((p) => p.path)).toEqual(['', 'dashboards', 'forecasts']);
+  expect(pagesOf(ANSWER.modules).map((p) => p.path)).toEqual(['', 'entities/:id', 'series/:id', 'dashboards', 'forecasts']);
 });
 
 test('what lies in the municipality comes before what lies in a neighbour', () => {

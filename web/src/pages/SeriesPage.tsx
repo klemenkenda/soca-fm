@@ -1,4 +1,5 @@
 // One series: what it measures, how it is stamped and where it is from; its curve and a file of it.
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 
@@ -21,22 +22,20 @@ import { formatCount, formatInstant, formatNumber, formatPeriod, formatUnit, pla
 import { placeName } from '../placeName';
 import css from './page.module.css';
 
-export function SeriesPage() {
+/** With `crumb` it stands within another page, as `EntityPage` does. */
+export function SeriesPage({ crumb }: { crumb?: ReactNode } = {}) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const id = Number(useParams().id);
   const series = useSeries(id);
   const quantities = useQuantities(lang);
   const me = useMe();
+  const Title = crumb ? 'h2' : 'h1';
   const insider = hasRole(me.data, 'viewer'); // the catalogue is for those who are logged in
 
   return (
     <>
-      {insider && (
-        <p className={css.crumbs}>
-          <Link to="/catalogue">{t('catalogue.title')}</Link>
-        </p>
-      )}
+      {(crumb || insider) && <p className={css.crumbs}>{crumb ?? <Link to="/catalogue">{t('catalogue.title')}</Link>}</p>}
       <Answer query={series}>
         {(data) => {
           const code = data.quantity ?? data.variable ?? '';
@@ -47,7 +46,7 @@ export function SeriesPage() {
           return (
             <>
               <TabName name={[data.place && placeName(data.place, t), name].filter(Boolean).join(', ')} />
-              <h1>{name}</h1>
+              <Title>{name}</Title>
               {lead && <p className={css.lead}>{lead}</p>}
               {english && (
                 <p className={css.lead} lang="en">

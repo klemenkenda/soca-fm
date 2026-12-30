@@ -8,6 +8,8 @@ const OrgForecasts = lazy(() => import('./Forecasts').then((m) => ({ default: m.
 const OrgDashboards = lazy(() => import('./Dashboards').then((m) => ({ default: m.OrgDashboards })));
 const Sensors = lazy(() => import('./sensors/Sensors').then((m) => ({ default: m.Sensors })));
 const OrgMap = lazy(() => import('./maps/OrgMap').then((m) => ({ default: m.OrgMap })));
+const OrgEntity = lazy(() => import('./Things').then((m) => ({ default: m.OrgEntity })));
+const OrgSeries = lazy(() => import('./Things').then((m) => ({ default: m.OrgSeries })));
 const OrgObjects = lazy(() => import('./maps/OrgObjects').then((m) => ({ default: m.OrgObjects })));
 
 export interface OrgPage {
@@ -15,15 +17,15 @@ export interface OrgPage {
   path: string;
   /** Its name among the modules of the API's answer: an organisation has those it lists, in that order. */
   module?: string;
-  /** Key of the name in the locale files. */
-  label: string;
+  /** Key of the name in the locale files. A page without one is reached from another, not from the navigation. */
+  label?: string;
   /** Shows the municipality alone, until the reader adds the neighbours with the switch of the frame. The page needs to
    * do nothing for it: `useOrg` gives it no neighbours. */
   reach?: boolean;
   Page: ComponentType;
 }
 
-/** A new page is a line here. The first has no module: everybody has it. */
+/** A new page is a line here. Without a module every organisation has it. */
 export const ORG_PAGES: OrgPage[] = [
   { path: '', label: 'org.nav.overview', reach: true, Page: OrgOverview },
   { path: 'situation', module: 'situation', label: 'org.nav.situation', reach: true, Page: OrgSituation },
@@ -32,4 +34,6 @@ export const ORG_PAGES: OrgPage[] = [
   { path: 'sensors', module: 'sensors', label: 'org.nav.sensors', Page: Sensors },
   { path: 'map', module: 'map', label: 'org.nav.map', Page: OrgMap },
   { path: 'objects', module: 'objects', label: 'org.nav.objects', Page: OrgObjects },
+  { path: 'entities/:id', Page: OrgEntity },
+  { path: 'series/:id', Page: OrgSeries },
 ];

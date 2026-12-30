@@ -87,7 +87,8 @@ function Nearby({ lon, lat }: { lon: number; lat: number }) {
 /** The API gives this many series of a place, in the order they were taken in; only whole Slovenia has more. */
 const MOST = 500;
 
-export function EntityPage() {
+/** With `crumb` it stands within another page, which has a heading of its own: then the way back is the one given. */
+export function EntityPage({ crumb }: { crumb?: ReactNode } = {}) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const id = Number(useParams().id);
@@ -96,14 +97,11 @@ export function EntityPage() {
   const me = useMe();
   const now = useNow();
   const [chosen, setChosen] = useState<number | null>(null);
+  const Title = crumb ? 'h2' : 'h1';
 
   return (
     <>
-      {hasRole(me.data, 'viewer') && (
-        <p className={css.crumbs}>
-          <Link to="/catalogue">{t('catalogue.title')}</Link>
-        </p>
-      )}
+      {(crumb || hasRole(me.data, 'viewer')) && <p className={css.crumbs}>{crumb ?? <Link to="/catalogue">{t('catalogue.title')}</Link>}</p>}
       <Answer query={entity}>
         {(data) => {
           const groups = new Map<string, SeriesWithLatest[]>();
@@ -134,7 +132,7 @@ export function EntityPage() {
           return (
             <>
               <TabName name={placeName(data.name, t)} />
-              <h1>{placeName(data.name, t)}</h1>
+              <Title>{placeName(data.name, t)}</Title>
               {data.valid_to && (
                 <p role="note">
                   <span className={css.chip} data-level="warning">

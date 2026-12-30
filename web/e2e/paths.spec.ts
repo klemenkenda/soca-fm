@@ -2920,3 +2920,29 @@ for (const width of [1280, 390])
     await expect(page.getByRole('region', { name: 'Temperature, humidity and noise' })).toContainText('noise, whole day 57');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
+
+for (const width of [1280, 390])
+  test(`a series and its place within a portal at ${width} pixels: the head stays, the links stay, and no page is wider than the screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const table = org(answers(READER));
+    const series = table['GET /api/v1/series/2']!.body as object;
+    table['GET /api/v1/entities/1049'] = {
+      body: {
+        entity_id: 1049, name: 'A gauge with a rather long name at the lower bridge', type: 'gauge', geom_quality: 'exact', lon: 14.7, lat: 45.8, attrs: {}, xrefs: [], series: [series], attribution: [],
+        relations: [{ type: 'located_on', direction: 'out', entity_id: 7, name: 'A river' }],
+      },
+    }; // prettier-ignore
+    await serveApi(page, table);
+    const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await page.goto('/org/example/series/2');
+    const title = page.getByRole('heading', { level: 1, name: 'Municipality of Example' });
+    await expect(title).toBeVisible();
+    await expect(page.getByRole('main').getByRole('heading', { level: 2 }).first()).toBeVisible();
+    await fits();
+    await page.getByRole('main').locator('a[href^="/org/example/entities/"]').first().click();
+    await expect(page).toHaveURL(/\/org\/example\/entities\/\d+$/);
+    await expect(page.getByRole('heading', { level: 2, name: /^A gauge with a rather long name/ })).toBeVisible();
+    await expect(title).toBeVisible();
+    await expect(page.getByRole('main').locator('a[href^="/entities/"], a[href^="/series/"], a[href^="/catalogue"]')).toHaveCount(0);
+    await fits();
+  });
