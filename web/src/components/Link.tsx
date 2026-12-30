@@ -54,6 +54,28 @@ export function NavLink({ to, ...rest }: ComponentProps<typeof RouterNavLink>) {
   return target === null ? null : <RouterNavLink to={target} {...rest} />;
 }
 
+/** For words drawn outside React, as in the popup of a map: a link where this place has the page, else the words alone. */
+export function useDrawnLink(): (to: string, words: string) => Node {
+  const place = useContext(PlaceContext);
+  const navigate = useNavigate();
+  return useCallback(
+    (to, words) => {
+      const inside = place && listed(place.paths, to.split(/[?#]/)[0]!) ? leads(place, to) : null;
+      if (typeof inside !== 'string') return document.createTextNode(words);
+      const a = document.createElement('a');
+      a.href = inside;
+      a.textContent = words; // from the data: text, never HTML
+      a.addEventListener('click', (e) => {
+        if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        void navigate(inside);
+      });
+      return a;
+    },
+    [place, navigate],
+  );
+}
+
 /** `useNavigate` of the router, to the pages of this place. */
 export function useGo(): NavigateFunction {
   const place = useContext(PlaceContext);

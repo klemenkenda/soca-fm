@@ -15,6 +15,7 @@ import { ageSeconds, formatAge, formatNumber, formatUnit } from '../../format';
 import { useNow } from '../../hooks';
 import { groupOfImportant } from '../../important';
 import { placeName } from '../../placeName';
+import { eventPath } from '../eventPath';
 import css from './area.module.css';
 import type { Item } from './AreaMap';
 import { OLD_S, waterColour, type Kind, type Place, type Value, type Water, type Way } from './data';
@@ -170,14 +171,16 @@ export function useItems({ places, waters, events, cuts }: { places: Place[]; wa
         key: `e${e.event_id}`, lon, lat, half: 0.85,
         mark: (
           <span className={css.sign} title={group.map((x) => lineOf(tell(x.e, reader))).join('\n')}>
-            <Sign e={e} />
+            <Link to={eventPath(group.map((x) => x.e), true)} aria-label={told.name}>
+              <Sign e={e} />
+            </Link>
           </span>
         ),
         card: (
-          <span className={css.event}>
+          <Link className={css.event} to={eventPath(group.map((x) => x.e), true)}>
             {told.name} <small>{told.when}</small>
             {group.length > 1 && <b> +{group.length - 1}</b>}
-          </span>
+          </Link>
         ),
       }; // prettier-ignore
     });

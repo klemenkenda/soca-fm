@@ -3,6 +3,7 @@
 import L from 'leaflet';
 import { useEffect, useRef, type RefObject } from 'react';
 
+import { useDrawnLink } from '../Link';
 import { grouped, STATES, type CutState } from './cuts';
 import { cutClass, cutSvg } from './cutSvg';
 import css from './cuts.module.css';
@@ -27,7 +28,7 @@ const REACH = 26; // pixels
 const SIZE: Record<CutState, number> = { unplanned: 32, planned: 27, announced: 24 };
 
 /** Names come from data, so they go in as text, never as HTML. */
-function popupOf(list: CutPoint[], words: CutWords): HTMLElement {
+function popupOf(list: CutPoint[], words: CutWords, link: ReturnType<typeof useDrawnLink>): HTMLElement {
   const el = document.createElement('div');
   el.className = css.popup!;
   const part = (title: (n: number) => string, some: CutPoint[]) => {
@@ -37,7 +38,7 @@ function popupOf(list: CutPoint[], words: CutWords): HTMLElement {
     const ul = document.createElement('ul');
     for (const c of some) {
       const li = document.createElement('li');
-      li.textContent = c.line;
+      li.appendChild(link(`/events/${c.id}`, c.line));
       if (c.near) {
         const small = document.createElement('small');
         small.textContent = words.near;
@@ -54,6 +55,7 @@ function popupOf(list: CutPoint[], words: CutWords): HTMLElement {
 
 export function useCutLayer(map: RefObject<L.Map | null>, cuts: CutPoint[] | undefined, words: CutWords | undefined) {
   const layer = useRef<L.LayerGroup | null>(null);
+  const link = useDrawnLink();
   useEffect(() => {
     const m = map.current;
     if (!m || !words) return;
@@ -76,7 +78,7 @@ export function useCutLayer(map: RefObject<L.Map | null>, cuts: CutPoint[] | und
         const marker = L.marker(at, { icon, pane: 'cuts', riseOnHover: true, zIndexOffset: 1000 * (2 - STATES.indexOf(g.state)) });
         marker.on('click', () => {
           const room = m.latLngToContainerPoint(at).y - 70; // over the mark: a phone's map cannot always be moved down
-          L.popup({ maxWidth: 320, maxHeight: Math.max(110, Math.min(280, room)), offset: [0, -size / 3], autoPanPaddingTopLeft: [50, 12] }).setLatLng(at).setContent(popupOf(g.list, words)).openOn(m);
+          L.popup({ maxWidth: 320, maxHeight: Math.max(110, Math.min(280, room)), offset: [0, -size / 3], autoPanPaddingTopLeft: [50, 12] }).setLatLng(at).setContent(popupOf(g.list, words, link)).openOn(m);
         });
         marker.addTo(group);
         marker.getElement()?.setAttribute('aria-label', name);
@@ -89,7 +91,7 @@ export function useCutLayer(map: RefObject<L.Map | null>, cuts: CutPoint[] | und
       m.off('zoomend', draw);
       group.remove();
     };
-  }, [map, cuts, words]);
+  }, [map, cuts, words, link]);
 }
 
 const pick = ({ x, y }: L.Point) => ({ x, y });

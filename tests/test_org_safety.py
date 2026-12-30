@@ -26,7 +26,18 @@ def test_only_whole_years_and_months_are_compared():
     assert len(found) == 24 and found[-1] == {"month": D(2026, 11, 1), "n": 7, "usual": 2}  # the storm of 2023 does not count
     assert F.months(rows, 1, D(2026, 11, 30))[-1]["month"] == D(2026, 11, 1)
     assert F.months(rows, 1, D(2026, 12, 31))[-1]["month"] == D(2026, 12, 1)
-    assert F.rate(100, 2000, 5) == 10 and F.rate(100, None, 5) is None and F.rate(100, 0, 5) is None
+    assert F.rate([20, 18, 400, 22, 19], 2000) == 10  # the year of the storm does not lift it
+    assert F.rate([20], None) is None and F.rate([20], 0) is None and F.rate([], 2000) is None
+
+
+def test_the_year_that_stands_out_is_told_by_month_and_kind_but_never_by_other():
+    row = lambda y, m, kind, n, town=1: {"entity_id": town, "start": D(y, m, 1), "kind": kind, "n": n}  # noqa: E731
+    rows = [row(2023, 8, "natural", 60), row(2023, 8, "assistance", 30), row(2023, 2, "fire", 5), row(2024, 1, "fire", 9), row(2020, 1, "fire", 999), row(2023, 9, "fire", 999, 2)]  # fmt: skip
+    found = F.peak(rows, 1, range(2021, 2026))
+    assert found == {"year": 2023, "n": 95, "month": D(2023, 8, 1), "month_n": 90, "kind": "natural", "kind_n": 60}
+    found = F.peak([*rows, row(2023, 8, "other", 70)], 1, range(2021, 2026))
+    assert found["month_n"] == 160 and found["kind"] is None and found["kind_n"] is None
+    assert F.peak(rows, 3, range(2021, 2026)) is None
 
 
 def test_the_dashboard_of_a_portal(portal):  # noqa: F811
@@ -80,5 +91,6 @@ def test_the_dashboard_of_a_portal(portal):  # noqa: F811
     mine = next(t for t in calls.towns if t.entity_id == own)
     assert mine.kinds["fire"] == [3, 0] and mine.kinds["other"] == [2, 0] and "medical" not in text
     assert next(t for t in calls.towns if t.entity_id == beside).kinds["fire"] == [0, 1]
+    assert (calls.peak.year, calls.peak.n, calls.peak.month_n, calls.peak.kind) == (2024, 5, 3, "fire")
     assert len(calls.months) == 24 and calls.months[-1].month == D(2025, 11, 1)
     assert who["outsider"].get(V1 + "/org/example/boards/safety").status_code == 404

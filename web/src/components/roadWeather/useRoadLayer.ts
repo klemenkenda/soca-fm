@@ -3,6 +3,7 @@
 import L from 'leaflet';
 import { useEffect, type RefObject } from 'react';
 
+import { useDrawnLink } from '../Link';
 import css from './roadWeather.module.css';
 import { roadSvg } from './svg';
 import type { RoadPoint } from './useRoadWeather';
@@ -11,6 +12,7 @@ const REACH = 20; // pixels
 const SIZE = 26;
 
 export function useRoadLayer(map: RefObject<L.Map | null>, points: RoadPoint[] | undefined) {
+  const link = useDrawnLink();
   useEffect(() => {
     const m = map.current;
     if (!m || !points?.length) return;
@@ -33,7 +35,7 @@ export function useRoadLayer(map: RefObject<L.Map | null>, points: RoadPoint[] |
         marker.on('click', () => {
           const el = document.createElement('div');
           el.className = css.popup!;
-          for (const { line } of list) el.appendChild(document.createElement('p')).textContent = line; // names come from data: text, never HTML
+          for (const { id, line } of list) el.appendChild(document.createElement('p')).appendChild(link(`/events/${id}`, line));
           const room = m.latLngToContainerPoint(place).y - 70;
           L.popup({ maxWidth: 320, maxHeight: Math.max(110, Math.min(280, room)), offset: [0, -SIZE / 3], autoPanPaddingTopLeft: [50, 12] }).setLatLng(place).setContent(el).openOn(m);
         });
@@ -48,5 +50,5 @@ export function useRoadLayer(map: RefObject<L.Map | null>, points: RoadPoint[] |
       m.off('zoomend', draw);
       group.remove();
     };
-  }, [map, points]);
+  }, [map, points, link]);
 }

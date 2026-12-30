@@ -2263,7 +2263,7 @@ export interface paths {
         };
         /**
          * Safety in a municipality
-         * @description Interventions of the 112 system by kind and year for each municipality, per 1,000 inhabitants, and by month for the
+         * @description Interventions of the 112 system by kind and year for each municipality, per 1,000 inhabitants in the usual year, and by month for the
          *     municipality of the portal; road accidents of the police by year and severity; earthquakes located there. Only from what
          *     the caller may see; a part that is null has nothing. Help with ill people is only in the total and in `other`. What goes
          *     on now, power cuts and official warnings are events (`/events`); `since` tells from when they are collected.
@@ -8151,6 +8151,7 @@ export interface components {
              * @description The last 24 whole months in the municipality of the portal.
              */
             months: components["schemas"]["MonthCount"][];
+            peak?: components["schemas"]["Peak"] | null;
             /**
              * Rate Years
              * @description First and last of the whole years behind `rate`.
@@ -10390,6 +10391,31 @@ export interface components {
             login: string;
             /** Password */
             password: string;
+        };
+        /**
+         * Peak
+         * @description Of the year with the most among `rate_years`, in the municipality of the portal: when, and what.
+         */
+        Peak: {
+            /**
+             * Kind
+             * @description The most frequent in that month; null where that is `other`.
+             */
+            kind?: string | null;
+            /** Kind N */
+            kind_n?: number | null;
+            /**
+             * Month
+             * Format: date
+             * @description With the most in that year.
+             */
+            month: string;
+            /** Month N */
+            month_n: number;
+            /** N */
+            n: number;
+            /** Year */
+            year: number;
         };
         /**
          * Place
@@ -13635,7 +13661,7 @@ export interface components {
             };
             /**
              * Rate
-             * @description A year per 1,000 inhabitants, over `rate_years`.
+             * @description Per 1,000 inhabitants in the usual year: the median of `rate_years`.
              */
             rate?: number | null;
         };

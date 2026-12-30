@@ -28,7 +28,6 @@ export function Now() {
   const [box, width] = useWidth();
   const { nameOf } = useEventNames(i18n.language);
   const [pointed, setPointed] = useState<EventItem | null>(null);
-  const [opened, setOpened] = useState<{ e: EventItem } | null>(null);
   const hour = Math.floor(now / HOUR) * HOUR;
   const [start, end] = [new Date(hour - (DAYS * 24 - 1) * HOUR).toISOString(), new Date(hour + HOUR).toISOString()];
   const found = useEventsBetween(ALL, start, end, org.ids);
@@ -51,12 +50,12 @@ export function Now() {
         {org.modules.includes('map') && (
           <section aria-label={t('org.nav.map')}>
             <Suspense fallback={<Loading />}>
-              <NowMap events={week} pointed={pointed} opened={opened} />
+              <NowMap events={week} pointed={pointed} />
             </Suspense>
           </section>
         )}
         <div className={css.happening}>
-          <Happening onPoint={setPointed} onOpen={(e) => setOpened({ e })} />
+          <Happening onPoint={setPointed} />
         </div>
       </div>
       <section className={css.card} aria-labelledby="org-hours-title">
