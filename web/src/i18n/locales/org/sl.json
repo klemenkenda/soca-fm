@@ -45,7 +45,11 @@
     "lead": "Napovedi za tukajšnje kraje. Črte naprej je izračunal model, niso izmerjene; pas pokaže, za koliko se lahko zmoti.",
     "none": "Za tukajšnje kraje še ni napovedi.",
     "about": "O tem modelu",
-    "everywhere": "Te številke veljajo za vse kraje, ki jih model napoveduje, ne samo za tukajšnje."
+    "everywhere": "Te številke veljajo za vse kraje, ki jih model napoveduje, ne samo za tukajšnje.",
+    "below": "pod prvo visokovodno vrednostjo ARSO ({{value}})",
+    "above1": "nad prvo visokovodno vrednostjo ARSO ({{value}})",
+    "above2": "nad drugo visokovodno vrednostjo ARSO ({{value}})",
+    "above3": "nad tretjo visokovodno vrednostjo ARSO ({{value}})"
   },
   "dashboards": {
     "lead": "Nadzorne plošče, izbrane za to občino.",

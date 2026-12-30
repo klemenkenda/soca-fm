@@ -269,6 +269,27 @@ test('the warnings of the municipality, those of a neighbour under its name when
   expect(asked.every((u) => u.searchParams.has('municipality'))).toBe(true);
 });
 
+test('the forecasts: the own gauge first, a neighbour with its name, and whether high water is expected', async () => {
+  const said = (series_id: number, place: string, lon: number, highest: number) => ({ series_id, place, lon, lat: 46.1, quantity: 'discharge', unit: 'm3/s', name: 'River discharge', measured: 10, measured_at: NOW, highest, highest_at: NOW, last: 20, last_at: NOW, accuracy: null });
+  const rule = (n: number, value: number) => ({ rule: `high_water_${n}`, value, unit: 'm3/s', label: `level ${n}`, level: 'warning', class: 'hazard', alerts: true, basis: 'ARSO', compared: 'each value' });
+  const rules = { body: { items: [rule(1, 100), rule(2, 200)] } };
+  const calls = stubApi({
+    ...TABLE,
+    'GET /api/v1/forecasts': { body: { items: [{ id: 'rivers', title: 'Rivers', n_series: 2, model: 'm', state: 'ok', reason: null, last: NOW, step_s: 3600, horizon_s: 259200, every_s: 21600, skill: [], errors: [] }] } },
+    'GET /api/v1/forecasts/rivers/series': { body: { group: 'rivers', model: 'm', issue_time: NOW, attribution: [], items: [said(20, 'A gauge beside', 14.3, 90), said(21, 'Gauge here', 14.1, 150)] } },
+    'GET /api/v1/forecasts/rivers/curves': { body: { group: 'rivers', start: NOW, step_s: 10800, items: [] } },
+    'GET /api/v1/series/20/rules': rules,
+    'GET /api/v1/series/21/rules': rules,
+  }); // prettier-ignore
+  await renderApp('/org/example/forecasts');
+  await userEvent.click(await screen.findByRole('checkbox', { name: 'With the neighbouring municipalities' }));
+  await screen.findByText(/first high-water level \(100/, { selector: '[data-level]' });
+  const rows = screen.getAllByRole('row').slice(1);
+  expect(rows[0]).toHaveTextContent(/Gauge here.*above ARSO's first high-water level \(100 m³\/s\)/);
+  expect(rows[1]).toHaveTextContent(/A gauge beside · Next.*below ARSO's first high-water level/);
+  expect(calls.some((c) => new URL(c.url).pathname === '/api/v1/forecasts/rivers/series' && new URL(c.url).searchParams.get('lang') === 'en')).toBe(true);
+});
+
 test('what lies in the municipality comes before what lies in a neighbour', () => {
   const [own, next] = [{ entity_id: 1, name: 'Own', geometry: square(14, 46) }, { entity_id: 2, name: 'Next', geometry: square(14.2, 46) }];
   const org = { municipality: own, neighbours: [next] } as unknown as Org;

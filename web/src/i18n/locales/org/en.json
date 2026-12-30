@@ -41,7 +41,11 @@
     "lead": "Forecasts for places here. The lines ahead are worked out by a model, not measured; the band shows how far off it may be.",
     "none": "There is no forecast for a place here yet.",
     "about": "About this model",
-    "everywhere": "These numbers are for all the places the model forecasts, not only for those here."
+    "everywhere": "These numbers are for all the places the model forecasts, not only for those here.",
+    "below": "below ARSO's first high-water level ({{value}})",
+    "above1": "above ARSO's first high-water level ({{value}})",
+    "above2": "above ARSO's second high-water level ({{value}})",
+    "above3": "above ARSO's third high-water level ({{value}})"
   },
   "dashboards": {
     "lead": "Dashboards chosen for this municipality.",
