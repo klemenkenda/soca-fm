@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Attribution } from '../components/Attribution';
 import { Link } from '../components/Link';
 import { told } from '../components/remarks';
-import { formatDay, formatNumber, formatUnit } from '../format';
+import { formatLocalDay, formatNumber, formatUnit } from '../format';
 import { placeName } from '../placeName';
 import { useOrgSensors, type OrgSeries, type OrgStation } from './api';
 import { useOrg } from './context';
@@ -15,13 +15,13 @@ import './words';
 /** What is told at once; the rest is behind one line. */
 const FIRST = ['water_oxygen', 'river_nitrate', 'water_ammonium', 'water_total_phosphorus_po4', 'water_bod5'];
 
-/** The samples of a place: the day of the newest, what was measured on it, and what only on an earlier day. */
+/** The samples of a place, by their day in Slovenia (they are stamped with its midnight): the day of the newest, what was measured on it, and what only on an earlier day. */
 export function samplesOf(station: OrgStation, lang: string) {
   const series = station.series.filter((s) => s.last_ts && s.last_value != null);
   if (station.kind !== 'water_quality' || series.length === 0) return null;
   const last = series.map((s) => s.last_ts!).reduce((a, b) => (Date.parse(a) > Date.parse(b) ? a : b));
-  const day = formatDay(last, lang);
-  const rank = (s: OrgSeries) => (FIRST.includes(s.quantity ?? '') && formatDay(s.last_ts!, lang) === day ? FIRST.indexOf(s.quantity!) : FIRST.length);
+  const day = formatLocalDay(last, lang);
+  const rank = (s: OrgSeries) => (FIRST.includes(s.quantity ?? '') && formatLocalDay(s.last_ts!, lang) === day ? FIRST.indexOf(s.quantity!) : FIRST.length);
   const all = [...series].sort((a, b) => rank(a) - rank(b) || (a.quantity_name ?? '').localeCompare(b.quantity_name ?? '', lang));
   return { day, first: all.filter((s) => rank(s) < FIRST.length), rest: all.filter((s) => rank(s) === FIRST.length) };
 }
@@ -45,7 +45,7 @@ export function LabSamples() {
         <Link key={s.series_id} to={`/series/${s.series_id}`}>
           <small>{t(`orgLab.quantity.${s.quantity}`, { defaultValue: s.quantity_name ?? s.variable ?? '' })}</small>{' '}
           <b>{told(t, `${formatNumber(s.last_value!, lang, 3)} ${formatUnit(s.unit)}`.trim(), s.flag)}</b>{' '}
-          {formatDay(s.last_ts!, lang) !== day && <small>{formatDay(s.last_ts!, lang)}</small>}
+          {formatLocalDay(s.last_ts!, lang) !== day && <small>{formatLocalDay(s.last_ts!, lang)}</small>}
         </Link>
       ))}
     </span>

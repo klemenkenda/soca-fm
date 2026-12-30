@@ -35,7 +35,7 @@ test('the water of the own rivers comes first, each value a link, and a well is 
     station(5, 'Weir beside', 2, [series(50, 'water_temperature', 4.26, 'Cel')]),
     station(6, 'Weir here', 1, [series(60, 'water_redox', 210, 'mV', { last_ts: BEFORE, state: 'silent' }), series(61, 'water_ph', 8.04, '1'), series(62, 'water_oxygen', 12, 'mg/L')]),
     station(7, 'Well', 1, [series(70, 'water_temperature', 10, 'Cel')], { kind: 'groundwater' }),
-    station(8, 'Square', 1, [series(80, 'noise_level', 51, 'dB{A}', { variable: 'noise_night' }), series(81, 'noise_level', 57, 'dB{A}', { variable: 'noise_den' })]),
+    station(8, 'Square', 1, [series(80, 'noise_level', 51, 'dB{A}', { variable: 'noise_night', interval_s: 86400, last_ts: '2026-12-29T00:00:00Z' }), series(81, 'noise_level', 57, 'dB{A}', { variable: 'noise_den', interval_s: 86400, last_ts: '2026-12-29T00:00:00Z' })]),
   ])); // prettier-ignore
   await renderApp('/org/example');
   const water = await screen.findByRole('region', { name: 'Water in the rivers now' });
@@ -52,6 +52,7 @@ test('the water of the own rivers comes first, each value a link, and a well is 
   const town = screen.getByRole('region', { name: 'Temperature, humidity and noise' });
   expect(within(town).getByRole('link', { name: /^noise at night 51/ })).toBeVisible();
   expect(within(town).getByRole('link', { name: /^noise, whole day 57/ })).toBeVisible();
+  expect(within(town).getByText('29 Dec 2026')).toBeVisible(); // of a day: no hour
 });
 
 test('no such place, no card', async () => {

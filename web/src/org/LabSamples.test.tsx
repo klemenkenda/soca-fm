@@ -4,7 +4,7 @@ import { screen, within } from '@testing-library/react';
 import { person, renderApp, stubApi } from '../test/app';
 
 const NOW = new Date().toISOString();
-const SAMPLED = '2025-03-04T09:00:00Z';
+const SAMPLED = '2025-03-03T23:00:00Z'; // the midnight in Slovenia at which 4 March begins
 const square = { type: 'Polygon', coordinates: [[[14, 46], [14.2, 46], [14.2, 46.2], [14, 46.2], [14, 46]]] }; // prettier-ignore
 const series = (series_id: number, quantity: string, last_value: number | null, more: object = {}) => ({
   series_id, source: 'example', quantity, quantity_name: `Name of ${quantity}`, variable: null, name: null, unit: 'mg/L', state: 'off', reason: 'irregular', last_ts: SAMPLED, last_value,
@@ -38,7 +38,7 @@ test('a sample has its day, the main measurements first, and an earlier one its 
   ])); // prettier-ignore
   await renderApp('/org/example');
   const card = await screen.findByRole('region', { name: 'Laboratory samples of the rivers' });
-  expect(within(card).getByText(/^last sample: .*2025/)).toBeVisible();
+  expect(within(card).getByText(/^last sample: 4 Mar 2025$/)).toBeVisible();
   const seen = within(card).getAllByRole('link', { hidden: true }).map((l) => l.getAttribute('href'));
   expect(seen).toEqual(['/entities/5', '/series/52', '/series/51', '/series/54', '/series/50']);
   expect(within(card).getByText('2 more measurements')).toBeVisible();
