@@ -9,6 +9,8 @@ const OrgWarnings = lazy(() => import('./Warnings').then((m) => ({ default: m.Or
 const OrgForecasts = lazy(() => import('./Forecasts').then((m) => ({ default: m.OrgForecasts })));
 const OrgDashboards = lazy(() => import('./Dashboards').then((m) => ({ default: m.OrgDashboards })));
 const BoardPage = lazy(() => import('./boards/BoardPage').then((m) => ({ default: m.BoardPage })));
+const OrgEvents = lazy(() => import('./events/Events').then((m) => ({ default: m.OrgEvents })));
+const OrgEvent = lazy(() => import('./events/OneEvent').then((m) => ({ default: m.OrgEvent })));
 const Sensors = lazy(() => import('./sensors/Sensors').then((m) => ({ default: m.Sensors })));
 const OrgLicences = lazy(() => import('./Licences').then((m) => ({ default: m.OrgLicences })));
 const OrgMap = lazy(() => import('./maps/OrgMap').then((m) => ({ default: m.OrgMap })));
@@ -42,6 +44,7 @@ export interface OrgPage {
 export const ORG_PAGES: OrgPage[] = [
   { path: '', label: 'org.nav.overview', icon: 'org', reach: true, early: true, Page: OrgOverview },
   { path: 'alerts', label: 'org.nav.warnings', icon: 'alert', reach: true, early: true, Page: OrgWarnings },
+  { path: 'events', label: 'org.nav.events', icon: 'live', reach: true, early: true, Page: OrgEvents },
   { path: 'situation', module: 'situation', label: 'org.nav.situation', icon: 'board', bare: true, Page: OrgSituation },
   { path: 'forecasts', module: 'forecasts', label: 'org.nav.forecasts', icon: 'forecast', reach: true, Page: OrgForecasts },
   { path: 'dashboards', module: 'dashboards', label: 'org.nav.dashboards', icon: 'dashboards', Page: OrgDashboards },
@@ -51,6 +54,7 @@ export const ORG_PAGES: OrgPage[] = [
   { path: 'objects', module: 'objects', label: 'org.nav.objects', icon: 'objects', Page: OrgObjects },
   { path: 'entities/:id', Page: OrgEntity },
   { path: 'series/:id', Page: OrgSeries },
+  { path: 'events/:id', Page: OrgEvent },
   { path: 'licences', label: 'licences.title', icon: 'catalogue', Page: OrgLicences },
   { path: 'account', tab: 'account.title', Page: AccountPage },
 ];

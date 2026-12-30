@@ -163,3 +163,74 @@ class RoadsBikes(Model):
     bikes: list[PlaceValues]
     weather: list[PlaceValues] = Field(description="Stations beside roads.")
     attribution: list[Credit] = []
+
+
+class SafetyTown(Model):
+    entity_id: int
+    name: str
+    own: bool
+    people: int | None = Field(None, description="Residents by the census of 2021, spread over the buildings.")
+
+
+class TownInterventions(Model):
+    entity_id: int
+    kinds: dict[str, list[int]] = Field(description="By kind, the number in each of `years`. `other` holds the rest.")
+    rate: float | None = Field(None, description="A year per 1,000 inhabitants, over `rate_years`.")
+
+
+class MonthCount(Model):
+    month: dt.date
+    n: int
+    usual: int = Field(description="Median of the same month in the five years before.")
+
+
+class Interventions(Model):
+    """Of the yearly report of the 112 system; the last year may not be whole (`until`)."""
+
+    years: list[int]
+    until: dt.date
+    rate_years: list[int] | None = Field(None, description="First and last of the whole years behind `rate`.")
+    towns: list[TownInterventions]
+    months: list[MonthCount] = Field(description="The last 24 whole months in the municipality of the portal.")
+
+
+class TownAccidents(Model):
+    entity_id: int
+    all: list[int]
+    injured: list[int] = Field(description="Accidents in which somebody was hurt and nobody died.")
+    dead: list[int] = Field(description="Accidents in which somebody died.")
+    rate: float | None = None
+
+
+class Accidents(Model):
+    """Of the police; the last year may not be whole (`until`)."""
+
+    years: list[int]
+    until: dt.date
+    rate_years: list[int] | None = None
+    towns: list[TownAccidents]
+
+
+class Shake(Model):
+    event_id: int
+    ts: dt.datetime
+    magnitude: float | None = None
+
+
+class Earthquakes(Model):
+    """With their epicentre there; nothing is said on whether they were felt."""
+
+    count: int
+    first: dt.datetime
+    strongest: list[Shake]
+
+
+class Safety(Model):
+    at: dt.datetime
+    area: Literal["own", "around"]
+    towns: list[SafetyTown] = Field(description="The municipality of the portal first.")
+    interventions: Interventions | None = None
+    accidents: Accidents | None = None
+    earthquakes: Earthquakes | None = None
+    since: dict[str, dt.datetime] = Field(description="By source, from when its events are collected.")
+    attribution: list[Credit] = []

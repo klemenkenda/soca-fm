@@ -38,6 +38,7 @@ export function OrgWarnings() {
       </div>
       <section className={rows.card} aria-labelledby="org-open">
         <h2 id="org-open">{t('org.warnings.open')}</h2>
+        <p className={rows.count}>{t('org.warnings.covers')}</p>
         <Alerts key={org.ids.join()} state="open" none={t('org.warnings.noOpen')} />
       </section>
       <section className={rows.card} aria-labelledby="org-past">

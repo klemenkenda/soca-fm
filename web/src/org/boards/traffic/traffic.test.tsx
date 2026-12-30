@@ -7,6 +7,7 @@ import { MemoryRouter } from 'react-router';
 import i18n from '../../../i18n';
 import { stubApi } from '../../../test/app';
 import { OrgContext, type Org } from '../../context';
+import { sharedTime, spanOf } from '../hours';
 import { lineOf } from './Course';
 import { busyOf, freeBikes, slowestOf, type Counter, type Direction, type RoadsBikes, type Station } from './data';
 import { Traffic } from './Traffic';
@@ -51,6 +52,14 @@ test('only the municipality itself counts for the sentence', () => {
   expect(freeBikes({ ...DATA, bikes: [station(4, 'Broken', null)] })).toBeNull(); // not known is not none
 });
 
+test('a time is said once for those who share it', () => {
+  const [a, b] = [TS, '2026-12-30T22:00:00Z'];
+  expect(sharedTime([b, a, a])).toBe(a);
+  expect(sharedTime([a, b])).toBe(b);
+  expect(sharedTime([])).toBeNull();
+  expect(spanOf(b)).toBe('23–24 h');
+});
+
 test('a line is broken where an hour is missing', () => {
   expect(lineOf([0, 50, null, 100], 100)).toBe('M5 100.0L15 50.0M35 0.0');
 });
@@ -59,7 +68,7 @@ test('the sentence says where it is slow, how many vehicles and how many bicycle
   show(<Sentence />, DATA);
   const said = await screen.findByText(/Traffic is slow at Bridge, direction north: 30 km\/h, where 60 km\/h is usual/);
   expect(said).toHaveAttribute('data-tone', 'warning');
-  expect(said).toHaveTextContent('20 % more vehicles than usual');
+  expect(said).toHaveTextContent('Between 10:00 and 11:00 the counters saw 20 % more vehicles than usual');
   expect(said).toHaveTextContent('3 bicycles are free');
 });
 
@@ -76,8 +85,10 @@ test('the page: usual values with their days, a station out of order, no roadwor
   show(<Traffic />, DATA);
   const roads = await screen.findByRole('region', { name: 'On the roads now' });
   expect(within(roads).getByText('260 vehicles')).toBeVisible();
-  expect(within(roads).getAllByText(/usually 200, from 7 days/)).toHaveLength(3);
+  expect(within(roads).getAllByText('usually 200 (7 days)')).toHaveLength(3);
   expect(within(roads).getAllByText(/slower than usual/)).toHaveLength(2);
+  expect(within(roads).getByText('The last whole hour, 10–11 h')).toBeVisible(); // once, and in no row
+  expect(screen.getByRole('region', { name: 'Bicycles for hire' }).textContent?.match(/2026/g)).toHaveLength(1);
   const day = screen.getByRole('region', { name: 'The course of a day' });
   expect(within(day).getAllByText('Workday (7 days)')).toHaveLength(2);
   expect(within(day).getAllByText('1–2 h: Workday 200, Day off 90, Today 20')).toHaveLength(2);

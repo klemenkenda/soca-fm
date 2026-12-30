@@ -4,6 +4,28 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: Safety and outages, a dashboard of a portal; times said once (code, D-237)
+
+- New: `GET /org/{slug}/boards/safety` and the page `web/src/org/boards/safety`: what goes on and is announced (official warnings, power cuts, interventions), the interventions of the 112 system by year, kind and month, per 1,000 inhabitants beside the neighbours, the road accidents of the police since 2009, and the earthquakes located there.
+- Interventions are counted from the yearly report only, as the live list has the same incidents again; the list of the last 30 days takes the report before its last day and the live list from then on. Rates stand on the last five whole years; a month stands beside the median of the same month in the five years before.
+- Help to ill people is only a part of "other", with no line, place or time of its own. Power cuts and official warnings say since when they are collected.
+- "Traffic and bicycles" and "Air and noise" say the hour once above the list; a row has its own only when it is another.
+- To deploy: pull, `jobs restart api`, build the web. An admin adds `safety` to `boards` in the definition and runs `org set`.
+
+## 2026-12-30: Finding events in a portal (code)
+
+- `/org/<slug>/events`, in the menu of every portal: single events of the municipality, the newest first, by kind and by period, back to the first one on record, with the neighbours when they are switched on. The search stands in the address: `?type=traffic_accident&from=2026-04-01&to=2026-04-30`.
+- `/org/<slug>/events/<id>`: one event, with a map where a point is known. "Previous events" on the first page leads to the search.
+- Help to ill people is neither asked for nor shown, and has no page. An intervention that both the yearly report and the live list have is shown once, from the report.
+- To deploy: build the web.
+
+## 2026-12-30: The sensors, maps and warnings of a portal, looked over with real data (code)
+
+- `/org/{slug}/sensors`: what does not come by one feed while the same quantity comes from the station by another is no lack any more (`off`, reason `elsewhere`). The gauges of ARSO were shown as working in part because their hourly archive is some days behind the live feed.
+- The page of the sensors: a place that works is one line, which opens; an owner stands there once and in a few words. The heading is no longer there twice, nor on the two maps.
+- The page of the warnings says what our warnings cover, and no longer that no measurement is above a threshold.
+- To deploy: pull, `jobs restart api`, build the web.
+
 ## 2026-12-30: The forecasts of a portal say what they mean for high water (code)
 
 - Under the forecast of a gauge: whether its highest value goes above ARSO's first, second or third high-water level, with that level. The places of the municipality come first, those of the neighbours after them with the name of theirs.

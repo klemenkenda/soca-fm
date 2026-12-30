@@ -78,6 +78,8 @@ test('the page: every place with what it is, and weekdays of the official statio
   const today = await screen.findByRole('region', { name: 'Dust over the last 24 hours' });
   expect(within(today).getByText('24 µg/m³')).toBeVisible();
   expect(within(today).getByText('too few values')).toBeVisible();
+  expect(within(today).getByText('The last hour is 10–11 h')).toBeVisible();
+  expect(today).not.toHaveTextContent('2026');
   expect(within(today).getByText('official station, in a neighbouring municipality')).toBeVisible();
   expect(within(today).getByText('EU, limit for a day from 2030: 25 µg/m³')).toBeVisible();
   expect(screen.getByRole('region', { name: 'At what time of day' })).toHaveTextContent('from 9 days, most at 19–20 h');

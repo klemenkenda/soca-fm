@@ -437,6 +437,7 @@ EVENT_READERS = {
     "store/queries/flow.py": "counts per source: takes access",
     "store/queries/arrivals.py": "counts and types per source: takes access",
     "store/queries/demo.py": "the day of the past on the board: takes access, and asks only for interventions",
+    "store/queries/safety.py": "counts by municipality for a portal: takes access",
     "store/queries/registry.py": "the number of all events, for the front page",
     "registry/inventory.py": "a table for the repository: numbers per source",
     "infra/eic.py": "links ENTSO-E's outages to plants",

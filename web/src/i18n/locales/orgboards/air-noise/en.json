@@ -24,8 +24,9 @@
     "today": {
       "title": "Dust over the last 24 hours",
       "none": "too few values",
-      "hour": "last hour {{value}} ({{time}})",
-      "wind": "wind {{value}}"
+      "hour": "last hour {{value}}",
+      "wind": "wind {{value}}",
+      "at": "The last hour is {{hour}}"
     },
     "days": {
       "title": "The last 14 days",

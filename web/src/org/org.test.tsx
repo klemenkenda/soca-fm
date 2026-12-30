@@ -170,7 +170,7 @@ test('the menu has the pages of the portal, and the tab its name', async () => {
   await renderApp('/org/example');
   const menu = await screen.findByRole('navigation', { name: 'Main menu' });
   const links = within(menu).getAllByRole('link');
-  expect(links.map((l) => l.getAttribute('href'))).toEqual(['/org/example', '/org/example/alerts', '/org/example/dashboards', '/org/example/forecasts', '/org/example/licences']);
+  expect(links.map((l) => l.getAttribute('href'))).toEqual(['/org/example', '/org/example/alerts', '/org/example/events', '/org/example/dashboards', '/org/example/forecasts', '/org/example/licences']);
   await waitFor(() => expect(document.title).toBe('SOCA-DT · Example'));
   expect(screen.queryByRole('link', { name: 'The whole of SOCA-DT' })).toBeNull();
 });
@@ -239,7 +239,7 @@ test('data and licences: only what the portal draws from, with what each gives t
 });
 
 test('the pages are those of its modules, in its order, and one unknown here is passed over', () => {
-  expect(pagesOf(ANSWER.modules).map((p) => p.path)).toEqual(['', 'alerts', 'dashboards', 'dashboards/:slug', 'forecasts', 'entities/:id', 'series/:id', 'licences', 'account']);
+  expect(pagesOf(ANSWER.modules).map((p) => p.path)).toEqual(['', 'alerts', 'events', 'dashboards', 'dashboards/:slug', 'forecasts', 'entities/:id', 'series/:id', 'events/:id', 'licences', 'account']);
 });
 
 test('the warnings of the municipality, those of a neighbour under its name when it is added, and the past ones', async () => {

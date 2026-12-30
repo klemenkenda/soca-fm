@@ -1,0 +1,28 @@
+/* Safety and outages in a municipality. */
+.page { display: grid; gap: 20px; min-width: 0; }
+.page > * { min-width: 0; }
+.lead { max-width: 76ch; margin: 0 0 14px; font-size: 14.5px; }
+.page h3 { margin: 12px 0 4px; font-size: 14px; }
+.lines, .rows, .columns { margin: 0; padding: 0; list-style: none; }
+.lines { display: grid; gap: 6px; font-size: 14px; overflow-wrap: anywhere; }
+
+.columns { display: flex; gap: 2px; height: 150px; border-bottom: 1px solid var(--line-strong); }
+/* the whole height answers the pointer, not only the column */
+.columns li { position: relative; flex: 1 1 0; display: flex; align-items: flex-end; min-width: 0; }
+.columns li:hover { background: var(--chip); }
+.columns b { width: 100%; background: var(--accent); border-radius: 3px 3px 0 0; }
+.columns li[data-part] b { background: none; border: 2px dashed var(--accent); border-bottom: 0; }
+.columns i { position: absolute; left: 0; right: 0; border-top: 2px solid var(--fg); }
+.ends { display: flex; justify-content: space-between; margin: 3px 0 8px; font-size: 12px; color: var(--muted); }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.each { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 22px 28px; }
+.each figure { min-width: 0; margin: 0; }
+.each figcaption { margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+.rows { display: grid; gap: 7px; font-size: 14px; }
+.rows li { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr) 48px; gap: 10px; align-items: center; overflow-wrap: anywhere; }
+.rows li[data-own] > span:first-child { font-weight: 650; }
+.rows li > b { text-align: right; }
+.track { display: block; height: 14px; }
+.track b { display: block; height: 100%; background: var(--dim); border-radius: 0 4px 4px 0; }
+.rows li[data-own] .track b { background: var(--accent); }
