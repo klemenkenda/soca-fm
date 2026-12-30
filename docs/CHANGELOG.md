@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: Temperature of the Sora rivers over four days, an early trial (code, D-234)
+
+- New group of forecasts, `water_temperature`: the daily means of today and the next three days at ARSO's gauges Zminec, Vešter and Suha I. Every day at 08:20 UTC, from the last two daily means and ECMWF's air temperature.
+- Weather inputs can now be the mean over a step (`how: mean`); a temperature read between two values gave that of midnight.
+- `readings_every` says how often a reading comes where the registry does not: without it one reading would have passed for a day.
+- To deploy: pull; restart the worker that makes the forecasts; `jobs restart api`; `jobs restart chat`; web build. No migration, nothing to download.
+
 ## 2026-12-30: Energy-Charts: a server error counts as no answer (code)
 
 - On 30 December from 15:23 to 15:25 the API answered all six requests of the job with 503. Only no answer, 403 and 429 were noted for the rest of one try a day, so the job would have sent six requests again at every start. Now the first 5xx ends the asking in that run and is noted like the others: the next try is 24 hours later.
