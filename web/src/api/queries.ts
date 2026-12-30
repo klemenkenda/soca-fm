@@ -501,6 +501,9 @@ export function useEventTypes(lang: string) {
 const PAGE = 1000; // what the API gives at once as JSON
 const PAGES = 10; // the busiest day so far, 4 August 2023, had 5,793 interventions alone
 
+/** Of a municipality each intervention once: the live list and the yearly report both have it. */
+const onceIn = (municipality?: Within) => (municipality ? true : undefined);
+
 /** The events of some types that began in a time, one by one, newest first; `least` severity for each group of types.
  * `more`: there were still others, and the oldest are missing. Nothing is asked before `start` is known. */
 export function useEventsBetween(groups: { types: string[]; least?: number }[], start: string | undefined, end: string, municipality?: Within) {
@@ -514,7 +517,7 @@ export function useEventsBetween(groups: { types: string[]; least?: number }[], 
         let cursor: string | undefined;
         for (let page = 0; page < PAGES; page++) {
           const got = (await unwrap(
-            api.GET('/api/v1/events', { params: { query: { type: types, start, end, municipality, min_severity: least, limit: PAGE, cursor } } }),
+            api.GET('/api/v1/events', { params: { query: { type: types, start, end, municipality, once: onceIn(municipality), min_severity: least, limit: PAGE, cursor } } }),
           )) as Schemas['EventPage'];
           items.push(...got.items);
           attribution.push(...got.attribution);
@@ -801,7 +804,7 @@ export function useEventPhase(phase: 'now' | 'coming' | 'over', filter: EventFil
     queryKey: ['events-phase', phase, filter],
     queryFn: ({ pageParam }) =>
       unwrap(
-        api.GET('/api/v1/events', { params: { query: { phase, limit: 100, ...filter, cursor: pageParam ?? undefined } } }),
+        api.GET('/api/v1/events', { params: { query: { phase, limit: 100, ...filter, once: onceIn(filter.municipality), cursor: pageParam ?? undefined } } }),
       ) as Promise<Schemas['EventPage']>,
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.next ?? null,
@@ -1010,7 +1013,7 @@ export function useBoardEvents(types: string[], start: string, municipality?: Wi
     queryKey: ['board-events', types.join(), start, municipality],
     queryFn: async () => {
       const page = (cursor?: string) =>
-        unwrap(api.GET('/api/v1/events', { params: { query: { type: types, start, municipality, limit: PAGE, cursor } } })) as Promise<
+        unwrap(api.GET('/api/v1/events', { params: { query: { type: types, start, municipality, once: onceIn(municipality), limit: PAGE, cursor } } })) as Promise<
           Schemas['EventPage']
         >;
       const first = await page();

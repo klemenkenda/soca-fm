@@ -69,6 +69,8 @@ test('the other kinds say their own things', () => {
   expect(say(event('intervention_fire', '2026-12-23T07:00:00Z', null, { municipality: 'Celje', subtype_name: 'Požar v naravi', live: true }))).toBe(
     'Požar ali eksplozija: Celje · danes 08:00 · Požar v naravi',
   );
+  // the report fills up over a week: only then is it said that an incident is not in it
+  expect(say(event('intervention_fire', '2026-12-10T07:00:00Z', null, { municipality: 'Celje', live: true }))).toBe('Požar ali eksplozija: Celje · 10. dec. 08:00 · ni v letnem poročilu');
   const road = { road: 'H4, Nova Gorica - Razdrto', text_sl: 'Vozilo v SOS niši.', open: true };
   expect(say(event('obstacle', '2026-12-23T07:00:00Z', null, road, { entity_id: 7, severity: 2 }))).toBe(
     'Ovira na cesti: H4, Nova Gorica - Razdrto, Celje · od danes 08:00, konec ni znan · srednji vpliv na promet · Vozilo v SOS niši',
