@@ -122,6 +122,21 @@ test('its own dashboards: a card with how it is now, the same sentence on the pa
   }
 });
 
+test('without gauges there is no card for the rivers, and without any dashboard the page says so', async () => {
+  const travel = (items: object[]) => ({ 'GET /api/v1/rivers/travel-times': { body: { step_minutes: 30, reckoned_at: null, items, attribution: [] } } });
+  const none = { 'GET /api/v1/org/example': { body: { ...ANSWER, boards: ['floods'] } }, 'GET /api/v1/dashboards': { body: { may_create: false, items: [] } } };
+  stubApi({ ...TABLE, ...none, ...travel([]) });
+  await renderApp('/org/example/dashboards');
+  expect(await screen.findByText('No dashboard has been chosen yet.')).toBeVisible();
+  expect(screen.queryByRole('link', { name: 'Rivers and floods' })).toBeNull();
+  cleanup();
+  const gauge = (entity_id: number, name: string) => ({ entity_id, name, newest: [] });
+  stubApi({ ...TABLE, ...none, ...travel([{ from_gauge: gauge(1, 'Upper'), to_gauge: gauge(2, 'Lower'), waves: 0, lower_first: null, hours: null, below_hours: null, spans: [] }]), 'GET /api/v1/forecasts/rivers/series': { body: { group: 'rivers', items: [], attribution: [] } } });
+  await renderApp('/org/example/dashboards');
+  expect(await screen.findByRole('link', { name: 'Rivers and floods' })).toHaveAttribute('href', '/org/example/dashboards/floods');
+  expect(screen.queryByText('No dashboard has been chosen yet.')).toBeNull();
+});
+
 test('somebody else is told that there is no such page', async () => {
   stubApi({ ...TABLE, 'GET /api/v1/org/example': { status: 404, body: { title: 'Not found', status: 404 } } });
   await renderApp('/org/example');
