@@ -18,6 +18,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 from .access import Access
+from .registry import in_towns
 
 Conn = psycopg.Connection[Any]
 Row = dict[str, Any]
@@ -63,11 +64,12 @@ def alerts(
     before: tuple[dt.datetime, int] | None = None,
     limit: int = 100,
     expected: bool = False,
+    municipalities: list[int] | None = None,
 ) -> list[Row]:
     """Alerts that opened in ``[start, end)``, newest first. ``state``: ``open`` (open or
     acknowledged), ``closed`` or ``all``. ``before``: (opened_at, id) of the last one of the page
     before. ``expected``: the warnings from forecasts instead of the alerts on what was measured.
-    What the caller may not see is left out."""
+    ``municipalities``: at a place in one of them. What the caller may not see is left out."""
     where = [
         _SEEN.format(
             series=access.clause("s.access_class", "s.source_id"),
@@ -95,6 +97,9 @@ def alerts(
         if value is not None:
             where.append(f"{column} = %({name})s")
             params[name] = value
+    if municipalities is not None:
+        where.append(in_towns("e.geom", access))
+        params["towns"] = municipalities
     if start is not None:
         where.append("a.opened_at >= %(start)s")
         params["start"] = start

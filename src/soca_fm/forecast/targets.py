@@ -27,7 +27,7 @@ def lead_bucket(lead_h: Any) -> Any:
     return np.asarray(LEAD_BUCKETS)[np.searchsorted(np.asarray(LEAD_BUCKETS[1:]), lead_h, side="right")]
 
 
-HOWS = ("level", "rate", "speed")
+HOWS = ("level", "mean", "rate", "speed")
 RUNOFF_SOURCE = "ecmwf_opendata"  # whose rain and temperature drive the catchments (runoff.py)
 
 
@@ -35,7 +35,8 @@ RUNOFF_SOURCE = "ecmwf_opendata"  # whose rain and temperature drive the catchme
 class Field:
     """One weather input made of a provider's variables (weather.py).
 
-    ``level``: values at instants, read between them along a straight line. ``rate``: a sum counted
+    ``level``: values at instants, read between them along a straight line; ``mean``: the mean
+    of that line over the step, for steps of a day. ``rate``: a sum counted
     from the start of the run (precipitation), turned into the amount per step. ``speed``: the
     length of a vector given by two variables (wind)."""
 
@@ -78,6 +79,8 @@ class Group:
     runoff: bool = False  # river gauges: simulated flow and the gauges upstream as inputs (runoff.py)
     wells: bool = False  # groundwater: the weather at the wells as input (wells.py)
     means: bool = False  # a step is the mean of the readings in it, also where a reading is an instant
+    # how often a reading comes where the registry does not say: without it one reading would pass for a day
+    readings_every: pd.Timedelta | None = None
     first_readings: int = (
         0  # so many readings of the newest step are enough to start from (dataset.py); 0: a whole step
     )
@@ -178,6 +181,7 @@ def parse(doc: dict[str, Any]) -> Targets:
             runoff=bool(g.get("runoff", False)),
             wells=bool(g.get("wells", False)),
             means=bool(g.get("means", False)),
+            readings_every=pd.Timedelta(g["readings_every"]) if g.get("readings_every") else None,
             first_readings=int(g.get("first_readings", 0)),
         )
         if group.runoff and RUNOFF_SOURCE not in lags:
@@ -266,6 +270,11 @@ def _info(row: dict[str, Any], history: tuple[SeriesInfo, ...] = ()) -> SeriesIn
     return SeriesInfo(**{k: v for k, v in row.items() if k in fields}, history=history)
 
 
+def _as_means(info: SeriesInfo, group: Group) -> SeriesInfo:
+    every = group.readings_every.to_pytimedelta() if group.readings_every is not None else None
+    return dataclasses.replace(info, statistic="mean", period=info.period or every)
+
+
 def check(info: SeriesInfo, step: pd.Timedelta) -> str | None:
     """Why a series cannot be put on a grid of this step; None when it can."""
     day = pd.Timedelta("1D")
@@ -324,8 +333,8 @@ def resolve(group: Group, conn: psycopg.Connection[Any]) -> list[SeriesInfo]:
             elif candidates:
                 older.append(candidates[0])
         if group.means:
-            info = dataclasses.replace(info, statistic="mean")
-            older = [dataclasses.replace(h, statistic="mean") for h in older]
+            info = _as_means(info, group)
+            older = [_as_means(h, group) for h in older]
         out.append(dataclasses.replace(info, history=tuple(older)))
     for remark, keys in remarks.items():
         log.warning("group %s: %d series %s (%s%s)", group.name, len(keys), remark, ", ".join(keys[:3]),

@@ -1,0 +1,137 @@
+"""Portals of organisations (D-233): who may open one, and the sensors in its municipalities.
+
+A portal is there for admins and for the members of its group. For everybody else it does not exist: ``org`` gives
+None, as for a slug that nobody has. A token opens one only with the scope ``read:restricted``, as with everything else
+that is not public. To open it says nothing of data: every other query goes by the caller's ``Access`` as everywhere.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Any
+
+import psycopg
+from psycopg.rows import dict_row
+
+from soca_fm.auth.access import Access
+from soca_fm.store.existing import existing
+
+from .missing import _FEED, _split
+from .registry import _IS_SERIES, _POINT, in_towns
+
+Conn = psycopg.Connection[Any]
+Row = dict[str, Any]
+
+BORDER_DEG = 0.0003  # about 30 m
+
+
+def _rows(conn: Conn, query: str, params: Any = None) -> list[Row]:
+    with conn.cursor(row_factory=dict_row) as cur:
+        return cur.execute(query, params).fetchall()
+
+
+def _opens(access: Access) -> tuple[str, dict[str, Any]]:
+    if access.everything:
+        return "TRUE", {}
+    if access.user_id is None or not access.has_scope("read:restricted"):
+        return "FALSE", {}
+    return "o.group_id IN (SELECT group_id FROM user_group_member WHERE user_id = %(member)s)", {
+        "member": access.user_id
+    }
+
+
+def orgs(conn: Conn, access: Access) -> list[Row]:
+    """The portals the caller may open."""
+    opens, params = _opens(access)
+    if opens == "FALSE":
+        return []
+    return _rows(conn, f"SELECT o.slug, o.title_en, o.title_sl FROM org o WHERE {opens} ORDER BY o.slug", params)
+
+
+def org(conn: Conn, access: Access, slug: str) -> Row | None:
+    """A portal, without its picture. Of its dashboards those that the caller may see."""
+    opens, params = _opens(access)
+    found = _rows(
+        conn,
+        f"""SELECT o.slug, o.title_en, o.title_sl, o.municipality_id, o.neighbour_ids, o.modules, o.emblem_alt_en, o.emblem_alt_sl,
+                   ARRAY(SELECT d.slug FROM unnest(o.dashboards) WITH ORDINALITY AS w (slug, n) JOIN dashboard d ON d.slug = w.slug
+                          WHERE {access.clause("d.access_class")} ORDER BY w.n) AS dashboards
+              FROM org o WHERE o.slug = %(slug)s AND {opens}""",
+        {**params, "slug": slug},
+    )
+    return found[0] if found else None
+
+
+def emblem(conn: Conn, access: Access, slug: str) -> tuple[bytes, str] | None:
+    """The picture and its type."""
+    opens, params = _opens(access)
+    row = conn.execute(
+        f"SELECT o.emblem, o.emblem_type FROM org o WHERE o.slug = %(slug)s AND o.emblem IS NOT NULL AND {opens}",
+        {**params, "slug": slug},
+    ).fetchone()
+    return (bytes(row[0]), str(row[1])) if row else None
+
+
+def towns(conn: Conn, access: Access, ids: list[int]) -> list[Row]:
+    """The municipalities in this order, each with its box; the first also with its border."""
+    return _rows(
+        conn,
+        f"""SELECT e.entity_id, e.name, ST_XMin(e.geom) AS w, ST_YMin(e.geom) AS s, ST_XMax(e.geom) AS e, ST_YMax(e.geom) AS n,
+                   CASE WHEN w.n = 1 THEN ST_AsGeoJSON(ST_SimplifyPreserveTopology(e.geom, %(tol)s), 5) END AS border
+              FROM unnest(%(ids)s::bigint[]) WITH ORDINALITY AS w (id, n) JOIN entity e ON e.entity_id = w.id
+             WHERE e.type = 'municipality' AND e.geom IS NOT NULL AND {access.clause("e.access_class")} ORDER BY w.n""",
+        {"ids": ids, "tol": BORDER_DEG},
+    )
+
+
+def sensors(conn: Conn, access: Access, ids: list[int], since: dt.date) -> list[Row]:
+    """Every series measured in these municipalities that has a newest value, with what the nightly count knows of it:
+    ``usual`` values in a day (or in one of ``step`` days), and how many were ``missing`` since ``since``."""
+    query = f"""
+        SELECT s.series_id, s.entity_id, e.name AS place, e.type, e.attrs->>'kind' AS kind, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat,
+               (SELECT m.entity_id FROM entity m WHERE m.entity_id = ANY(%(towns)s) AND m.type = 'municipality' AND {access.clause("m.access_class")}
+                   AND ST_Intersects(m.geom, p.pt) ORDER BY m.entity_id LIMIT 1) AS municipality_id,
+               s.source_id, so.name AS source, so.title AS source_title, so.publisher, {_FEED} AS feed,
+               (so.access_class <> 'public' OR s.access_class <> 'public') AS restricted,
+               q.code AS quantity, q.name_en AS quantity_en, q.name_sl AS quantity_sl, s.variable,
+               NULLIF(NULLIF(s.meta ->> 'name', s.variable), s.statistic) AS name, coalesce(q.unit, s.unit) AS unit,
+               extract(epoch FROM s.period)::float8 AS period_s, (s.meta->>'silent_after_h')::float8 AS own_h, s.first_ts,
+               l.ts AS last_ts, CASE WHEN f.masks THEN NULL ELSE l.value END AS last_value, l.flag,
+               k.usual, k.step, coalesce(k.season, false) AS season,
+               (SELECT coalesce(sum(g.due - g.came), 0)::int FROM completeness_gap g
+                 WHERE g.series_id = s.series_id AND g.unit = 'day' AND g.start >= %(since)s) AS missing
+          FROM entity e JOIN series s ON s.entity_id = e.entity_id JOIN source so ON so.source_id = s.source_id
+          JOIN series_latest l ON l.series_id = s.series_id
+          LEFT JOIN flag f ON f.flag_id = l.flag LEFT JOIN quantity q ON q.quantity_id = s.quantity_id
+          LEFT JOIN completeness_series k ON k.series_id = s.series_id
+         CROSS JOIN LATERAL (SELECT {_POINT.format(g="e.geom")} AS pt) p
+         WHERE {in_towns("p.pt", access)} AND {in_towns("e.geom", access)} AND {existing("e")} AND e.type <> 'municipality'
+           AND s.kind = 'measured' AND {_IS_SERIES} AND {access.clause("s.access_class", "s.source_id")} AND {access.clause("e.access_class")}
+         ORDER BY e.name, e.entity_id, q.code, s.series_id
+    """
+    return _rows(conn, query, {"towns": ids, "since": since, **_split()})
+
+
+def delays(conn: Conn, source_ids: list[int], now: dt.datetime) -> dict[tuple[int, str], float]:
+    """{(source, feed): how old in seconds its newest value usually is at most}: by the runs of the last week, else by
+    the delay after the end of a day, for a feed that brings a day at once."""
+    from soca_fm.completeness.hours import RUNS
+
+    out = {
+        (int(s), str(f)): 86400.0 + float(d)
+        for s, f, d in conn.execute(
+            "SELECT source_id, feed, delay_s FROM completeness_feed WHERE source_id = ANY(%s)", [source_ids]
+        ).fetchall()
+    }
+    out |= {
+        (int(s), str(f)): float(b)
+        for s, f, b in conn.execute(
+            """SELECT source_id, feed, percentile_disc(0.9) WITHIN GROUP (ORDER BY behind_s) FROM completeness_behind
+                WHERE source_id = ANY(%s) AND at > %s AND at <= %s GROUP BY 1, 2 HAVING count(*) >= %s""",
+            [source_ids, now - dt.timedelta(days=7), now, RUNS],
+        ).fetchall()
+    }
+    return out
+
+
+__all__ = ["delays", "emblem", "org", "orgs", "sensors", "towns"]

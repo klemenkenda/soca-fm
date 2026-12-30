@@ -2209,6 +2209,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/org/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a portal is about
+         * @description The municipality, its neighbours and the pages chosen for it. For admins and the members of its group; for
+         *     everybody else there is none. The ids are for the argument `municipality` of the other endpoints.
+         */
+        get: operations["org_api_v1_org__slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/org/{slug}/emblem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The emblem of a portal
+         * @description A picture, to be shown as an image only. No such portal, one the caller may not open, and one without an emblem
+         *     give the same answer.
+         */
+        get: operations["emblem_api_v1_org__slug__emblem_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/org/{slug}/sensors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether the sensors of a municipality work
+         * @description Every station there with its measurements, of the sources the caller may see: the last value, how often values
+         *     usually come, since when there are none, and how much of the last 30 days came.
+         */
+        get: operations["org_sensors_api_v1_org__slug__sensors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/power-grid/day": {
         parameters: {
             query?: never;
@@ -8289,6 +8352,12 @@ export interface components {
             /** Org */
             org?: string | null;
             /**
+             * Orgs
+             * @description The portals of organisations that the caller may open (`/org/{slug}`).
+             * @default []
+             */
+            orgs: components["schemas"]["OrgName"][];
+            /**
              * Pending Role
              * @description The role this session gets once the second factor is given at `/auth/second-factor`.
              */
@@ -9601,6 +9670,111 @@ export interface components {
              * @description What the provider's own files of the last day hold: `absent`: the station is in none of them. `empty`: it is there without new values. null: not known.
              */
             why: ("absent" | "empty") | null;
+        };
+        /** Org */
+        Org: {
+            /**
+             * Bbox
+             * @description West, south, east, north of the municipality.
+             */
+            bbox: [
+                number,
+                number,
+                number,
+                number
+            ];
+            /**
+             * Bbox Around
+             * @description With the neighbours.
+             */
+            bbox_around: [
+                number,
+                number,
+                number,
+                number
+            ];
+            /**
+             * Border
+             * @description Of the municipality, as a GeoJSON geometry, about 30 m exact.
+             */
+            border: {
+                [key: string]: unknown;
+            };
+            /**
+             * Dashboards
+             * @description Slugs in the order to show; those the caller may open.
+             */
+            dashboards: string[];
+            emblem?: components["schemas"]["OrgEmblem"] | null;
+            /** Modules */
+            modules: ("situation" | "forecasts" | "dashboards" | "sensors" | "map" | "objects" | "scenarios")[];
+            municipality: components["schemas"]["OrgTown"];
+            /** Neighbours */
+            neighbours: components["schemas"]["OrgTown"][];
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+        };
+        /** OrgEmblem */
+        OrgEmblem: {
+            /**
+             * Alt
+             * @description What it shows, in the caller's language.
+             */
+            alt: string;
+            /**
+             * Url
+             * @description Show it only as an image (`<img>`).
+             * @example /api/v1/org/example/emblem
+             */
+            url: string;
+        };
+        /** OrgName */
+        OrgName: {
+            /**
+             * Slug
+             * @example example
+             */
+            slug: string;
+            /**
+             * Title
+             * @description In the caller's language.
+             */
+            title: string;
+        };
+        /** OrgSensors */
+        OrgSensors: {
+            /**
+             * Alerts Shown
+             * @description False for a caller who is no operator: `alerts` are empty then.
+             */
+            alerts_shown: boolean;
+            /**
+             * Area
+             * @enum {string}
+             */
+            area: "own" | "around";
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Stations */
+            stations: components["schemas"]["SensorStation"][];
+            totals: components["schemas"]["SensorTotals"];
+        };
+        /** OrgTown */
+        OrgTown: {
+            /** Entity Id */
+            entity_id: number;
+            /** Name */
+            name: string;
         };
         /** Original */
         Original: {
@@ -11014,6 +11188,161 @@ export interface components {
              * @example 123456
              */
             code: string;
+        };
+        /** SensorAlert */
+        SensorAlert: {
+            /** Alert Id */
+            alert_id: number;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "info" | "warning" | "alarm";
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /**
+             * Rule
+             * @example stale
+             */
+            rule: string;
+            /** Title */
+            title: string;
+        };
+        /** SensorSeries */
+        SensorSeries: {
+            /**
+             * Alerts
+             * @description Open alerts on its data; only for operators.
+             */
+            alerts: components["schemas"]["SensorAlert"][];
+            /**
+             * Flag
+             * @description The value is a limit, not a number measured.
+             */
+            flag?: string | null;
+            /**
+             * Interval S
+             * @description The usual time between two values.
+             */
+            interval_s?: number | null;
+            /**
+             * Last Ts
+             * Format: date-time
+             */
+            last_ts: string;
+            /**
+             * Last Value
+             * @description None where the value is marked invalid.
+             */
+            last_value?: number | null;
+            /**
+             * Late After S
+             * @description The age of the last value from which it is late.
+             */
+            late_after_s?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Quantity */
+            quantity?: string | null;
+            /** Quantity Name */
+            quantity_name?: string | null;
+            /**
+             * Reason
+             * @description Why it is off. `season`: it rests now, as in the years before; `ended`: nothing for 90 days; `irregular`: its values come without a rhythm, or its archive is not asked again.
+             */
+            reason?: ("season" | "ended" | "irregular") | null;
+            /** Series Id */
+            series_id: number;
+            /**
+             * Share 30D
+             * @description Of the values due in the last 30 whole days, the part that came; none: not known.
+             */
+            share_30d?: number | null;
+            /**
+             * Silent After S
+             * @description The age of the last value from which it is silent.
+             */
+            silent_after_s?: number | null;
+            /** Silent Since */
+            silent_since?: string | null;
+            /** Source */
+            source: string;
+            /**
+             * State
+             * @description `late`: a value should be here by now. `silent`: long since. `off`: none is awaited.
+             * @enum {string}
+             */
+            state: "works" | "late" | "silent" | "off";
+            /** Unit */
+            unit?: string | null;
+            /** Variable */
+            variable?: string | null;
+        };
+        /** SensorSource */
+        SensorSource: {
+            /** Name */
+            name: string;
+            /** Publisher */
+            publisher?: string | null;
+            /**
+             * Restricted
+             * @description Not public: the caller sees it by a grant.
+             */
+            restricted: boolean;
+            /** Title */
+            title?: string | null;
+        };
+        /** SensorStation */
+        SensorStation: {
+            /** Entity Id */
+            entity_id: number;
+            /** Kind */
+            kind?: string | null;
+            /**
+             * Last Ts
+             * Format: date-time
+             */
+            last_ts: string;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Municipality Id */
+            municipality_id?: number | null;
+            /** Name */
+            name: string;
+            /** Series */
+            series: components["schemas"]["SensorSeries"][];
+            /** Silent Since */
+            silent_since?: string | null;
+            /** Sources */
+            sources: components["schemas"]["SensorSource"][];
+            /**
+             * State
+             * @description `partly`: some of its measurements come and others do not.
+             * @enum {string}
+             */
+            state: "works" | "partly" | "late" | "silent" | "off";
+            /** Type */
+            type: string;
+        };
+        /** SensorTotals */
+        SensorTotals: {
+            /** Late */
+            late: number;
+            /** Off */
+            off: number;
+            /** Partly */
+            partly: number;
+            /** Silent */
+            silent: number;
+            /** Stations */
+            stations: number;
+            /** Works */
+            works: number;
         };
         /** Series */
         Series: {
@@ -13681,6 +14010,8 @@ export interface operations {
                 series?: number | null;
                 /** @description Id of the entity the alerts are about. */
                 entity?: number | null;
+                /** @description Entity id of a municipality: only what lies in it, or crosses it. May be repeated. */
+                municipality?: number[] | null;
                 /** @description Alerts that opened at or after this time. */
                 start?: string | null;
                 /** @description Alerts that opened before this time. */
@@ -13810,6 +14141,8 @@ export interface operations {
                 by?: "region" | "municipality";
                 /** @description At least this level. */
                 min_level?: ("info" | "warning" | "alarm") | null;
+                /** @description Entity id of a municipality: only what lies in it, or crosses it. May be repeated. */
+                municipality?: number[] | null;
                 /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
                 lang?: ("en" | "sl") | null;
             };
@@ -15127,7 +15460,10 @@ export interface operations {
     };
     me_api_v1_auth_me_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -17162,6 +17498,8 @@ export interface operations {
                 q?: string | null;
                 /** @description Id of an entity whose geometry they must touch. */
                 within?: number | null;
+                /** @description Entity id of a municipality: only what lies in it, or crosses it. May be repeated. */
+                municipality?: number[] | null;
                 /** @description A quantity code: entities that measure it. */
                 has_quantity?: string | null;
                 /** @description `match`, with `q`: those called just so first, and what has a place before what has none. Only the first `limit` are given, without further pages. */
@@ -17283,6 +17621,8 @@ export interface operations {
     entity_types_api_v1_entities_types_get: {
         parameters: {
             query?: {
+                /** @description Entity id of a municipality: only what lies in it, or crosses it. May be repeated. */
+                municipality?: number[] | null;
                 /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
                 lang?: ("en" | "sl") | null;
             };
@@ -17528,6 +17868,8 @@ export interface operations {
                 source?: string | null;
                 /** @description Id of the entity the events are tied to. */
                 entity?: number | null;
+                /** @description Entity id of a municipality: only what lies in it, or crosses it. May be repeated. */
+                municipality?: number[] | null;
                 /** @description At least this severity. */
                 min_severity?: number | null;
                 /** @description Road events only: still listed by the road operators (or no longer). */
@@ -17885,8 +18227,8 @@ export interface operations {
                 hazard?: "flood" | "landslide" | "wildfire";
                 /** @description flood: the return period, `Q100` if left out. landslide: the least susceptibility, `high` if left out. wildfire: the least degree of fire risk of a forest within 100 m, `high` if left out. `valid` (flood, landslide): where the hazard's map says anything at all. */
                 scenario?: ("Q10" | "Q100" | "Q500" | "medium" | "high" | "very_high" | "low" | "valid") | null;
-                /** @description Entity id of a municipality; leave out for all. */
-                municipality?: number | null;
+                /** @description Entity id of a municipality: only what lies in it, or crosses it. May be repeated. */
+                municipality?: number[] | null;
                 /** @description `category`: by use of building and type of entity; `municipality`: buildings by municipality. */
                 by?: "category" | "municipality";
             };
@@ -18109,6 +18451,8 @@ export interface operations {
     expected_api_v1_forecasts_warnings_get: {
         parameters: {
             query?: {
+                /** @description Entity id of a municipality: only what lies in it, or crosses it. May be repeated. */
+                municipality?: number[] | null;
                 /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
                 lang?: ("en" | "sl") | null;
             };
@@ -18158,7 +18502,10 @@ export interface operations {
     };
     forecast_curves_api_v1_forecasts__group__curves_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Entity id of a municipality: only what lies in it, or crosses it. May be repeated. */
+                municipality?: number[] | null;
+            };
             header?: never;
             path: {
                 group: string;
@@ -18216,7 +18563,10 @@ export interface operations {
     };
     forecast_series_api_v1_forecasts__group__series_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Entity id of a municipality: only what lies in it, or crosses it. May be repeated. */
+                municipality?: number[] | null;
+            };
             header?: never;
             path: {
                 group: string;
@@ -18526,6 +18876,8 @@ export interface operations {
                 bbox?: string | null;
                 /** @description An entity type. */
                 type?: string | null;
+                /** @description Entity id of a municipality: only what lies in it, or crosses it. May be repeated. */
+                municipality?: number[] | null;
             };
             header?: never;
             path?: never;
@@ -18832,7 +19184,10 @@ export interface operations {
     };
     map_sites_api_v1_map_sites_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Entity id of a municipality: only what lies in it, or crosses it. May be repeated. */
+                municipality?: number[] | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -20425,6 +20780,192 @@ export interface operations {
             };
         };
     };
+    org_api_v1_org__slug__get: {
+        parameters: {
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path: {
+                /** @description The portal's name in addresses. */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Org"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    emblem_api_v1_org__slug__emblem_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The portal's name in addresses. */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                    "image/svg+xml": unknown;
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    org_sensors_api_v1_org__slug__sensors_get: {
+        parameters: {
+            query?: {
+                /** @description `around`: also in the neighbours. */
+                area?: "own" | "around";
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path: {
+                /** @description The portal's name in addresses. */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSensors"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     day_api_v1_power_grid_day_get: {
         parameters: {
             query?: {
@@ -21673,6 +22214,8 @@ export interface operations {
                 domain?: string | null;
                 /** @description The provider's variable. */
                 variable?: string | null;
+                /** @description Entity id of a municipality: only what lies in it, or crosses it. May be repeated. */
+                municipality?: number[] | null;
                 /** @description Items per page. */
                 limit?: number;
                 /** @description `next` of the page before; leave out for the first. */

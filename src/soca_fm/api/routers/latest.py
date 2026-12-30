@@ -13,7 +13,7 @@ from soca_fm.store.queries import latest as latest_queries
 from soca_fm.store.queries import registry
 
 from .. import cache, models
-from ..deps import Caller, Database, box, credits
+from ..deps import Caller, Database, Towns, box, credits
 from ..errors import not_found
 from ..models.common import ERRORS, NOT_FOUND
 
@@ -33,6 +33,7 @@ def latest(
     quantity: Annotated[str, Query(description="A quantity code.", examples=["air_temperature"])],
     bbox: Annotated[str | None, Query(description="`west,south,east,north` in degrees.")] = None,
     type: Annotated[str | None, Query(description="An entity type.", examples=["station"])] = None,
+    municipalities: Towns = None,
 ) -> Response:
     """One item per entity that measures the quantity: its newest value, when it was measured, how
     old that is, and the level of an open alert. Where an entity has several series of the quantity,
@@ -45,7 +46,9 @@ def latest(
         if quantity_id is None:
             raise not_found("quantity")
         most = latest_queries.LATEST_MAX
-        rows = latest_queries.latest(db.conn, access, quantity_id, bbox=area, type=type, limit=most + 1)
+        rows = latest_queries.latest(
+            db.conn, access, quantity_id, bbox=area, type=type, municipalities=municipalities, limit=most + 1
+        )
         now = dt.datetime.now(dt.UTC)
         sources = {r.pop("source_id") for r in rows}
         for r in rows:

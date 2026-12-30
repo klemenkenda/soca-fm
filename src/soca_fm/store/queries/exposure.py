@@ -56,15 +56,16 @@ def exposure(
     *,
     hazard: str,
     scenario: str,
-    municipality: int | None = None,
+    municipality: int | list[int] | None = None,
     by: Literal["category", "municipality"] = "category",
 ) -> list[Row]:
-    """By category: buildings by use and critical entities by type, in one municipality or in all. By municipality:
+    """By category: buildings by use and critical entities by type, in one municipality, in several together or in all. By municipality:
     the buildings of each municipality together."""
-    params = {"hazard": hazard, "scenario": scenario, "municipality": municipality}
+    towns = [municipality] if isinstance(municipality, int) else municipality
+    params = {"hazard": hazard, "scenario": scenario, "towns": towns}
     where = "x.hazard = %(hazard)s AND x.scenario = %(scenario)s"
-    if municipality is not None:
-        where += " AND x.municipality_id = %(municipality)s"
+    if towns is not None:
+        where += " AND x.municipality_id = ANY(%(towns)s)"
     if by == "category":
         query = f"""SELECT x.subject, x.category, {_SUMS} FROM exposure_static x JOIN entity m ON m.entity_id = x.municipality_id
                      WHERE {where} AND {access.clause("m.access_class")} GROUP BY 1, 2 ORDER BY 1, n DESC, 2"""

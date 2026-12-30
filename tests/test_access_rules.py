@@ -154,7 +154,7 @@ PATH_VALUES = {
     "source": ["sunseed", "arso_live"],  # of which data are missing
     "code": ["open_warnings", "river_state", "feed_health", "data_alerts", "rows_loaded"],  # an indicator
     "provider": ["github"],
-    "slug": ["hidden-dashboard", "public-dashboard"],
+    "slug": ["hidden-dashboard", "public-dashboard", "hidden-org"],  # a dashboard, or a portal
     "token": ["a" * 43],
     "group": ["rivers", "air"],  # of forecasts
     "model": ["chronos2"],
@@ -192,6 +192,7 @@ REQUIRED = {
 PROBES = {
     "source": ["sunseed"],
     "entity": ["hidden_entity"],
+    "municipality": ["public_town"],
     "within": ["hidden_entity", "public_entity"],
     "q": ["sunseed", "Meter", "SECRET"],
     "quantity": ["active_power"],
@@ -241,6 +242,13 @@ def hidden(twin):  # noqa: F811
             {"spec": json.dumps({"layout": [], "filters": {}, "widgets": {}})},
         )
 
+        # the portal of an organisation that nobody here belongs to
+        conn.execute(
+            "INSERT INTO org (slug, title_en, title_sl, municipality_id, emblem, emblem_type, emblem_alt_en, emblem_alt_sl) "
+            "SELECT 'hidden-org', 'SECRET-org', 'SECRET-org', entity_id, 'SECRET-emblem'::bytea, 'image/png', 'SECRET-alt', 'SECRET-alt' "
+            "FROM entity WHERE type = 'municipality' ORDER BY entity_id LIMIT 1"
+        )
+
         # a scenario that has run: its title, its assumptions and a result
         limits = [{"code": "L", "en": "x", "sl": "x"}]
         summary = {"assumptions": {"footprint": {"kind": "zone", "scenario": "Q100"}}, "base_time": "2026-01-01T00:00:00Z",
@@ -266,6 +274,7 @@ def hidden(twin):  # noqa: F811
             "public_series": ids("SELECT series_id FROM series WHERE access_class = 'public' ORDER BY 1 LIMIT 1"),
             "hidden_entity": ids("SELECT entity_id FROM entity WHERE access_class <> 'public' ORDER BY 1"),
             "public_entity": ids("SELECT entity_id FROM entity WHERE access_class = 'public' ORDER BY 1 LIMIT 1"),
+            "public_town": ids("SELECT entity_id FROM entity WHERE type = 'municipality' ORDER BY 1 LIMIT 1"),
             "hidden_event": ids("SELECT event_id FROM event WHERE access_class <> 'public' ORDER BY 1"),
             "hidden_alert": ids("SELECT alert_id FROM alert WHERE title LIKE 'SECRET-alert-%' ORDER BY 1"),
             "public_alert": ids("SELECT alert_id FROM alert WHERE title NOT LIKE 'SECRET%' ORDER BY 1 LIMIT 1"),
@@ -286,6 +295,9 @@ def hidden(twin):  # noqa: F811
                 "SECRET-alert-data",
                 "SECRET-alert-system",
                 "SECRET-dashboard",
+                "SECRET-org",
+                "SECRET-emblem",
+                "SECRET-alt",
                 "SECRET-scenario",
                 "SECRET-result",
             ]
@@ -321,7 +333,7 @@ def _fill(names, table, values):
 def _calls(route, values):
     """(address, arguments, whether a hidden thing is named in the path) for one GET endpoint."""
     path_names = [p.name for p in route.dependant.path_params]
-    query = {p.name: p for p in _query_params(route.dependant)}
+    query = {p.alias: p for p in _query_params(route.dependant)}
     required = {n: None for n, p in query.items() if p.field_info.is_required()}
     missing = [n for n in required if n not in REQUIRED]
     assert not missing, f"{route.path}: the walk does not know a value for the required {missing}: add it to REQUIRED"

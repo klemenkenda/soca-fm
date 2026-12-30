@@ -18,6 +18,7 @@ from typing import Annotated, Any, Literal
 
 import psycopg
 from fastapi import Depends, Query, Request
+from pydantic import Field
 
 from soca_fm.store import db as store_db
 from soca_fm.store.queries import system
@@ -217,6 +218,16 @@ def box(text: str | None) -> tuple[float, float, float, float] | None:
     if not (-180 <= w <= e <= 180 and -90 <= s <= n <= 90):
         raise Problem(422, "bbox is west,south,east,north in degrees, west of east and south of north.")
     return w, s, e, n
+
+
+Towns = Annotated[
+    list[Annotated[int, Field(ge=1, le=2**63 - 1)]] | None,
+    Query(
+        alias="municipality",
+        max_length=30,
+        description="Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
+    ),
+]
 
 
 # ------------------------------------------------------------------ attribution

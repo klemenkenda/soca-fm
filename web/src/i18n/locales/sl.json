@@ -550,6 +550,7 @@
     "posocje_ponikve": "Okvirne vrednosti amaterske postaje; to ni uradna mreža. Postaje Ponikve ne uporabljamo za analize: ne vemo, kako je postavljena, njen senzor za dež pa je take vrste, da se vsote lahko razlikujejo od običajnega dežemera. Vrednosti ostajajo na njenih straneh, ni pa jih na zemljevidih najnovejših vrednosti, v primerjavah med kraji in v učnih podatkih.",
     "posocje": "Okvirne vrednosti amaterskih postaj; to ni uradna mreža. Prvi pregled enega do dveh dni decembra 2026 je pokazal, da sta temperatura in vlažnost blizu najbližjim postajam ARSO, kolikor to dopušča razlika v višini. Veter v Tolminu se meri na gasilskem stolpu. Vlažnost tal je delež lestvice senzorja. Zračni tlak v Dolenji Trebuši se ni ujemal z drugimi postajami, zato ni prikazan. Dnevne vrednosti v Tolminu od februarja 2015 so iz mesečnih poročil postaje in veljajo od polnoči do polnoči; mesec se doda, ko se konča. Za marec 2021, februar 2026 in maj 2026 poročil ni. Lastnik postaj je decembra 2026 dovolil uporabo podatkov za Tolmin, Veternik, Dolenjo Trebušo in Vodil vrh; za druge postaje pogoji uporabe niso navedeni.",
     "sensware": "Okvirne vrednosti cenejših senzorjev, ki so jih postavili kraji; to ni uradna mreža. Dva kratka pregleda decembra 2026 sta pokazala, da so prah ter v Kranju in Idriji temperatura blizu postajam ARSO. Dušikov dioksid, ozon in druge temperature se niso ujemali, zato niso prikazani. Raven hrupa ni izmerjena po predpisih o mejnih vrednostih, zato je z njimi ne primerjajte.",
+    "sora_quality": "Nepreverjene meritve lokalnih senzorjev v Poljanski Sori pri Zmincu; niso meritve ARSO in niso uradna ocena stanja reke. Kisik in redoks potencial sta podana v celih številih. Lega senzorjev je privzeta: enaka je legi vodomerne postaje ARSO.",
     "port_koper": "Surove vrednosti pristanišča. Hrup je merjen v pristanišču, ne pri hišah, in je po navedbi pristanišča informativen. Katere delce šteje vrednost prahu, ni navedeno: to ni PM10.",
     "lpt_parking": "Prosta mesta za dnevne uporabnike vsakih 10 minut, s strani podjetja LPT. Tu so samo parkirišča, ki objavijo število: ni parkirišč P+R in tistih samo za abonente.",
     "ehyd": "Surove meritve postaj v Avstriji, ki jih izdajatelj ni preveril. Pride približno ena vrednost na uro, običajno stara od 45 do 90 minut. Vsako jezero meri gladino od svoje ničle, zato gladin dveh jezer ni mogoče primerjati. Pretok Drave, Möll in Mure uravnavajo elektrarne. Slovenske visokovodne vrednosti za te postaje ne veljajo, zato opozoril iz njih ni.",
@@ -805,6 +806,7 @@
       "chronos2_runoff": "Chronos-2 z dežjem, snegom in postajami gorvodno",
       "river_mix": "Chronos-2 in mreža, naučena za poplave",
       "lake_level": "naša odločitvena drevesa z dežjem",
+      "water_temp": "naše enačbe za temperaturo vode, zgodnji poskus",
       "groundwater_mix": "povprečje treh naših modelov"
     },
     "aboutModel": "O modelu: {{model}}",
@@ -815,6 +817,7 @@
       "chronos2_runoff": "Nevronska mreža, ki se je učila na množici časovnih vrst; tu bere tudi pretok, pričakovan iz dežja in snega, in postaje gorvodno. To ni napoved poplav: visoke vode močno podceni.",
       "river_mix": "Mešanica dveh napovedi: modela Chronos-2 z dežjem, snegom in postajami gorvodno ter majhne mreže, ki smo jo naučili na tridesetih letih slovenskih rek, s poudarkom na poplavah. Visoke vode so še vedno podcenjene, kadar je podcenjen napovedani dež.",
       "lake_level": "Odločitvena drevesa, ki smo jih naučili na vodostaju jezera od leta 1990. Berejo vodostaj zadnjega tedna, dež zadnjih 90 dni in napoved dežja ECMWF.",
+      "water_temp": "Zgodnji poskus. Preproste enačbe, ki smo jih naučili na 711 dneh iz let 2023 in 2024. Berejo zadnji dve dnevni povprečji vode in napoved temperature zraka ECMWF.",
       "groundwater_mix": "Povprečje treh modelov, ki smo jih naučili na dvajsetih letih slovenskih vrtin: dveh nevronskih mrež in odločitvenih dreves za vsako vrtino. Berejo gladino, dež na postajah in napoved ECMWF. Od petega dne naprej računajo z običajnim dežjem za ta letni čas.",
       "persistence": "Zadnja izmerjena vrednost ostane, kakršna je.",
       "seasonal_naive": "Vrednost ob istem času en cikel prej."
@@ -1892,6 +1895,7 @@
       "siwn": "Amaterske postaje, Slovenia Weather Network",
       "posocje": "Amaterske postaje v Posočju",
       "sensware": "Postaje v krajih (SensWare)",
+      "sora_quality": "Voda Poljanske Sore (lokalni senzorji)",
       "port_koper": "Hrup in prah (Luka Koper)",
       "nova_gorica_traffic": "Promet v Novi Gorici po urah (Telraam)",
       "lpt_parking": "Parkirišča v Ljubljani (LPT)",
@@ -2826,6 +2830,7 @@
     "group": {
       "rivers": "Reke",
       "lake_cerknica": "Cerkniško jezero",
+      "water_temperature": "Temperatura Sore, Poljanske in Selške Sore",
       "groundwater": "Podzemna voda",
       "air": "Kakovost zraka",
       "sea": "Morje",
@@ -2883,6 +2888,7 @@
       "chronos2_runoff": "Povprečje treh napovedi modela Chronos-2: samo iz postaje, s pretokom, ki ga pričakuje model snega in odtoka v porečju, in še s postajami gorvodno. Vidi prihajajoči dež in taljenje snega, izjemno poplavo pa močno podceni: 3. avgusta 2023 je dal približno osmino konice. Za poplave spremljajte opozorila ARSO.",
       "river_mix": "Urni potek da Chronos-2 z dežjem, snegom in postajami gorvodno. Njegovo dnevno povprečje premaknemo proti napovedi majhne mreže, ki smo jo naučili na tridesetih letih dni na 151 postajah in pri kateri štejejo poplave največ: prvi dan za četrtino poti, drugi in tretji za polovico. Mreža lahko preseže najvišji kdaj izmerjeni pretok. Dežja, ki ga v vremenski napovedi ni, ne more videti: pred poplavo 4. avgusta 2023 je ECMWF napovedal približno četrtino dežja, ki je padel, in večina postaj ni dobila opozorila. Za poplave spremljajte opozorila ARSO.",
       "lake_level": "Veliko majhnih odločitvenih dreves skupaj pove, za koliko se bo premaknilo dnevno povprečje vodostaja. V letih 2023 in 2024 je bila napaka z napovedmi dežja iz tistih dni na vsakega od desetih dni približno pol manjša, kot če bi vodostaj ostal enak. Po sedmem dnevu je dež komaj mogoče predvideti, zato so zadnji dnevi precej manj zanesljivi.",
+      "water_temp": "Zgodnji poskus. Dnevno povprečje vode se približuje temperaturi zraka; za vsak dan ena enačba pove, za koliko. V mesecih, ki jih ni poznal, je bila napaka prvi dan za tretjino manjša, kot če bi temperatura ostala enaka, naslednje tri dni pa približno 40 % manjša. Novembra in decembra 2026 je bila manjša za približno petino do tretjino, voda pa je bila v povprečju malo toplejša od napovedi.",
       "groundwater_mix": "Trije modeli povedo, za koliko se bo v naslednjih sedmih dneh premaknilo dnevno povprečje gladine; prikazano je njihovo povprečje. To so mreža, ki bere zadnjih 150 dni po vrsti, majhna mreža nad številkami, izračunanimi iz preteklosti, in odločitvena drevesa za vsako vrtino. Berejo gladino zadnjih 30 dni, dež na postajah ARSO in to, koliko dežja in staljenega snega je prešlo skozi tla. Dež za naprej je za štiri dni iz napovedi ECMWF, od petega dne pa običajen za ta letni čas, zato močnega dežja, napovedanega za konec tedna, v napovedi še ni.",
       "persistence": "Predpostavi, da zadnja izmerjena vrednost ostane, kakršna je. Za naslednje ure mirne reke jo je težko preseči, slaba pa je za vse, kar ima dnevni ritem.",
       "seasonal_naive": "Vrednost ob istem času en cikel prej: včeraj ali, pri elektriki, pred enim tednom. Vsi drugi modeli se merijo z njim: model, ki ni boljši, ni uporaben."
@@ -2893,6 +2899,7 @@
       "chronos2_runoff": "Mreže Chronos-2 nismo učili. Model snega in odtoka je prilagojen dnevnim pretokom ARSO iz let 1995 do 2018 na 151 postajah.",
       "river_mix": "Mreža: dnevni pretoki ARSO iz let 1995 do 2024 na 151 postajah, z dežjem, temperaturo in snegom iz ERA5-Land. Mreže Chronos-2 nismo učili.",
       "lake_level": "Dnevni vodostaj ARSO v Dolenjem Jezeru od 1990 do 2024, z dežjem iz ERA5-Land",
+      "water_temp": "Dnevna povprečja ARSO na treh vodomernih postajah na Sorah, 711 dni iz let 2023 in 2024, z napovedmi ECMWF iz tistih dni",
       "groundwater_mix": "Dnevne gladine podzemne vode ARSO iz let 2005 do 2025 na 127 vrtinah, z dežjem in temperaturo s postaj ARSO in iz ERA5-Land",
       "persistence": "Ničemer",
       "seasonal_naive": "Ničemer"
@@ -2903,6 +2910,7 @@
       "chronos2_runoff": "Pretekle vrednosti postaje in najbližjih gorvodno; dež in temperatura nad porečjem, dve leti nazaj in v napovedi ECMWF naprej",
       "river_mix": "Pretekli pretok postaje in vseh postaj gorvodno; dež, temperaturo in sneg nad porečjem, za nazaj in v napovedi ECMWF naprej",
       "lake_level": "Vodostaj zadnjega tedna, dež zadnjih 90 dni in napoved dežja ECMWF v najbližji točki mreže",
+      "water_temp": "Zadnji dve dnevni povprečji vode in temperaturo zraka ECMWF v najbližji točki mreže",
       "groundwater_mix": "Gladino vrtine in drugih vrtin istega vodonosnika; dež in temperaturo za nazaj in v napovedi ECMWF naprej",
       "persistence": "Zadnjo vrednost; pas izhaja iz tega, koliko se je niz spreminjal prej",
       "seasonal_naive": "Vrednost en cikel prej; pas izhaja iz tega, koliko so se take vrednosti razlikovale prej"
@@ -2913,6 +2921,7 @@
       "chronos2_runoff": "Model odtoka je naš; Chronos-2 je izdelal Amazon, objavljen je z odprtimi utežmi,",
       "river_mix": "Mreža in model odtoka sta naša; Chronos-2 je izdelal Amazon, objavljen je z odprtimi utežmi,",
       "lake_level": "Naš model",
+      "water_temp": "Naš model",
       "groundwater_mix": "Naši modeli, zasnovani na objavljenem delu Kende, Peternelj in drugih (2020) ter Klančiča in Kende (2024)",
       "persistence": "Učbeniška metoda, naša koda",
       "seasonal_naive": "Učbeniška metoda, naša koda"
@@ -2933,7 +2942,8 @@
     "field": {
       "wind": "veter",
       "temperature": "temperaturo",
-      "rain": "dež"
+      "rain": "dež",
+      "air": "temperaturo zraka"
     },
     "widened": "Njegov pas je razširjen s faktorjem iz preizkusov na preteklih podatkih, ker je bil preozek.",
     "places": "Napovedi po krajih",

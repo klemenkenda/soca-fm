@@ -556,6 +556,11 @@ eimv,water_temp_c,Water temperature of the Paka,water temperature,water_temperat
 eimv,water_level_cm,"Water level of the Paka, above a zero point of its own",water level,water_level,cm,surface water,yes,measured,-1000,3000,"raw values, not validated; not the zero point of ARSO's gauge at Šoštanj"
 eimv,turbidity_pct,"Turbidity of the Paka, in %",water quality,turbidity_percent,%,surface water,yes,measured,0,100,"raw values, not validated; a share of the range of the sensor, not NTU"
 eimv,ph,pH of the Paka,water quality,water_ph,1,surface water,yes,measured,0,14,"raw values, not validated"
+sora_quality,oxygen,Oxygen in the Poljanska Sora,water quality,water_oxygen,mg/L,surface water,yes,measured,0,30,unchecked values of local sensors; whole numbers only
+sora_quality,oxygen_saturation,Saturation of the Poljanska Sora with oxygen,water quality,water_oxygen_saturation,%,surface water,yes,measured,0,300,unchecked values of local sensors; whole numbers only
+sora_quality,water_temp_c,Water temperature of the Poljanska Sora,water temperature,water_temperature,°C,surface water,yes,measured,-1,35,unchecked values of local sensors; not ARSO's gauge
+sora_quality,ph,pH of the Poljanska Sora,water quality,water_ph,1,surface water,yes,measured,0,14,unchecked values of local sensors
+sora_quality,redox_mv,Redox potential of the Poljanska Sora,water quality,water_redox,mV,surface water,yes,measured,-1000,1200,unchecked values of local sensors; against which electrode is not said
 airport_reports,air_temp_c,Air temperature,air temperature,air_temperature,°C,air,yes,measured,-50,50,whole degrees in the reports
 airport_reports,dew_point_c,Dew point,dew point,dew_point,°C,air,yes,measured,-60,35,whole degrees in the reports
 airport_reports,wind_speed_ms,Mean wind speed (10 min),wind speed,wind_speed,m/s,air,yes,measured,0,75,reported in whole knots

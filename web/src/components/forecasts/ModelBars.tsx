@@ -19,6 +19,7 @@ const COLOUR: Record<string, string> = {
   river_mix: '#d55e00',
   groundwater_mix: '#d55e00',
   lake_level: '#d55e00',
+  water_temp: '#d55e00',
 };
 const ORDER = Object.keys(COLOUR);
 

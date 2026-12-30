@@ -3936,3 +3936,57 @@ The battery alone pays back soonest; every kW of panels adds to what is left and
 - **The known fault is still found.** The sensor of D-119 read about a thousand for weeks, in fog. Its values are marked invalid by now, so neither version sees them any more. With the marks taken away it stood apart in all 571 hours that could be judged, and the rule warns with the 24th.
 - **What is lost.** Rows of 12 to 23 hours give no warning any more. There were seven in December, from six sensors; all ended by themselves, and none is a known fault. A sensor that fails for half a day at a time is not found by this rule.
 - A fault is told about a day later than before.
+
+## D-232: Oxygen, temperature, pH and redox potential of the Poljanska Sora from local sensors, with a login only (2026-12-30)
+
+**Context.** Of the Poljanska Sora we have ARSO's level, flow and temperature, and some samples a year of its quality. Two local probes at Zminec measure the quality all the time, and a page of their operator shows it.
+
+**Decision.**
+
+- **Restricted.** No licence is stated, and cooperation is in preparation. The page is a trial and is not announced, so its address is a setting of the installation. The repository, the logs of the job and the public pages do not have it.
+- **The last 24 hours, every 15 minutes.** The probes measure every 10 minutes, so the newest value alone would lose about a third. The answer of 24 hours has 36 kB, and a missed round loses nothing.
+- **History once:** at the start, and after more than 23 hours without a round, the last 30 days, the longest that the page offers for these series. It begins on 10 December 2026. Days are missing: 11 to 14, 15 to 21 and 23 to 30 December. The page counts many more stored values than it gives; only the operator can say what they are.
+- **Beside ARSO's gauge, not with it.** The sensors get a place of their own with the position of the gauge Zminec, marked approximate, as their exact place is assumed. ARSO's values, which the page shows too, are not taken from it.
+- **Unchecked.** The operator calls them no official assessment. Oxygen and redox potential come in whole numbers, so small changes do not show. How the probes are calibrated, and against which electrode the redox potential is given, is not said.
+
+**Live:** on 30 December the newest reading of both probes moved on by 10 minutes between two looks 8 minutes apart.
+
+**Open.** Licence, exact place, depth and calibration of the probes, and the values missing on the page: questions for the operator. Whether temperature agrees with ARSO's gauge is to be looked at after some weeks.
+
+## D-233: A portal for an organisation is defined in the database, and only its members know of it (2026-12-30)
+
+**Context.** The user asked for an internal portal under `/org/<slug>`: what happens in one municipality and next to it, its forecasts, dashboards, sensors, maps and what-ifs. The code is public, so it says nothing about who has a portal.
+
+**Decision.** The code is general. The title, the municipality and its neighbours, the dashboards, the pages and the emblem are in the table `org`. An admin command writes them from a file outside the repository (`python -m soca_fm.auth org set FILE.json`); the file is the whole definition.
+
+- **Who may open it:** admins and the members of the portal's user group. Everybody else gets the answer of a portal that does not exist, also an operator of ours. A token needs the scope `read:restricted`. Without a group only admins are left.
+- **It grants nothing.** Being a member opens the portal, not a source: rights on sources come only from the group's grants, given one by one. A dashboard that the caller may not open is left out of the list, so that its name is not told.
+- **`municipality=` on the other endpoints, not `org=`.** Events, alerts, entities, series, latest values, sites of the map, exposure and forecasts take up to 30 municipalities by their ids. These are public, so the answers can be kept in the shared cache, and nothing in them shows that a portal exists. Answers under `/org` are never put in it.
+- **What lies in a municipality:** a point in it; an area that reaches more than about 250 m into it, so that a neighbour that only shares the border is left out; an event without a position when it names the municipality or a place in it. An event that had no position gets none.
+- **The sensors** (`/org/{slug}/sensors`) are judged by how often each series usually comes and by the usual delay of its feed, both from the counts of the page of missing data. A station is `works`, `partly`, `late`, `silent` or `off`; `off` is what is not expected now: out of season, ended, or read now and then.
+- **Alerts of the rules on data stay with the operators** there too (scope `ops`). A member sees the state of the sensor, and `alerts_shown` says that alerts are left out.
+- **The emblem** is an SVG or a PNG up to 256 KB. An SVG with a script, an event attribute, a link to elsewhere, an animation or a document type is refused when it is set. It is served as an image, with a policy that lets nothing run or load.
+
+**Consequences.** A second portal needs a file and no code. The municipality's name must be in the registry, once.
+
+## D-234: Early models start with the temperature of a river, and forecast its change (2026-12-30)
+
+**Context.** Forecasts are wanted for young sensors with a few days to weeks of values. A model learned from those alone would be made up. The question was what can be told honestly.
+
+**Decision.** The daily mean of the water temperature, for today and the next three days, at ARSO's gauges Zminec, Vešter and Suha I. One linear equation for each day ahead says how far the temperature moves from the last known daily mean (`forecast/water_temp.py`).
+
+- **The change, not the temperature.** What moves a river of this size is the air, and that was learned on long records nearby. A young sensor at the same river can then start from its own last two daily means. That has not been tried on such a sensor yet; it joins the group only after it has been.
+- **Inputs:** ECMWF's air temperature of yesterday and of the days ahead, the change since the day before, the season. Flow and rain were tried and gained nothing.
+- **Learned** on 711 days of 2023 and 2024 with ECMWF's forecasts as they were issued. Not again each week: ARSO's daily archive grows once a year, and a few weeks of one winter would teach it that winter.
+- **Forecasts of a restricted series** are seen by those who may see the series, as with every other group.
+
+**How good it is.** Mean error of the daily mean in °C, against "no change since yesterday":
+
+| Day | 1 (today) | 2 | 3 | 4 |
+|---|---|---|---|---|
+| Months not learned from, 2023 and 2024 | 0.39 / 0.56 | 0.53 / 0.90 | 0.61 / 1.09 | 0.71 / 1.24 |
+| 19 November to 30 December 2026 | 0.46 / 0.57 | 0.70 / 0.91 | 0.82 / 1.13 | 0.80 / 1.21 |
+
+**Limits.** In the winter of 2026 the water was 0.1 to 0.4 °C warmer than forecast on average. The band meant to hold 80 % held 67 and 63 % on days 2 and 3, so it is widened by factors found on those same days; whether they are right only later days can show. Six weeks of one winter are a short test.
+
+**Not forecast:** dust at stations with eight days of values, pH and redox. Oxygen from the forecast temperature and today's saturation was tried on the few days there are and was no better than "no change", even with the temperature that came. A model that does not beat "no change" is not shown.

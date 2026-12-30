@@ -24,7 +24,7 @@ hand and not by its key. For a river the nearest point to the gauge is a poor st
 over its catchment; the mean over the catchment replaces it once catchments are in the registry.
 
 **Onto the steps.** A run gives values every 6 hours, later every 12 and 24. ``level`` reads
-between them along a straight line; ``rate`` takes the growth of a sum counted from the start of
+between them along a straight line; ``mean`` takes the mean of that line over the step; ``rate`` takes the growth of a sum counted from the start of
 the run and spreads it evenly over the steps of each interval; ``speed`` is the length of a vector.
 """
 
@@ -129,6 +129,15 @@ def expand(rows: pd.DataFrame, series: pd.DataFrame, cov: Covariates, step: pd.T
                 ends = grid[grid - step >= total.index[0]]  # a step that began before the run is not known whole
                 at = total.reindex(total.index.union(ends).union(ends - step)).interpolate(method="time")
                 value = at.reindex(ends) - at.reindex(ends - step).to_numpy()
+            elif f.how == "mean":
+                line = wide[f.variables[0]].interpolate(method="time", limit_area="inside")
+                hours = pd.Series(line.index, index=line.index).diff() / pd.Timedelta("1h")
+                area = ((line + line.shift()) / 2).mul(hours, axis=0).fillna(0).cumsum().where(line.notna())
+                ends = grid[grid - step >= area.index[0]]
+                at = area.reindex(area.index.union(ends).union(ends - step)).interpolate(
+                    method="time", limit_area="inside"
+                )
+                value = (at.reindex(ends) - at.reindex(ends - step).to_numpy()) / (step / pd.Timedelta("1h"))
             else:
                 if f.how == "speed":
                     u, v = wide[f.variables[0]], wide[f.variables[1]]
