@@ -1,9 +1,10 @@
 // Where links lead: as they are written on the pages of the site, and to the own pages of a place within it.
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useEffect, useRef } from 'react';
 import { MemoryRouter, useLocation } from 'react-router';
 
-import { leads, Link, NavLink, useGo, Within, type Place } from './Link';
+import { leads, Link, NavLink, useDrawnLink, useGo, Within, type Place } from './Link';
 
 const PLACE: Place = { root: '/org/example', paths: ['', 'entities/:id', 'events', 'map'], closed: ['catalogue', 'catalogue/sources/:name'] };
 
@@ -36,6 +37,32 @@ function Links() {
     </>
   );
 }
+
+function Drawn() {
+  const box = useRef<HTMLDivElement>(null);
+  const link = useDrawnLink();
+  useEffect(() => {
+    box.current!.replaceChildren(link('/entities/5', '<b>Bridge</b>'), link('/series/5', 'Series'));
+  }, [link]);
+  return (
+    <>
+      <div ref={box} />
+      <output>{useLocation().pathname}</output>
+    </>
+  );
+}
+
+test('words drawn outside React are a link only where the place has the page, and never markup', async () => {
+  const inside = render(<MemoryRouter><Within {...PLACE}><Drawn /></Within></MemoryRouter>); // prettier-ignore
+  const links = screen.getAllByRole('link');
+  expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([['<b>Bridge</b>', '/org/example/entities/5']]);
+  await userEvent.click(links[0]!);
+  expect(screen.getByRole('status')).toHaveTextContent('/org/example/entities/5');
+  inside.unmount();
+  render(<MemoryRouter><Drawn /></MemoryRouter>); // prettier-ignore
+  expect(screen.queryByRole('link')).toBeNull();
+  expect(screen.getByText('<b>Bridge</b>Series')).toBeVisible();
+});
 
 test('within a place its links, its navigation and what a click opens stay there; a closed page is words alone', async () => {
   const inside = render(<MemoryRouter><Within {...PLACE}><Links /></Within></MemoryRouter>); // prettier-ignore

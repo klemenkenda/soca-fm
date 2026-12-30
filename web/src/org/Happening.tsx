@@ -11,6 +11,7 @@ import { countedAs, fold, sumOf, tell, type Fold } from '../eventLine';
 import { useNow } from '../hooks';
 import { IMPORTANT, inWeek } from '../important';
 import { useOrg } from './context';
+import { eventPath } from './eventPath';
 import css from './org.module.css';
 import { signOf } from './signs';
 
@@ -23,7 +24,6 @@ const WORKS = 'roadworks';
 interface Point {
   /** an event under the pointer or in focus; null: none any more */
   onPoint: (e: EventItem | null) => void;
-  onOpen: (e: EventItem) => void;
 }
 
 export function Happening(point: Point) {
@@ -71,7 +71,7 @@ export function Happening(point: Point) {
   );
 }
 
-function Lines({ lines, pending, failed, none, onPoint, onOpen }: { lines: Fold[]; pending: boolean; failed: boolean; none: string } & Point) {
+function Lines({ lines, pending, failed, none, onPoint }: { lines: Fold[]; pending: boolean; failed: boolean; none: string } & Point) {
   const { t } = useTranslation();
   const reader = useReader();
   if (lines.length === 0) return <p className={css.quiet}>{pending ? t('state.loading') : failed ? t('org.overview.partMissing') : none}</p>;
@@ -84,7 +84,7 @@ function Lines({ lines, pending, failed, none, onPoint, onOpen }: { lines: Fold[
         const where = line.places.length > 1 ? line.places.join(', ') : told.where;
         return (
           <li key={`${line.key}-${first.event_id}`}>
-            <button type="button" onPointerEnter={() => onPoint(first)} onPointerLeave={() => onPoint(null)} onFocus={() => onPoint(first)} onBlur={() => onPoint(null)} onClick={() => onOpen(first)}>
+            <Link to={eventPath(line.folded ? line.events : [first])} onPointerEnter={() => onPoint(first)} onPointerLeave={() => onPoint(null)} onFocus={() => onPoint(first)} onBlur={() => onPoint(null)}>
               <svg viewBox="0 0 24 24" aria-hidden="true" style={{ '--tone': colour } as CSSProperties}>
                 <path d={d} />
               </svg>
@@ -93,7 +93,7 @@ function Lines({ lines, pending, failed, none, onPoint, onOpen }: { lines: Fold[
                 {!line.folded && where && `: ${where}`}
                 <small>{line.folded ? sumOf(line.events, reader) : [told.when, ...told.more].join(' · ')}</small>
               </span>
-            </button>
+            </Link>
           </li>
         );
       })}

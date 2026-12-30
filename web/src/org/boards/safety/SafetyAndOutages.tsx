@@ -89,7 +89,7 @@ function Ahead({ data }: { data: Safety }) {
             <h3>{t(`orgSafety.ahead.${phase}`)}</h3>
             {items.length === 0 && <p className={org.quiet}>{t('orgSafety.ahead.noneOver')}</p>}
             <ul className={css.lines}>
-              {items.map((e) => <li key={e.event_id}>{lineOf(tell(e, reader))}</li>)}
+              {items.map((e) => <li key={e.event_id}><Link to={`/events/${e.event_id}`}>{lineOf(tell(e, reader))}</Link></li>)}
             </ul>
             {phase === 'over' && <p><Link to={`/events?${PAST.map((x) => `type=${x}`).join('&')}&from=${start.slice(0, 10)}`}>{t('orgSafety.ahead.all')}</Link></p>}
           </div>
@@ -245,7 +245,7 @@ function Quakes({ data: { area } }: { data: Safety }) {
       <ul className={css.lines}>
         {quakes.strongest.map((q) => (
           <li key={q.event_id}>
-            {formatLocalDay(q.ts, lang)}: {t('orgSafety.quakes.one', { m: q.magnitude != null ? formatNumber(q.magnitude, lang, 1) : '–' })}
+            <Link to={`/events/${q.event_id}`}>{formatLocalDay(q.ts, lang)}: {t('orgSafety.quakes.one', { m: q.magnitude != null ? formatNumber(q.magnitude, lang, 1) : '–' })}</Link>
           </li>
         ))}
       </ul>

@@ -2824,8 +2824,9 @@ for (const width of [1280, 390])
     await expect(page.getByRole('button', { name: 'Expand the layers' })).toBeVisible();
     // beside it the same fires as a list; one that is pointed at is marked on the map
     const before = page.getByRole('region', { name: 'Previous events' });
-    await before.getByRole('button', { name: /fire/i }).first().hover();
+    await before.getByRole('link', { name: /fire/i }).first().hover();
     await expect(first.locator('.leaflet-alerts-pane span[class*=pointed]')).toHaveCount(1);
+    await expect(before.getByRole('link', { name: /fire/i }).first()).toHaveAttribute('href', /^\/org\/example\/events\/\d+$/);
     await expect(page.getByRole('region', { name: 'Events by hour, last 7 days' })).toBeVisible();
     await page.screenshot({ path: info.outputPath(`portal-first-${width}.png`), fullPage: true });
     const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

@@ -4,6 +4,18 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: Events of a portal lead to their page (code)
+
+- On the first page, the board, the maps and the dashboards of a portal an event leads to `/org/<slug>/events/<id>`; several at one place, or a count, lead to the search that finds them. `?around=1` adds the neighbouring municipalities to the search.
+- On the pages of the whole site nothing changes: they have no such page, and the popups of the map keep plain words.
+- To deploy: build the web.
+
+## 2026-12-30: The maps of events count each intervention once, and no place of help to ill people (code)
+
+- `GET /events/summary` and `/events/density` have `once=true` as `GET /events`; the map of a portal asks so.
+- For everybody, with `once` or without: a row of the 112 live list under another kind, of an incident that the yearly report calls help to ill people, is counted by both without a place, in no cell of the map.
+- To deploy: pull, `jobs restart api`, build the web.
+
 ## 2026-12-30: Safety and outages, looked over with real data (code, D-237)
 
 - The usual year is the median of the last five whole years and no longer their mean, also per 1,000 inhabitants beside the neighbours: one exceptional year had doubled the mean. A year with at least twice the usual number is named with its number, its month with the most and the most frequent kind in it (`peak`).

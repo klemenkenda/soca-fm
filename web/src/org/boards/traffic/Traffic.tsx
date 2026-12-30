@@ -200,7 +200,7 @@ function Works() {
           <div key={phase}>
             <h3>{t(`orgTraffic.works.${phase}`)}</h3>
             <ul className={css.works}>
-              {page.items.map((e) => <li key={e.event_id}>{eventLine(tell(e, reader))}</li>)}
+              {page.items.map((e) => <li key={e.event_id}><Link to={`/events/${e.event_id}`}>{eventLine(tell(e, reader))}</Link></li>)}
             </ul>
           </div>
         ),
