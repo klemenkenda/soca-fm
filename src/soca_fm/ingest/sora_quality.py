@@ -45,6 +45,7 @@ AUTH = "SOCA_FM_SORA_QUALITY_URL (address of the operator's page)"
 PROVENANCE = dict(
     publisher="Operator of the local sensors at Zminec",
     landing=None,
+    unnamed="the operator's page is a trial and not announced: its address is a setting of the installation (D-232)",
     endpoints=[],
     docs=None,
     licence="not stated by the publisher; cooperation in preparation",

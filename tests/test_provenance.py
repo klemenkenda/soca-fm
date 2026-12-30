@@ -20,6 +20,21 @@ def test_every_source_has_complete_provenance():
     assert len(provenance.sources()) >= 30
 
 
+def test_only_a_source_that_says_why_may_leave_its_address_out(monkeypatch):
+    whole = dict(publisher="P", landing="https://a.example", endpoints=["https://a.example/x"], licence="L",
+                 licence_url="https://a.example/l", attribution="A", checked="2026-12-30")
+    bare = {**whole, "landing": None, "endpoints": [], "licence_url": None}
+
+    def problems(prov):
+        module = type("M", (), {"PROVENANCE": prov})
+        monkeypatch.setattr(provenance, "sources", lambda: {"s": module})
+        return provenance.registry_problems()
+
+    assert problems(whole) == [] and len(problems(bare)) == 3
+    assert problems({**bare, "unnamed": "not announced"}) == []
+    assert problems({**bare, "unnamed": "not announced", "licence": None}) == ["s: PROVENANCE['licence'] missing"]
+
+
 def test_redact_url_keeps_query_but_drops_secrets():
     u = ("https://user:pw@web-api.tp.entsoe.eu/api?documentType=A65&securityToken=abc123"
          "&periodStart=202401010000&X-Amz-Signature=deadbeef&apikey=k")
