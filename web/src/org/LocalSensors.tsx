@@ -1,4 +1,4 @@
-// Two cards of the overview: how the water in the rivers is, and what the sensors in the towns say. Both read the list
+// Two cards of the overview: how the water in the rivers is, one line for each gauge or sensor and those upstream below, and what the sensors in the towns say. Both read the list
 // of the measuring places, which the overview has anyway: one that sends another of these quantities appears by itself.
 import { useTranslation } from 'react-i18next';
 
@@ -13,10 +13,11 @@ import { placeName } from '../placeName';
 import { useOrgSensors, type OrgSeries, type OrgStation } from './api';
 import { useOrg } from './context';
 import css from './org.module.css';
+import { Upstream } from './Upstream';
 import './words';
 
 /** The measurements of a card in their order, each with the digits that it is worth. */
-const WATER = { water_oxygen: 1, water_oxygen_saturation: 0, water_temperature: 1, water_ph: 1, water_redox: 0 };
+const WATER = { water_level: 0, discharge: 1, water_temperature: 1, water_oxygen: 1, water_oxygen_saturation: 0, water_ph: 1, water_redox: 0 };
 const TOWN = { air_temperature: 1, relative_humidity: 0, noise_level: 0 };
 /** Values of a place that are further apart than this do not share a time. */
 const TOGETHER_S = 3600;
@@ -25,6 +26,8 @@ const DAILY_S = 82_800;
 
 /** The level of a day and that of its night are two measurements, not two values of one. */
 const wordOf = (s: OrgSeries) => (s.variable === 'noise_den' || s.variable === 'noise_night' ? s.variable : s.quantity!);
+
+const levelOf = (s: OrgSeries) => (s.alerts.some((a) => a.level === 'alarm') ? 'alarm' : s.alerts.some((a) => a.level === 'warning') ? 'warning' : undefined);
 
 /** One series for each measurement of a place: the newest, and of two equally new the one that comes more often. What is
  * not expected to come, such as a sample of last year, says nothing about now. */
@@ -44,14 +47,14 @@ export function LocalSensors() {
   const { t } = useTranslation();
   return (
     <>
-      <Places title={t('orgLocal.water')} digits={WATER} leaveOut="groundwater" />
+      <Places title={t('org.overview.rivers')} digits={WATER} leaveOut="groundwater" none={t('org.overview.noRivers')} rivers />
       <Places title={t('orgLocal.town')} digits={TOWN} />
     </>
   );
 }
 
 /** Nothing at all where no place measures any of it: not every municipality has such sensors. */
-function Places({ title, digits, leaveOut }: { title: string; digits: Record<string, number>; leaveOut?: string }) {
+function Places({ title, digits, leaveOut, none, rivers = false }: { title: string; digits: Record<string, number>; leaveOut?: string; none?: string; rivers?: boolean }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const org = useOrg();
@@ -65,11 +68,15 @@ function Places({ title, digits, leaveOut }: { title: string; digits: Record<str
       return values.length > 0 ? [{ station, values, beside: area === org.municipality ? null : area.name }] : [];
     }),
   );
-  if (rows.length === 0) return null;
+  // sensors of the municipality itself, which tell how the water is and not only how high, come before the gauges
+  const local = (r: (typeof rows)[number]) => Number(rivers && r.values.some((s) => s.quantity === 'water_oxygen'));
+  if (rivers) rows.sort((a, b) => Number(a.beside !== null) - Number(b.beside !== null) || local(b) - local(a));
+  if (rows.length === 0 && !none) return null;
   const from = new Set(rows.flatMap((r) => r.values.map((s) => s.source)));
   return (
     <section className={css.card} aria-label={title}>
       <h2>{title}</h2>
+      {rows.length === 0 && <p className={css.quiet}>{sensors.isPending ? t('state.loading') : sensors.isError ? t('org.overview.partMissing') : none}</p>}
       <ul className={css.places}>
         {rows.map(({ station, values, beside }) => {
           const last = values.map((s) => s.last_ts!).reduce((a, b) => (Date.parse(a) > Date.parse(b) ? a : b));
@@ -84,7 +91,7 @@ function Places({ title, digits, leaveOut }: { title: string; digits: Record<str
                 {values.map((s) => {
                   const behind = Date.parse(last) - Date.parse(s.last_ts!) > TOGETHER_S * 1000;
                   return (
-                    <Link key={s.series_id} to={`/series/${s.series_id}`} data-old={s.state === 'silent' || undefined}>
+                    <Link key={s.series_id} to={`/series/${s.series_id}`} data-old={s.state === 'silent' || undefined} data-level={levelOf(s)}>
                       <small>{t(`orgLocal.quantity.${wordOf(s)}`)}</small>{' '}
                       <b>
                         {impossible(s.last_value, s.unit, quantities.data?.get(s.quantity!))
@@ -102,9 +109,10 @@ function Places({ title, digits, leaveOut }: { title: string; digits: Record<str
           );
         })}
       </ul>
-      <p className={css.quiet}>
+      {rivers && !sensors.isPending && <Upstream ours={new Set(stations.map((s) => s.entity_id))} />}
+      {rows.length > 0 && <p className={css.quiet}>
         {t('orgLocal.raw')} {stations.some((x) => x.sources.some((s) => s.restricted && from.has(s.name))) && t('orgLocal.restricted')}
-      </p>
+      </p>}
       <Attribution credits={(sensors.data?.attribution ?? []).filter((c) => from.has(c.source))} />
     </section>
   );

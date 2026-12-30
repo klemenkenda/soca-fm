@@ -26,6 +26,9 @@ const table = (stations: object[]) => ({
   'GET /api/v1/alerts': { body: empty },
   'GET /api/v1/forecasts/warnings': { body: empty },
   'GET /api/v1/events': { body: (r: Request) => (new URL(r.url).searchParams.get('format') === 'geojson' ? { type: 'FeatureCollection', features: [], attribution: [] } : empty) },
+  'GET /api/v1/events/types': { body: { items: [] } },
+  'GET /api/v1/sources': { body: { items: [], next: null } },
+  'GET /api/v1/rivers/travel-times': { body: { step_minutes: 30, reckoned_at: NOW, attribution: [], items: [] } },
   'GET /api/v1/latest': { body: { truncated: false, attribution: [], items: [] } },
 }); // prettier-ignore
 
@@ -45,12 +48,12 @@ test('a sample has its day, the main measurements first, and an earlier one its 
   expect(within(card).getByText('2 more measurements')).toBeVisible();
   expect(within(card).getByText(/5\.31 mg\/L/).closest('a')).toHaveTextContent(/2024/);
   expect(within(card).queryByText('Gauge')).toBeNull();
-  expect(screen.queryByRole('region', { name: 'Water in the rivers now' })).toBeNull();
+  expect(screen.getByRole('region', { name: 'Rivers and streams now' })).toHaveTextContent(/Gauge.*level 80 mg/); // no old sample among what is now
 });
 
 test('without samples there is no card', async () => {
   stubApi(table([station(6, 'Gauge', 'hydro', [series(60, 'water_oxygen', 11, { last_ts: NOW, state: 'works' })])]));
   await renderApp('/org/example');
-  expect(await screen.findByRole('region', { name: 'Water in the rivers now' })).toBeVisible();
+  expect(await screen.findByRole('region', { name: 'Rivers and streams now' })).toBeVisible();
   expect(screen.queryByRole('region', { name: 'Laboratory samples of the rivers' })).toBeNull();
 });

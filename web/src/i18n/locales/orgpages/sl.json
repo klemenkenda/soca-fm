@@ -7,11 +7,12 @@
     "objectsAbout": "{{name}}: ceste, mostovi, vodotoki, gasilski domovi in drugo. Ceste, vodotoki in območja se končajo na meji. Izberite, kaj naj bo prikazano; klik na objekt pove, kaj je o njem znano."
   },
   "orgLocal": {
-    "water": "Voda v rekah zdaj",
     "town": "Temperatura, vlaga in hrup",
     "raw": "Vrednosti so take, kot jih pošljejo senzorji, in niso uradna ocena.",
     "restricted": "Nekatere niso javne.",
     "quantity": {
+      "water_level": "vodostaj",
+      "discharge": "pretok",
       "water_oxygen": "kisik",
       "water_oxygen_saturation": "nasičenost s kisikom",
       "water_temperature": "temperatura",

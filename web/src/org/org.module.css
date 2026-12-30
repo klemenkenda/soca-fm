@@ -8,7 +8,21 @@
 .emblem { width: 60px; height: 68px; padding: 5px; }
 .mark { width: 32px; height: 36px; padding: 2px; }
 .whole { overflow: hidden; margin: 0 8px 10px; color: var(--muted); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
-.now { margin-bottom: 26px; }
+/* the map and the list beside it are equally tall; what does not fit in the list is scrolled in it */
+.top { display: grid; gap: 20px; margin-bottom: 20px; --brief-map: 480px; }
+.top[data-map] { grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr); }
+.happening { box-sizing: border-box; min-width: 0; max-height: 480px; padding: 16px 18px; overflow: hidden auto; scrollbar-width: thin; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.happening h2 { margin: 0 0 6px; font-size: 16px; font-weight: 650; }
+.happening section + section { margin-top: 18px; }
+@media (max-width: 1100px) { .top[data-map] { grid-template-columns: minmax(0, 1fr); } }
+.events { margin: 0; padding: 0; list-style: none; font-size: 13.5px; line-height: 1.4; }
+.events li + li { border-top: 1px solid var(--line); }
+.events button { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; width: 100%; padding: 7px 4px; font: inherit; color: inherit; text-align: left; overflow-wrap: anywhere; background: none; border: 0; border-radius: 6px; cursor: pointer; }
+.events button:hover { background: var(--chip); }
+.events button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.events svg { box-sizing: border-box; width: 24px; height: 24px; margin-top: 2px; padding: 4.5px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; background: var(--tone); border-radius: 50%; }
+.events small { display: block; color: var(--muted); font-size: 12.5px; }
+.older { padding: 8px 4px; font: inherit; font-size: 13px; color: var(--accent); background: none; border: 0; cursor: pointer; }
 
 .lead { max-width: 76ch; margin: 0 0 22px; color: var(--muted); font-size: 15px; }
 .reach { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
@@ -16,7 +30,9 @@
 .about { margin: 40px 0 0; font-size: 17px; }
 .foot { margin: 28px 0 0; color: var(--muted); font-size: 13px; }
 
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 20px; align-items: start; }
+/* as in a newspaper: a short card leaves no hole under it, as in rows it would */
+.cards { margin-top: 20px; columns: 3 330px; column-gap: 20px; }
+.cards > * { break-inside: avoid; margin-bottom: 20px; }
 .card { min-width: 0; padding: 18px 20px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .card h2 { margin: 0 0 10px; font-size: 16px; font-weight: 650; }
 .card h3 { margin: 16px 0 8px; font-size: 13.5px; font-weight: 600; color: var(--muted); }
@@ -32,8 +48,8 @@
 .measured { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 2px 16px; }
 .values a, .measured a { color: inherit; text-decoration: none; white-space: nowrap; }
 .values a:hover b, .measured a:hover b { text-decoration: underline; }
-.values a[data-level] b { padding: 0 5px; background: var(--warn-wash); border-radius: 4px; }
-.values a[data-level='alarm'] b { background: var(--bad-wash); }
+.values a[data-level] b, .measured a[data-level] b { padding: 0 5px; background: var(--warn-wash); border-radius: 4px; }
+.values a[data-level='alarm'] b, .measured a[data-level='alarm'] b { background: var(--bad-wash); }
 .values a[data-old] b, .measured a[data-old] b { color: var(--dim); font-weight: 400; }
 
 @media (max-width: 640px) {
