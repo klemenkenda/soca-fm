@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: No place for help with ill people, also when only the report calls it that (code and a repair)
+
+- Until now only the live list's own word counted. Now a live row whose incident the yearly report calls help with ill people (same start and municipality) loses its point and the name the list gave it, after every load of the report and of the live list. The same holds for a second row of that call with a corrected start. The municipality stays, as in the report.
+- `python -m soca_fm.events ill` counts the rows that are left and writes nothing; `--apply` changes them and keeps only the ids, in `data/repair/ill-places`. Nothing is deleted.
+- To deploy, in this order: pull; `python -m soca_fm.events ill`; `python -m soca_fm.events ill --apply`; at once restart the loader, or its old code brings the points back within 15 minutes; after the next poll `python -m soca_fm.events ill` again (all 0).
+
 ## 2026-12-30: "What if" in a portal: landslides and wildfire (code)
 
 - New: `/org/<slug>/what-if`, for a portal whose definition has the module `scenarios`: how many buildings, residents (estimate, to the nearest ten) and important facilities stand in the zones of landslides and wildfire by degree, and the share of the buildings beside the neighbours. The sums are those of `GET /exposure`; no scenario is run and no right is new.
