@@ -3,8 +3,9 @@
 // hour. Each layer names its source; every colour has a legend and a hover that says the number.
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 
+import { Link } from '../components/Link';
 import {
   useAlerts,
   useDashboards,

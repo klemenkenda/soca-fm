@@ -2,8 +2,8 @@
 // places, a cell to the smaller units in it. The words come with them, not with the first load.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../Link';
 import { type MissingUnit, type OpsMissingRow, useOpsMissingOf } from '../../api/queries';
 import { ageSeconds, formatNumber, locale, plainCode } from '../../format';
 import { useNow } from '../../hooks';

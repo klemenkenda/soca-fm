@@ -1,7 +1,8 @@
 // One series: what it measures, how it is stamped and where it is from; its curve and a file of it.
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 
+import { Link } from '../components/Link';
 import { TabName } from '../components/TabName';
 import { downloadUrl, useMe, useQuantities, useSeries } from '../api/queries';
 import { hasRole } from '../auth';

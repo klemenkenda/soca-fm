@@ -128,8 +128,8 @@ def org_sensors(
     cursor: Annotated[str | None, Query(description="`next` of the page before; leave out for the first.")] = None,
 ) -> Response:
     """The stations there with their measurements, of the sources the caller may see: the last value, how often values
-    usually come, since when there are none, and how much of the last 30 days came. Silent ones come first, then late,
-    partly working, working and those that are off."""
+    usually come, since when there are none, and how much of the last 30 days came. Left out is what sent nothing for
+    more than two years. Silent ones come first, then late, partly working, working and those that are off."""
     row = _found(db, access, slug)
     after = _place(cursor)
     towns = [row["municipality_id"], *(row["neighbour_ids"] if area == "around" else [])]

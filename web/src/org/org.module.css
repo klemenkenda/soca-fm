@@ -15,6 +15,7 @@
 .nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 .lead { max-width: 76ch; margin: 0 0 22px; color: var(--muted); font-size: 15px; }
+.reach { display: flex; align-items: center; gap: 8px; width: fit-content; margin: 0 0 12px; font-size: 14px; cursor: pointer; }
 .quiet { margin: 8px 0 0; color: var(--muted); font-size: 13.5px; }
 .about { margin: 40px 0 0; font-size: 17px; }
 
@@ -28,11 +29,12 @@
 .places small { color: var(--muted); }
 .beside::before { content: '· '; }
 .values { display: flex; flex-wrap: wrap; gap: 2px 14px; }
-.values a { color: inherit; text-decoration: none; white-space: nowrap; }
-.values a:hover b { text-decoration: underline; }
+.measured { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 2px 16px; }
+.values a, .measured a { color: inherit; text-decoration: none; white-space: nowrap; }
+.values a:hover b, .measured a:hover b { text-decoration: underline; }
 .values a[data-level] b { padding: 0 5px; background: var(--warn-wash); border-radius: 4px; }
 .values a[data-level='alarm'] b { background: var(--bad-wash); }
-.values a[data-old] b { color: var(--dim); font-weight: 400; }
+.values a[data-old] b, .measured a[data-old] b { color: var(--dim); font-weight: 400; }
 
 @media (max-width: 640px) {
   .portal { --org-top: 136px; }

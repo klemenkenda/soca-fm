@@ -3,8 +3,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 
+import { Link, useGo } from '../components/Link';
 import { useAcceptInvitation, useInvitation, usePasswordLogin } from '../api/accounts';
 import { ApiError } from '../api/client';
 import { useMe, useProviders } from '../api/queries';
@@ -23,7 +24,7 @@ export function Login() {
   const invitation = useInvitation(invited);
   const providers = useProviders().data?.providers ?? [];
   const client = useQueryClient();
-  const navigate = useNavigate();
+  const navigate = useGo();
 
   const enter: Done = ({ second_factor }) => {
     void (async () => {

@@ -4,8 +4,8 @@ import '../words';
 
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../../components/Link';
 import { useMapBase, useQuantities } from '../../api/queries';
 import { Attribution } from '../../components/Attribution';
 import { LeafletMap, type Dot } from '../../components/map/Leaflet';

@@ -1,8 +1,8 @@
 // An indicator: its number, the places behind it as rows with bars, or on the map of the country.
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../components/Link';
 import { useIndicator, useMapBase, type Indicator } from '../api/queries';
 import { Attribution } from '../components/Attribution';
 import overview from '../components/overview/overview.module.css';

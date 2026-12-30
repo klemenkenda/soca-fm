@@ -1,8 +1,8 @@
 // The last 24 hours, hour by hour, of the feeds that come within the day. A row opens to its places.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../Link';
 import { useOpsMissingHours, useOpsMissingHoursOf } from '../../api/queries';
 import { formatNumber } from '../../format';
 import page from '../../pages/page.module.css';

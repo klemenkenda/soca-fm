@@ -1,7 +1,7 @@
 // The Markdown of text widgets: headings, lists, paragraphs, bold and links, made into elements.
 // Nothing is ever put in as HTML, and a link goes to the web or to a page of ours only.
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link } from '../components/Link';
 
 const INLINE = /\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
 

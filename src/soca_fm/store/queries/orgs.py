@@ -17,7 +17,7 @@ from soca_fm.auth.access import Access
 from soca_fm.store.existing import existing
 
 from .missing import _FEED, _split
-from .registry import _IS_SERIES, _POINT, in_towns, places_in_towns
+from .registry import _IS_SERIES, _POINT, RECENT, in_towns, places_in_towns
 
 Conn = psycopg.Connection[Any]
 Row = dict[str, Any]
@@ -85,7 +85,7 @@ def towns(conn: Conn, access: Access, ids: list[int]) -> list[Row]:
 
 
 def sensors(conn: Conn, access: Access, ids: list[int], since: dt.date) -> list[Row]:
-    """Every series measured in these municipalities that has a newest value, with what the nightly count knows of it:
+    """Every series measured in these municipalities that has a value of the last two years (``RECENT``), with what the nightly count knows of it:
     ``usual`` values in a day (or in one of ``step`` days), and how many were ``missing`` since ``since``."""
     query = f"""
         SELECT s.series_id, s.entity_id, e.name AS place, e.type, e.attrs->>'kind' AS kind, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat,
@@ -106,7 +106,7 @@ def sensors(conn: Conn, access: Access, ids: list[int], since: dt.date) -> list[
           LEFT JOIN completeness_series k ON k.series_id = s.series_id
          CROSS JOIN LATERAL (SELECT {_POINT.format(g="e.geom")} AS pt) p
          WHERE {in_towns("p.pt", access)} AND {places_in_towns("e", access)} AND {existing("e")} AND e.type <> 'municipality'
-           AND s.kind = 'measured' AND {_IS_SERIES} AND {access.clause("s.access_class", "s.source_id", "s.entity_id")} AND {access.clause("e.access_class", place="e.entity_id")}
+           AND l.ts >= {RECENT} AND s.kind = 'measured' AND {_IS_SERIES} AND {access.clause("s.access_class", "s.source_id", "s.entity_id")} AND {access.clause("e.access_class", place="e.entity_id")}
          ORDER BY e.name, e.entity_id, q.code, s.series_id
     """
     return _rows(conn, query, {"towns": ids, "since": since, **_split()})

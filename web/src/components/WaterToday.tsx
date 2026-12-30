@@ -1,8 +1,8 @@
 // The area of a lake that comes and goes, as it is now: calculated by us from the level of its gauge, so it is always
 // shown with its range, its time and how it was got; without an area it says why (D-143).
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from './Link';
 import type { Schemas } from '../api/client';
 import { useWaterNow } from '../api/queries';
 import { ageSeconds, formatAge, formatArea, formatDay, formatNumber, formatTime } from '../format';

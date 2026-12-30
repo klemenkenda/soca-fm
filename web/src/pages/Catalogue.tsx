@@ -2,8 +2,9 @@
 // variables, with the series that match and, for those who may, the download of them as Parquet.
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 
+import { Link } from '../components/Link';
 import {
   downloadUrl,
   useCatalogue,

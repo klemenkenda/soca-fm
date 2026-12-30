@@ -60,6 +60,10 @@ def places_in_towns(alias: str, access: Access) -> str:
     return f"({in_towns(f'{alias}.geom', access)}{told})"
 
 
+# the lists of a municipality are of what works or stopped not long ago: two years, counted back from now
+RECENT = "now() - interval '2 years'"
+
+
 def in_towns(geom: str, access: Access) -> str:
     """The condition that a geometry lies in, or crosses, one of the municipalities ``%(towns)s``. The union is asked for
     once, so the index on the geometry is used. An area must reach more than some 200 m inside: the region or the
@@ -573,10 +577,10 @@ def map_sites(conn: Conn, access: Access, *, municipalities: list[int] | None = 
     its series counted by kind and source, with the newest end of any of them. Places without a
     position come apart, up to ``UNPLACED_MAX``. Road stretches are left out of both: they are lines of
     the map of objects. ``domain`` is said only where a source of waters has a pure weather station. ``municipalities``: only those in one of them,
-    none without a position."""
+    none without a position, and only series with a value of the last two years (``RECENT``)."""
     seen = f"{existing('e')} AND {access.clause('e.access_class', place='e.entity_id')} AND {access.clause('s.access_class', 's.source_id', 's.entity_id')}"
     if municipalities is not None:
-        seen += f" AND {places_in_towns('e', access)}"
+        seen += f" AND {places_in_towns('e', access)} AND {_LAST} >= {RECENT}"
     limits = {"skip": list(STRETCHES), "towns": municipalities}
     grouped = f"""
         SELECT e.entity_id, s.kind, so.name AS source, count(*) AS n,

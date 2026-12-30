@@ -2,8 +2,8 @@
 // and every open problem of both machines.
 import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../../components/Link';
 import { EVERY, type OpsMachine, type OpsMachines, useOpsMachines } from '../../api/queries';
 import { Curve, levelOf, Meter, OpsTabs, type Level } from '../../components/ops/parts';
 import css from '../../components/ops/ops.module.css';

@@ -175,6 +175,8 @@ def test_the_command_grants_nothing(portal):
 # ------------------------------------------------------------------ what lies in a municipality
 def test_answers_are_cut_to_the_municipalities(portal):
     twin, who, _ = portal  # noqa: F811
+    with twin.connect() as conn:  # the values of the twin are of one January, and a town shows those of the last two years
+        conn.execute("UPDATE series SET last_ts = now()")
     own, near = town(twin, OWN), town(twin, NEXT)
     client = who["admin"]
 
@@ -198,6 +200,43 @@ def test_answers_are_cut_to_the_municipalities(portal):
     assert get("/entities", 10**9)["items"] == [] and get("/entities", 2**63 - 1)["items"] == []
     assert client.get(V1 + "/entities", params={"municipality": 2**63}).status_code == 422
     assert client.get(V1 + "/entities", params={"municipality": [own] * 31}).status_code == 422
+
+
+def test_what_stopped_more_than_two_years_ago_is_not_in_the_lists_of_a_municipality(portal):
+    twin, who, _ = portal  # noqa: F811
+    with twin.connect() as conn:
+        conn.execute("DELETE FROM series_latest")
+        conn.execute("UPDATE series SET last_ts = NULL")
+        place = {r[1]: r[0] for r in conn.execute("SELECT entity_id, name FROM entity").fetchall()}
+        table = {}
+        for station, days in (("Station 3", 700), ("Station 3", 735), ("Station 4", 735), ("Station 5", 700)):
+            table[station, days] = conn.execute(
+                "INSERT INTO series (key, source_id, entity_id, quantity_id, variable, unit, kind, access_class) "
+                "SELECT %s, 1, %s, quantity_id, 'air_temp_c', 'Cel', 'measured', 'public' FROM quantity WHERE code = 'air_temperature' "
+                "RETURNING series_id",
+                [f"test:{station}:{days}", place[station]],
+            ).fetchone()[0]
+            conn.execute(
+                "INSERT INTO series_latest (series_id, ts, value) VALUES (%s, now() - make_interval(days => %s), 1.5)",
+                [table[station, days], days],
+            )
+    towns = {"municipality": town(twin, OWN)}
+
+    def get(path, **params):
+        r = who["member"].get(V1 + path, params=params)
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    sensors = get("/org/example/sensors")
+    kept = {s["name"]: [m["series_id"] for m in s["series"]] for s in sensors["stations"]}
+    assert kept == {"Station 3": [table["Station 3", 700]], "Station 5": [table["Station 5", 700]]}
+    assert sensors["totals"]["stations"] == 2 == sum(n for k, n in sensors["totals"].items() if k != "stations")
+    assert {s["name"]: s["n_series"] for s in get("/map/sites", **towns)["sites"]} == {"Station 3": 1, "Station 5": 1}
+    latest = {"quantity": "air_temperature"}
+    assert {e["name"] for e in get("/latest", **latest, **towns)["items"]} == {"Station 3", "Station 5"}
+    # the lists of the whole country have them all
+    assert {"Station 3", "Station 4", "Station 5"} <= {s["name"] for s in get("/map/sites")["sites"]}
+    assert {"Station 3", "Station 4", "Station 5"} <= {e["name"] for e in get("/latest", **latest)["items"]}
 
 
 def test_where_the_water_comes_from_is_told_to_admins_only(portal):
