@@ -4,6 +4,15 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: Air and noise, a dashboard of a portal (code, D-237)
+
+- New: `GET /org/{slug}/boards/air-noise` and the page `web/src/org/boards/air-noise`: the dust sensors of the municipality beside those of its neighbours and the nearest official station. The last 24 hours, 14 days, the hour of the day, calm air and temperature inversion against the other hours, and the noise by day and night. WHO's and the EU's values for a day are drawn as lines, with the note that small sensors are no official measurement.
+- A mean is shown only when enough stands behind it: a day from 18 hours, an hour of the day from 5 days, weekdays from 4 weeks, the heating season from 60 days on each side of it. So the last two are of the official station alone for now, and say so; those of the sensors come by themselves.
+- An inversion is taken from ARSO's thermometers with a known height, within 25 km: warmer 100 to 700 m higher up than at the lowest one. It is named as a likely cause.
+- Restricted sources come only by the rights of who asks, and the answers are not kept in the shared cache. No model values are used.
+- A portal whose dashboards all have no data says that none is there.
+- To deploy: pull, `jobs restart api`, build the web. An admin adds `air-noise` to `boards` in the definition and runs `org set`.
+
 ## 2026-12-30: The frame for a portal's own dashboards (code, D-237)
 
 - The definition of a portal takes `boards`, the names of dashboards made for portals: `air-noise`, `traffic`, `safety`, `floods`, `river-water`. `/org/<slug>/dashboards` shows each as a card with a sentence that says how it is now, before the general ones. The dashboards themselves come one by one; a name whose dashboard is not there yet is passed over.

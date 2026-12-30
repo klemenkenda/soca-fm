@@ -2,10 +2,12 @@
 // `soca_fm/auth/orgs.py`; a portal shows those that its definition names, in that order.
 import { lazy } from 'react';
 
+import { useNow as useAirNoise } from './air-noise/useNow';
 import type { Board } from './board';
 import { useNow as useFloods } from './floods/useNow';
 
 export const BOARDS: Board[] = [
+  { name: 'air-noise', label: 'airNoise.title', icon: 'air', useNow: useAirNoise, Page: lazy(() => import('./air-noise/AirAndNoise').then((m) => ({ default: m.AirAndNoise }))) },
   { name: 'floods', label: 'floods.title', icon: 'river', useNow: useFloods, Page: lazy(() => import('./floods/Floods').then((m) => ({ default: m.Floods }))) },
 ]; // prettier-ignore
 
