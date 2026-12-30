@@ -8,6 +8,7 @@ Times are local (CET) unless marked UTC.
 
 - With 184 real places the first version left the municipality's own gauges without words and wrote old and foreign values instead. Now every gauge and water sensor of its own has its card, further off with a line where its place is crowded; a card may cover the small dots of others.
 - Of the neighbours only water, weather and air are drawn. Values older than six hours and wells have no card. One warning of each hazard, the worst.
+- The emblem of the municipality stands beside its name.
 - In place of the long list of licences there is a link to the portal's page of data and licences.
 - To deploy: build the web.
 

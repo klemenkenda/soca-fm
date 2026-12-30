@@ -97,6 +97,7 @@ export function OrgSituation() {
               <Link to="/" className={css.arrowBack} aria-label={t('org.board.back')} title={t('org.board.back')}>
                 ←
               </Link>
+              {org.emblem && <img className={css.emblem} src={org.emblem.url} alt={org.emblem.alt} />}
               <h1>{org.name}</h1>
             </span>
             <p className={css.say} role="status">

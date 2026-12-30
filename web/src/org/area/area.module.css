@@ -38,6 +38,7 @@ a.value:hover { text-decoration: none; border-color: var(--fg); }
 .board { container-type: size; position: fixed; inset: 0; z-index: 900; color: var(--fg); background: var(--bg); }
 .fit { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 0.7em 0.8em; width: 100%; height: 100%; padding: 0.7em 0.9em 0.4em; font-size: clamp(13.5px, min(1.12cqw, 2.05cqh), 60px); }
 .back { display: flex; align-items: center; gap: 0.5em; color: var(--muted); font-weight: 600; }
+.emblem { flex: none; width: auto; height: 3.2em; max-width: 4em; object-fit: contain; }
 .back h1 { margin: 0; font-size: 1em; font-weight: 600; }
 .strip { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em 0.9em; min-width: 0; }
 .say { flex: 1 1 11em; margin: 0; font-size: 1.35em; font-weight: 650; line-height: 1.2; text-wrap: balance; }
