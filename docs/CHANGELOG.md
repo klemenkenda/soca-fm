@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-31: The EEA is no longer asked for its list of stations (code)
+
+- `eea_aq_recent` asked for the list every week, because no copy of it had ever come: the EEA answered 403 on 24 and 31 December. Now only the product `stations` asks for it, and nobody runs that by hand until the owner says so.
+- Nothing of what we have is lost: the job only saved the list, and nothing read that copy. The measurements come as before.
+- To deploy: pull. No restart; the job of Thursday 7 January 03:10 is the first without the request.
+
 ## 2026-12-31: No way to a map for a place without a position (code)
 
 - The page of a series, the list of series and the first look in the catalogue offered "Show on the map" also for a place without a position (the gauges on the stream Hrastnica, some car parks), and the map then showed nothing of it. The API now says `on_map` of a series, and the link is there only where it leads somewhere.
