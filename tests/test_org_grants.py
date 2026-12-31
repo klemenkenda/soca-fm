@@ -371,6 +371,7 @@ def test_a_station_without_a_position_belongs_to_the_municipality_it_names(area,
         assert (entities.belong(conn), entities.belong(conn)) == (1, 0)
     station, there, status = seen()
     assert (station["lon"], station["lat"], station["municipality_id"], status) == (None, None, ids[OWN], 200)
+    assert who["member"].get(f"{V1}/series/{sid}").json()["on_map"] is False  # no map can show it
     assert station["series"][0]["marks"] == there["newest"][0]["marks"] == [{"name": "raised", "value": 40.0}]
     assert "source_id" not in there["newest"][0]
     assert seen("plain") == seen("other", "far", FAR) == (None, None, 404)
@@ -387,3 +388,4 @@ def test_a_station_without_a_position_belongs_to_the_municipality_it_names(area,
     with connect() as conn:  # and when its position is known, that decides
         conn.execute("UPDATE entity SET geom = ST_SetSRID(ST_MakePoint(16.02, 46.52), 4326) WHERE entity_id = %s", [gauge])
     assert seen()[2] == 200 and seen()[0]["lon"] == 16.02
+    assert who["member"].get(f"{V1}/series/{sid}").json()["on_map"] is True

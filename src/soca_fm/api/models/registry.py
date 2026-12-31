@@ -419,6 +419,7 @@ class Series(Model):
     last_ts: dt.datetime | None = None
     n_obs: int | None = None
     place: str | None = Field(None, description="The name of its place, when the caller may see the place.")
+    on_map: bool | None = Field(None, description="Whether its place has a position, so that a map can show it.")
 
 
 class Latest(Model):

@@ -81,7 +81,7 @@ export function Explore({ series, onClose }: { series: Series; onClose?: () => v
         </div>
         <div className={css.links}>
           <Link to={`/series/${series.series_id}`}>{t('explore.page')}</Link>
-          {series.entity_id != null && <Link to={`/map?place=${series.entity_id}`}>{t('explore.onMap')}</Link>}
+          {series.entity_id != null && series.on_map !== false && <Link to={`/map?place=${series.entity_id}`}>{t('explore.onMap')}</Link>}
           {me.data?.may_download && (
             <Download href={downloadUrl({ series: [series.series_id] })} sources={[series.source]}>
               {t('catalogue.download')}

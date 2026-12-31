@@ -22245,6 +22245,18 @@
             "title": "Official",
             "type": "boolean"
           },
+          "on_map": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether its place has a position, so that a map can show it.",
+            "title": "On Map"
+          },
           "period_s": {
             "anyOf": [
               {
@@ -22721,6 +22733,18 @@
           "official": {
             "title": "Official",
             "type": "boolean"
+          },
+          "on_map": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether its place has a position, so that a map can show it.",
+            "title": "On Map"
           },
           "period_s": {
             "anyOf": [
@@ -23295,6 +23319,18 @@
           "official": {
             "title": "Official",
             "type": "boolean"
+          },
+          "on_map": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether its place has a position, so that a map can show it.",
+            "title": "On Map"
           },
           "period_s": {
             "anyOf": [

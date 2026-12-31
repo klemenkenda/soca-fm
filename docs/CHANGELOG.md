@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-31: No way to a map for a place without a position (code)
+
+- The page of a series, the list of series and the first look in the catalogue offered "Show on the map" also for a place without a position (the gauges on the stream Hrastnica, some car parks), and the map then showed nothing of it. The API now says `on_map` of a series, and the link is there only where it leads somewhere.
+- To deploy: pull, restart the API, build the web.
+
 ## 2026-12-31: Levels from files are not told as the state of now (code, D-239)
 
 - Dashboard of the rivers of a portal: a level from files handed over has the date and hour of its value and "from a file, not live", also when it is new. It is not marked as raised, and the sentence at the top does not use it.

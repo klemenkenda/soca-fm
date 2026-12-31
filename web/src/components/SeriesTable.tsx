@@ -113,7 +113,7 @@ export function SeriesTable({
                         ) : (
                           placeName(series.place, t)
                         )}
-                        {series.entity_id != null && (
+                        {series.entity_id != null && series.on_map !== false && (
                           <Link
                             className={css.mapLink}
                             to={`/map?place=${series.entity_id}`}
