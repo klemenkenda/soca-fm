@@ -37,6 +37,7 @@ from soca_fm.auth import Access
 from soca_fm.models.base import Array, Context, SeriesInfo
 from soca_fm.store import db, read
 
+from . import beside as beside_inputs
 from . import runoff as runoff_inputs
 from . import weather as weather_inputs
 from .targets import RUNOFF_SOURCE, Group
@@ -213,7 +214,8 @@ def _part(
 
 
 def all_ids(series: Sequence[SeriesInfo]) -> list[int]:
-    return sorted({s.series_id for s in series} | {h.series_id for s in series for h in s.history})
+    every = [*series, *(s.beside for s in series if s.beside is not None)]
+    return sorted({s.series_id for s in every} | {h.series_id for s in every for h in s.history})
 
 
 def read_margin(series: Sequence[SeriesInfo], step: pd.Timedelta) -> pd.Timedelta:
@@ -244,11 +246,12 @@ def build_context(
     index = pd.date_range(end=last, periods=group.context, freq=step)
     future = pd.date_range(start=last + step, periods=group.horizon, freq=step)
     rows = reader(all_ids(series), index[0] - read_margin(series, step), issue)
-    y, filled = stitched(rows, series, step, index, known_at=issue, lags=lags)
-    part = _part(rows, series, step, index[-1], group.first_readings, y, issue, lags) if group.first_readings else {}
+    rows, whole, made = beside_inputs.filled(rows, series, issue, lags, step)
+    y, filled = stitched(rows, whole, step, index, known_at=issue, lags=lags)
+    part = _part(rows, whole, step, index[-1], group.first_readings, y, issue, lags) if group.first_readings else {}
     known = np.isfinite(y)
     newest = np.where(known.any(axis=1), group.context - 1 - np.argmax(known[:, ::-1], axis=1), -1)
-    inputs = {
+    inputs: dict[str, Any] = {
         "group": group.name,
         "availability": "lagged" if lags is not None else "store",
         "context": [index[0].isoformat(), index[-1].isoformat()],
@@ -260,6 +263,8 @@ def build_context(
     }
     if part:
         inputs["part_of_step"] = part
+    if made:
+        inputs["beside"] = made
     past: dict[str, Array] = {}
     coming: dict[str, Array] = {}
     if weather is not None:

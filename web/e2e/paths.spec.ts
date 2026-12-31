@@ -3107,6 +3107,10 @@ for (const width of [1280, 390])
       await page.getByRole('main').getByRole('link', { name: 'Water of the river' }).click();
       await expect(page).toHaveURL(/\/org\/example\/dashboards\/river-water$/);
       await expect(page.getByText(/^Left river, sensors at the lower bridge: the water has .* of what water this warm can hold\.$/)).toBeVisible();
+      const next = page.getByRole('region', { name: 'The next days' });
+      await expect(next.getByText('today', { exact: true })).toBeVisible();
+      await expect(next).toContainText('the sensor did not send 30; they come from the gauge beside it');
+      await expect(next).toContainText('Flow: now 9 m³/s, highest in the next three days');
       const oxygen = page.getByRole('region', { name: 'Oxygen', exact: true });
       await expect(oxygen.getByText(/On average lowest at .* and highest at .* From \d+ days\./)).toBeVisible();
       const course = page.getByRole('region', { name: 'The last days' });

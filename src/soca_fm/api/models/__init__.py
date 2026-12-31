@@ -99,6 +99,7 @@ from .events import (
 )
 from .exposure import ExposedBuilding, ExposedBuildings, Exposure, ExposureItem, ExposureOrigin
 from .forecasts import (
+    ForecastBeside,
     ForecastCurve,
     ForecastCurves,
     ForecastEvaluation,
@@ -294,6 +295,7 @@ __all__ = [
     "ExposureOrigin",
     "FeatureCollection",
     "FirstPassword",
+    "ForecastBeside",
     "ForecastCurve",
     "ForecastCurves",
     "ForecastEvaluation",

@@ -9440,6 +9440,40 @@
         "title": "ForecastAccuracy",
         "type": "object"
       },
+      "ForecastBeside": {
+        "additionalProperties": false,
+        "description": "A sensor that stands beside a gauge: its own values lead, the gauge fills the hours it did not send.",
+        "properties": {
+          "filled_hours": {
+            "description": "Hours of the start that are the gauge's, with the difference of the two.",
+            "title": "Filled Hours",
+            "type": "integer"
+          },
+          "gauge": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the gauge is.",
+            "title": "Gauge"
+          },
+          "hours": {
+            "description": "Hours that the forecast starts from.",
+            "title": "Hours",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "filled_hours",
+          "hours"
+        ],
+        "title": "ForecastBeside",
+        "type": "object"
+      },
       "ForecastCurve": {
         "additionalProperties": false,
         "properties": {
@@ -10029,6 +10063,17 @@
       "ForecastRun": {
         "additionalProperties": false,
         "properties": {
+          "beside": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastBeside"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a sensor beside a gauge; null for every other series."
+          },
           "issue_time": {
             "description": "When the forecast was issued; it knows nothing later.",
             "format": "date-time",
@@ -10176,6 +10221,12 @@
               }
             ],
             "title": "Lat"
+          },
+          "local": {
+            "default": false,
+            "description": "A sensor of somebody in the area that stands beside a gauge of the state.",
+            "title": "Local",
+            "type": "boolean"
           },
           "lon": {
             "anyOf": [

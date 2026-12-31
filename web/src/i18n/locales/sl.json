@@ -784,6 +784,7 @@
     "besideLink": "Poglej napoved",
     "band": "Njena krivulja je na zgornjem grafu.",
     "none": "Za to časovno vrsto ni shranjene trenutne napovedi modela {{model}}.",
+    "filled": "Od {{of}} ur pred njo jih senzor ni poslal {{n}}; te so s postaje ob njem, popravljene za razliko med obema.",
     "startOld": "Začne se z dnevnim povprečjem za {{day}}, ker novejše meritve ob izdaji še niso bile objavljene.",
     "startPart": "Začne se z dnem {{day}}: od tega dne so bile ob izdaji objavljene le prve ure (število meritev: {{n}}).",
     "leftOut": "Ni napovedi, zadnja meritev: {{last}}. Izračun {{issued}} je to vrsto izpustil.",

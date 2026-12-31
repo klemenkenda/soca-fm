@@ -758,6 +758,7 @@
     "besideLink": "See the forecast",
     "band": "Its curve is in the chart above.",
     "none": "No current forecast of the model {{model}} is stored for this series.",
+    "filled": "Of the {{of}} hours before it the sensor did not send {{n}}; they come from the gauge beside it, with the difference between the two.",
     "startOld": "It starts from the daily mean of {{day}}, since newer measurements were not yet published when it was issued.",
     "startPart": "It starts from the first hours of {{day}}: only those were published when it was issued (measurements: {{n}}).",
     "leftOut": "No forecast, last measurement: {{last}}. The run of {{issued}} left this series out.",

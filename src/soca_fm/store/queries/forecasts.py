@@ -214,6 +214,7 @@ def series(
         return None, []
     query = f"""
         SELECT s.series_id, s.source_id, e.name AS place, q.code AS quantity, NULLIF(NULLIF(s.meta ->> 'name', s.variable), s.statistic) AS name, s.unit,
+               coalesce((SELECT r.inputs->'groups'->%(group)s->'beside' ? s.series_id::text FROM forecast_run r WHERE r.run_id = %(run)s), false) AS local,
                l.ts AS measured_at,
                l.value AS measured, f.in_6h, f.in_24h, f.highest, f.highest_at, f.last, f.last_at,
                ST_X(ST_PointOnSurface(e.geom)) AS lon, ST_Y(ST_PointOnSurface(e.geom)) AS lat
@@ -238,7 +239,7 @@ def series(
         ORDER BY e.name, q.code, s.series_id
     """
     past = now - dt.timedelta(hours=1)
-    params = {"run": run["run_id"], "at": run["issue_time"], "ids": ids, "past": past}
+    params = {"run": run["run_id"], "at": run["issue_time"], "ids": ids, "past": past, "group": group}
     return run["issue_time"], _rows(conn, query, params)
 
 

@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-31: Forecast for a sensor of the municipality itself: temperature of the water (code, D-238)
+
+- The group `water_temperature` has the first sensor that is not ARSO's. It starts from its own values; the gauge beside it fills the hours it did not send, with the difference of the two (`beside` in `targets.yaml`).
+- Dashboard "Water of the river": "The next days" stands first, with today and three days, the band, what it was made from, and below it the flow and level forecast at the gauge. The curve of the temperature goes on dashed. The card of oxygen says why there is no forecast.
+- Forecasts of a portal: the municipality's own sensors come first and apart from the gauges of the state.
+- API: `beside` in the forecast of a series, `local` in the list of a group.
+- To deploy: pull, `jobs restart api`, build the web, restart the worker of the forecasts. The run of 08:20 UTC of a day is made once for all series of the group, so for a forecast on the same day run once by hand: `python -m soca_fm.forecast run --group water_temperature --issue <now, UTC>`.
+
 ## 2026-12-31: The board of a portal tells the gauges nearest to high water (web)
 
 - Under "What is coming" there is room for three gauges: those whose forecast comes nearest to their first high-water mark, no longer the first by name. How many more of the municipality there are stands beside the heading, with a link to the forecasts.
