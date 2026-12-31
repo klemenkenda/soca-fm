@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { Schemas } from '../../../api/client';
+import { useForecast } from '../../../api/queries';
 import { Attribution } from '../../../components/Attribution';
 import { Link } from '../../../components/Link';
 import { Failed, Loading } from '../../../components/states';
@@ -14,8 +15,9 @@ import { useOrg } from '../../context';
 import org from '../../org.module.css';
 import { useTravel, type Gauge } from '../floods/data';
 import floods from '../floods/floods.module.css';
+import { Ahead } from './Ahead';
 import { Courses, type Course } from './Courses';
-import { BACK_DAYS, isOld, kmBetween, NEVER_BELOW_0, QUANTITIES, riverOf, seriesOf, useAir, useHours, useProbe, type Entity, type Quantity } from './data';
+import { BACK_DAYS, daysAhead, isOld, kmBetween, NEVER_BELOW_0, QUANTITIES, riverOf, seriesOf, useAir, useHours, useProbe, type Entity, type Quantity } from './data';
 import { Meanings } from './Meanings';
 import css from './riverWater.module.css';
 import { Samples } from './Samples';
@@ -47,13 +49,15 @@ function Water({ entity, samples, now }: { entity: Entity; samples: number[]; no
   const own = QUANTITIES.flatMap((q) => seriesOf(entity, q) ?? []);
   const hours = useHours([...own.map((s) => s.series_id), ...(flow ? [flow.series_id] : []), ...(air ? [air.series_id] : [])]);
 
+  const ahead = daysAhead(useForecast(own[0]?.series_id ?? 0, own[0]?.quantity === 'water_temperature').data, now);
+
   const course = (id: number, more: Omit<Course, 'key' | 'data'>): Course[] => {
     const data = hours.of.get(id);
     return data && data.ts.length > 0 ? [{ key: String(id), data, ...more }] : [];
   };
   const [warm, ...others] = own.map((s) => course(s.series_id, { title: t(`riverWater.name.${s.quantity}`), digits: digitsOf(s.quantity as Quantity, hours.of.get(s.series_id)), floor: NEVER_BELOW_0.has(s.quantity ?? '') ? 0 : undefined, unit: s.unit }));
   const courses = [
-    ...(warm ?? []),
+    ...(warm ?? []).map((c) => ({ ...c, ahead })),
     ...(air ? course(air.series_id, { title: t('riverWater.name.air'), where: t('riverWater.course.far', { place: placeName(air.name, t), km: formatNumber(air.km, lang, 0) }), digits: 1, unit: air.unit }) : []),
     ...(flow ? course(flow.series_id, { title: t('riverWater.name.flow'), where: placeName(beside.name, t), digits: 1, floor: 0, unit: flow.unit }) : []),
     ...others.flat(),
@@ -62,13 +66,14 @@ function Water({ entity, samples, now }: { entity: Entity; samples: number[]; no
   return (
     <div className={floods.page}>
       <p className={floods.lead}>{t('riverWater.lead')}</p>
-      <Meanings entity={entity} hours={hours.of} now={now} />
+      <Ahead entity={entity} beside={beside} now={now} />
+      <Meanings entity={entity} hours={hours.of} now={now} forecast={ahead.length > 0} />
       <section className={org.card} aria-label={t('riverWater.course.title')}>
         <h2>{t('riverWater.course.title')}</h2>
         <p className={floods.lead}>{t('riverWater.course.lead')}</p>
         {courses.length > 0 ? <Courses courses={courses} now={now} days={BACK_DAYS} /> : !hours.isError && <Loading />}
         {hours.isError && <p className={org.quiet} role="alert">{t('riverWater.course.missing')}</p>}
-        <p className={org.quiet}>{t('riverWater.course.note')}</p>
+        <p className={org.quiet}>{t('riverWater.course.note')} {ahead.length > 0 && t('riverWater.course.dashed')}</p>
         <Attribution credits={credits} />
       </section>
       <Elsewhere entity={entity} gauges={gauges} now={now} />

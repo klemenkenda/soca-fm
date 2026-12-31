@@ -316,6 +316,15 @@ def test_it_says_from_when_a_forecast_starts_and_why_there_is_none(app, forecast
     assert (start["ts"], start["behind"], start["readings"]) == ("2026-12-16T03:00:00Z", 2, None)
     assert said(**known, part_of_step={str(PM10): 5})["forecast"]["start"]["readings"] == 5
 
+    beside = {"gauge": PM10, "filled_hours": 30, "hours": 48, "shared_hours": 18, "spread": 0.2}
+    body = said(**known, beside={str(PM10): beside})
+    assert body["forecast"]["beside"]["filled_hours"] == 30 and body["forecast"]["beside"]["gauge"]
+    assert "spread" not in body["forecast"]["beside"]
+    listed = ok(TestClient(app).get(V1 + "/forecasts/air/series"), models.ForecastSeriesList)["items"]
+    assert [x["local"] for x in listed] == [True]
+    hidden = said(**known, beside={str(PM10): {**beside, "gauge": INTERNAL}})
+    assert hidden["forecast"]["beside"]["gauge"] is None  # a gauge that not everybody may see is not named
+
     out = said(left_out=[PM10], left_out_known={str(PM10): 20})["left_out"]
     assert (out["known"], out["needed"], out["issue_time"]) == (20, 24, "2026-12-16T06:20:00Z")
     out = said(left_out=[PM10], left_out_known={str(PM10): 40})["left_out"]  # long enough: too old

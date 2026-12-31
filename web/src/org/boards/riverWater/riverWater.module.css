@@ -16,6 +16,15 @@
 .day figcaption, .samples figcaption { margin-top: 6px; font-size: 13px; color: var(--muted); }
 .own a { font-weight: 650; }
 
+/* the next days */
+.mark { padding: 1px 7px; font-size: 12px; background: var(--chip); border-radius: 9px; }
+.days { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 12px; margin: 0 0 12px; padding: 0; list-style: none; }
+.days li { display: flex; flex-direction: column; padding: 10px 12px; font-size: 13.5px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-s); }
+.days b { font-size: 24px; }
+.days small { font-size: 12.5px; color: var(--muted); }
+.context { margin-top: 16px; padding-top: 4px; font-size: 13.5px; border-top: 1px solid var(--line); }
+.context ul { margin: 0; padding: 0; list-style: none; }
+
 .choose { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 14px; }
 .choose select { max-width: 100%; }
 .samples { margin: 14px 0 0; }

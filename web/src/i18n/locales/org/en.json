@@ -42,6 +42,9 @@
     "showMore_other": "Show {{count}} more"
   },
   "forecasts": {
+    "own": "The municipality's own sensors",
+    "ownLead": "These forecasts start from the sensor's own measurements. The sensors are new, so this is an early trial.",
+    "others": "At the gauges and stations of the state",
     "lead": "Forecasts for places here. The lines ahead are worked out by a model, not measured; the band shows how far off it may be.",
     "none": "There is no forecast for a place here yet.",
     "about": "About this model",

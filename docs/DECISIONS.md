@@ -4044,6 +4044,23 @@ The battery alone pays back soonest; every kW of panels adds to what is left and
 
 **Consequences.** A new dashboard is a folder, a line in the list and its name in `BOARDS`. Migration 0045 adds the column `boards`.
 
+## D-238: A sensor beside a gauge is forecast from its own values, and the gauge fills its holes (2026-12-31)
+
+**Context.** People want forecasts for their own sensors and not only for ARSO's gauges. The first such sensor measures the temperature of a river, is three weeks old and often silent for days. The equations of D-234 need two whole days behind them.
+
+**Decision.** The sensor joins the group of D-234. `beside` in `targets.yaml` says which gauge it stands beside (`forecast/beside.py`).
+
+- **Its own values lead.** Every hour that it measured is its own. An hour that it did not send is that of the gauge plus the mean difference of the two over the hours that both have of the last three days.
+- **With fewer than six shared hours** the difference is not known: nothing is added, and the band is widened by 0.3 °C.
+- **The band** takes in the spread of the difference, by the share of hours that were filled.
+- **Judged by its own values alone:** a day counts in the scores when the sensor itself measured three quarters of it.
+- **Said on every page:** how many of the 48 hours came from the gauge.
+- **Rights:** a forecast is seen by those who may see the series.
+
+**Tried before it was shown** on the days from 10 to 30 December 2026 as it would have been issued. Starting from the sensor or from the gauge with the difference made almost no difference, and both were nearer than "no change" on average. That is seven days, some of them measured in part, with 19 pairs of a forecast and a day: too few to judge by, so the pages call it an early trial.
+
+**Not forecast.** Oxygen was tried once more, by the hour, from the forecast temperature of the water and the saturation of today: it was clearly worse than "no change" and than the same hour of the day before. The sensor sends whole numbers, which hide small changes. pH and redox were not tried.
+
 ## D-239: Water level of the stream Hrastnica from files handed over; a place without a position belongs to its municipality (2026-12-31)
 
 **Context.** Three gauges stand on the stream Hrastnica. The platform that shows them forbids programs in its terms, so nothing is fetched from it. The owner handed over files. Neither positions nor zero points are known.
@@ -4053,11 +4070,11 @@ The battery alone pays back soonest; every kW of panels adds to what is left and
 - **Files in a folder, one for each place.** `python -m soca_fm.ingest hrastnica` reads all of them each time. Nothing is downloaded, and there is no address.
 - **Restricted.** No licence is stated, and cooperation is in preparation. Names of the places, marks and the municipality are in a private file beside the data. The repository has the numbers 1 to 3.
 - **The time is the beginning of a step.** The files were made some hours before their last step would have ended, and that step has the mean of about 11 readings where a whole one has 29. This last step of a file is left out.
-- **One series, the finer file leads.** The platform thins a long period to about 1,000 means: six months come in steps of 6 h 26 min, a week in about 10 minutes. A long step that begins inside a shorter one is taken back: it stays without a value, with the flag `replaced`.
+- **One series, the finer file leads.** The platform thins a long period to about 1,000 means: six months come in steps of 6 h 26 min, a month in 26 to 44 minutes, a week in about 10. The files of single months cover the whole time, so the long ones are not loaded. A long step that begins inside a shorter one is taken back: it stays without a value, with the flag `replaced`.
 - **A repeated value is no measurement.** Where a gauge was silent the platform repeats its last value, once for 23 days. Two rules tell such steps, and they are stored without a value, with the flag `filled`; the first step of the run stays. A whole number that stands for more than 60 hours: the longest run taken for a calm had 51 hours, while a second gauge stood still for a day and a half as well; the next longer one had 74 (71 in the coarse file). A mean with a fraction that comes six times in a row or more, over more than six hours: by chance it came up to five times, the next longer run had eleven. A shorter silence at a whole number cannot be told from a calm stream and stays, and so does one that has only begun when a file ends; the next file corrects that.
 - **Without a position, but with a municipality.** No point is guessed: it would stand on maps as if it were known. The private file names the municipality, and the registry makes it the parent of the station (`entity.parent_id`). Such a station is among the sensors of a portal and on its board of the rivers, and the right of a portal (D-236) reaches it. It is on no map and in nothing that is reckoned from positions. When the position comes, it is written into the private file and the geometry decides.
-- **Marks of the owner are lines, not alerts.** What the owner calls a raised level is drawn in the chart and told beside the value, "as marked by the municipality". The values are means of hours and come by hand, so an alert would be late and could miss a short peak.
+- **Marks of the owner are lines, not alerts.** What the owner calls a raised level is drawn in the chart and told beside the value, "as marked by the municipality". The values are means and come by hand, so an alert would be late and could miss a short peak.
 
 **Consequences.** Migration 0046 adds triggers that keep `org_place` right for such stations. The board tells a gauge that sent something in the last 30 days, so without a new file the three leave it at the end of January 2027; among the sensors they stay for two years, as an archive.
 
-**Open.** Licence, positions and zero points; finer files of the past months; an official way to read new values.
+**Open.** Licence, positions and zero points; an official way to read new values.

@@ -25,6 +25,14 @@ class ForecastStart(Model):
     )
 
 
+class ForecastBeside(Model):
+    """A sensor that stands beside a gauge: its own values lead, the gauge fills the hours it did not send."""
+
+    gauge: str | None = Field(None, description="Where the gauge is.")
+    filled_hours: int = Field(description="Hours of the start that are the gauge's, with the difference of the two.")
+    hours: int = Field(description="Hours that the forecast starts from.")
+
+
 class ForecastLeftOut(Model):
     issue_time: dt.datetime = Field(description="The newest run, which has no forecast for the series.")
     last_ts: dt.datetime | None = Field(description="The newest value of the series.")
@@ -39,6 +47,7 @@ class ForecastRun(Model):
     kind: str = Field(examples=["baseline"])
     step: str = Field(examples=["0 days 01:00:00"])
     start: ForecastStart | None = Field(None, description="What the forecast starts from; null for older runs.")
+    beside: ForecastBeside | None = Field(None, description="Of a sensor beside a gauge; null for every other series.")
     values: list[ForecastStep]
 
 
@@ -132,6 +141,7 @@ class ForecastAccuracy(Model):
 
 class ForecastSeriesItem(Model):
     series_id: int
+    local: bool = Field(False, description="A sensor of somebody in the area that stands beside a gauge of the state.")
     place: str | None = None
     quantity: str | None = None
     name: str | None = Field(None, description="What the series is, in the caller's language.")

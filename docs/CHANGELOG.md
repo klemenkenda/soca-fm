@@ -6,11 +6,19 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-31: Water level of the stream Hrastnica from files handed over (code, D-239)
 
-- New source `hrastnica`, with a login only: the level at three places since 15 August 2026, in means of 26 minutes to 6.5 hours. Where a gauge was silent the files repeat its last value; long repetitions are left out. Nothing is downloaded. Files that come later are put beside the first ones; where they are finer, they lead.
+- New source `hrastnica`, with a login only: the level at three places since 15 August 2026, in means of 26 to 44 minutes. Where a gauge was silent the files repeat its last value; long repetitions are left out. Nothing is downloaded. Files that come later are put beside the first ones; where they are finer, they lead.
 - Names, marks and the municipality are in a private file on the server, not in the repository.
 - A station of which only the municipality is known is now among the sensors of a portal and on its board of the rivers, and a portal can open its source. It is on no map.
 - A level that the owner of a gauge marks is a line in the chart and stands beside the value on the board and among the sensors. It raises no alert.
-- To deploy: `alembic upgrade head` (0046); restart loader and API; put the files into `<data>/raw/hrastnica/files/1`, `2` and `3` and write `<data>/raw/hrastnica/places.json` (as in `ingest/hrastnica.py`); `python -m soca_fm.ingest hrastnica`; `python -m soca_fm.registry sync`; `python -m soca_fm.rules sync`, if the restart does not do it; build the web; add `hrastnica` to the `grants` of the portal's definition.
+- To deploy: `alembic upgrade head` (0046); restart loader and API; put the files of single months into `<data>/raw/hrastnica/files/1`, `2` and `3` (the three files over all months are not needed: they would only make the stated step longer) and write `<data>/raw/hrastnica/places.json` (as in `ingest/hrastnica.py`); `python -m soca_fm.ingest hrastnica`; `python -m soca_fm.registry sync`; `python -m soca_fm.rules sync`, if the restart does not do it; build the web; add `hrastnica` to the `grants` of the portal's definition.
+
+## 2026-12-31: Forecast for a sensor of the municipality itself: temperature of the water (code, D-238)
+
+- The group `water_temperature` has the first sensor that is not ARSO's. It starts from its own values; the gauge beside it fills the hours it did not send, with the difference of the two (`beside` in `targets.yaml`).
+- Dashboard "Water of the river": "The next days" stands first, with today and three days, the band, what it was made from, and below it the flow and level forecast at the gauge. The curve of the temperature goes on dashed. The card of oxygen says why there is no forecast.
+- Forecasts of a portal: the municipality's own sensors come first and apart from the gauges of the state.
+- API: `beside` in the forecast of a series, `local` in the list of a group.
+- To deploy: pull, `jobs restart api`, build the web, restart the worker of the forecasts. The run of 08:20 UTC of a day is made once for all series of the group, so for a forecast on the same day run once by hand: `python -m soca_fm.forecast run --group water_temperature --issue <now, UTC>`.
 
 ## 2026-12-31: The board of a portal tells the gauges nearest to high water (web)
 

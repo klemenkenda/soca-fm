@@ -313,6 +313,24 @@ test('the forecasts: the own gauge first, a neighbour with its name, and whether
   expect(calls.some((c) => new URL(c.url).pathname === '/api/v1/forecasts/rivers/series' && new URL(c.url).searchParams.get('lang') === 'en')).toBe(true);
 });
 
+test('the forecasts: the sensor of the municipality first and apart from the gauges', async () => {
+  const said = (series_id: number, place: string, local: boolean) => ({ series_id, place, local, lon: 14.1, lat: 46.1, quantity: 'water_temperature', unit: 'Cel', name: 'Water temperature', measured: 5, measured_at: NOW, highest: 6, highest_at: NOW, last: 6, last_at: NOW, accuracy: null });
+  stubApi({
+    ...TABLE,
+    'GET /api/v1/forecasts': { body: { items: [{ id: 'water_temperature', title: 'Water', n_series: 2, model: 'm', state: 'ok', reason: null, last: NOW, step_s: 86400, horizon_s: 345600, every_s: 86400, skill: [], errors: [] }] } },
+    'GET /api/v1/forecasts/water_temperature/series': { body: { group: 'water_temperature', model: 'm', issue_time: NOW, attribution: [], items: [said(30, 'A gauge', false), said(31, 'Our sensor', true)] } },
+    'GET /api/v1/forecasts/water_temperature/curves': { body: { group: 'water_temperature', start: NOW, step_s: 10800, items: [] } },
+  }); // prettier-ignore
+  await renderApp('/org/example/forecasts');
+  await screen.findByRole('heading', { level: 2, name: 'At the gauges and stations of the state' });
+  const [own, others] = (await screen.findAllByRole('table')) as [HTMLElement, HTMLElement];
+  expect(own.closest('section[aria-label="The municipality\'s own sensors"]')).not.toBeNull();
+  expect(own).toHaveTextContent('Our sensor');
+  expect(own).not.toHaveTextContent('A gauge');
+  expect(others).toHaveTextContent('A gauge');
+  expect(others).not.toHaveTextContent('Our sensor');
+});
+
 test('what lies in the municipality comes before what lies in a neighbour', () => {
   const [own, next] = [{ entity_id: 1, name: 'Own', geometry: square(14, 46) }, { entity_id: 2, name: 'Next', geometry: square(14.2, 46) }];
   const org = { municipality: own, neighbours: [next] } as unknown as Org;

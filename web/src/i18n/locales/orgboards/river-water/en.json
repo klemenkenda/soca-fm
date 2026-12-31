@@ -15,7 +15,8 @@
       "water_ph": "pH",
       "water_redox": "Redox potential",
       "air": "Air temperature",
-      "flow": "Flow"
+      "flow": "Flow",
+      "level": "Water level"
     },
     "means": {
       "water_temperature": "Cold water can hold more oxygen than warm water. The water follows the air, but slowly and with smaller swings.",
@@ -45,7 +46,9 @@
       "note": "Averages of hours. Each curve has a scale of its own, so a large swing in the picture can be a small one in the water. The measurements are not checked.",
       "silent": "The sensors sent no data {{spans}}.",
       "between": "from {{from}} to {{to}}",
-      "since": "since {{from}}"
+      "since": "since {{from}}",
+      "dashed": "Dashed: our forecast, as means of days, with its band.",
+      "coming": "forecast, mean of the day"
     },
     "others": {
       "title": "Water temperature elsewhere",
@@ -83,6 +86,24 @@
       "electrical_conductivity": "How much is dissolved in the water, mostly minerals from the rock.",
       "sediment_concentration": "What floats in the water, mostly soil; after rain there is more of it."
     },
-    "whole": "The sensor gives whole numbers only, so small changes do not show."
+    "whole": "The sensor gives whole numbers only, so small changes do not show.",
+    "ahead": {
+      "title": "The next days",
+      "what": "Water temperature:",
+      "own": "the municipality's own sensor",
+      "today": "today",
+      "band": "between {{low}} and {{high}}",
+      "lead": "The mean of each day. In about eight of ten cases it should lie between the two smaller numbers.",
+      "from": "Our own forecast of {{time}}, an early trial: the sensor is new, so it could be checked on a few past days only. It follows ECMWF's forecast of the air temperature",
+      "whole": "and starts from the sensor's own measurements.",
+      "filled": "and starts from the sensor's own measurements. Of the {{of}} hours before it the sensor did not send {{n}}; they come from the gauge beside it ({{gauge}}), with the difference between the two.",
+      "filledAll": "and starts from the gauge beside the sensor ({{gauge}}), with the difference between the two, since the sensor sent nothing in the {{of}} hours before it.",
+      "unnamed": "not public",
+      "none": "There is no forecast now: neither the sensor nor the gauge beside it has sent enough.",
+      "gauge": "For context, the river at the gauge",
+      "rises": "now {{now}}, highest in the next three days {{high}} ({{time}})",
+      "steady": "now {{now}}, no rise expected in the next three days"
+    },
+    "noForecast": "We do not forecast it: in a trial our forecast was no better than \"it stays as it is\"."
   }
 }

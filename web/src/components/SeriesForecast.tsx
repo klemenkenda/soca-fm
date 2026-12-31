@@ -67,6 +67,7 @@ export function SeriesForecast({ series }: { series: Series }) {
             to: formatInstant(run.values.at(-1)!.ts, lang, series.time_label),
           })}{' '}
           {t('forecast.band')}
+          {run.beside != null && run.beside.filled_hours > 0 && <> {t('forecast.filled', { n: run.beside.filled_hours, of: run.beside.hours })}</>}
           {start?.readings != null && <> {t('forecast.startPart', { day, n: start.readings })}</>}
           {start && start.readings == null && start.behind > 0 && <> {t('forecast.startOld', { day })}</>}
         </p>

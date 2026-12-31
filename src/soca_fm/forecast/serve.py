@@ -17,6 +17,7 @@ from typing import Any
 import pandas as pd
 import psycopg
 
+from soca_fm.store.existing import existing
 from soca_fm.store.queries import forecasts as queries
 from soca_fm.store.queries.access import Access
 
@@ -200,7 +201,8 @@ ORDER BY 1
 _RUN = """
 SELECT r.run_id, r.issue_time, m.name, m.version, m.kind, r.inputs->'groups'->%(group)s->'context'->>1 AS last_step,
        (r.inputs->'groups'->%(group)s->'stale_steps'->>%(key)s)::int AS stale,
-       (r.inputs->'groups'->%(group)s->'part_of_step'->>%(key)s)::int AS readings
+       (r.inputs->'groups'->%(group)s->'part_of_step'->>%(key)s)::int AS readings,
+       r.inputs->'groups'->%(group)s->'beside'->%(key)s AS beside
   FROM forecast_run r JOIN model m USING (model_id)
  WHERE r.scenario_run_id IS NULL AND r.status = 'done' AND r.inputs->'groups' ? %(group)s AND m.name = %(model)s
    AND NOT r.inputs ? 'thinned'
@@ -258,6 +260,21 @@ def evaluation(conn: psycopg.Connection[Any], series_id: int, model: str) -> lis
     return [out[k] for k in sorted(out)]  # backtest, then live
 
 
+# the name of the gauge only where everybody may see it
+_GAUGE = f"""
+SELECT e.name FROM series s JOIN source o USING (source_id) JOIN entity e ON e.entity_id = s.entity_id AND {existing("e")}
+ WHERE s.series_id = %s AND 'public' = ALL (ARRAY[s.access_class, o.access_class, e.access_class])
+"""
+
+
+def _beside(conn: psycopg.Connection[Any], made: dict[str, Any] | None) -> dict[str, Any] | None:
+    """How many hours of the start the gauge beside a sensor had to fill."""
+    if made is None:
+        return None
+    name = conn.execute(_GAUGE, [made["gauge"]]).fetchone()
+    return {"gauge": name[0] if name else None, "filled_hours": made["filled_hours"], "hours": made["hours"]}
+
+
 def _start(last: str | None, stale: int | None, readings: int | None, group: Group) -> dict[str, Any] | None:
     """The step a forecast starts from: the newest one known when it was issued."""
     if last is None or stale is None:
@@ -313,6 +330,7 @@ def of_series(
             "kind": run[4],
             "step": str(g.step),
             "start": _start(run[5], run[6], run[7], g),
+            "beside": _beside(conn, run[8]),
             "values": list(steps.values()),
         }
     if evaluated:

@@ -7223,6 +7223,27 @@ export interface components {
              */
             skill?: number | null;
         };
+        /**
+         * ForecastBeside
+         * @description A sensor that stands beside a gauge: its own values lead, the gauge fills the hours it did not send.
+         */
+        ForecastBeside: {
+            /**
+             * Filled Hours
+             * @description Hours of the start that are the gauge's, with the difference of the two.
+             */
+            filled_hours: number;
+            /**
+             * Gauge
+             * @description Where the gauge is.
+             */
+            gauge?: string | null;
+            /**
+             * Hours
+             * @description Hours that the forecast starts from.
+             */
+            hours: number;
+        };
         /** ForecastCurve */
         ForecastCurve: {
             /** P10 */
@@ -7467,6 +7488,8 @@ export interface components {
         };
         /** ForecastRun */
         ForecastRun: {
+            /** @description Of a sensor beside a gauge; null for every other series. */
+            beside?: components["schemas"]["ForecastBeside"] | null;
             /**
              * Issue Time
              * Format: date-time
@@ -7514,6 +7537,12 @@ export interface components {
             last_at?: string | null;
             /** Lat */
             lat?: number | null;
+            /**
+             * Local
+             * @description A sensor of somebody in the area that stands beside a gauge of the state.
+             * @default false
+             */
+            local: boolean;
             /** Lon */
             lon?: number | null;
             /** Measured */

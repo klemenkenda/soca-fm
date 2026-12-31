@@ -15,7 +15,8 @@
       "water_ph": "pH",
       "water_redox": "Redoks potencial",
       "air": "Temperatura zraka",
-      "flow": "Pretok"
+      "flow": "Pretok",
+      "level": "Vodostaj"
     },
     "means": {
       "water_temperature": "Hladna voda lahko sprejme več kisika kot topla. Voda sledi zraku, a počasi in z manjšimi nihanji.",
@@ -47,7 +48,9 @@
       "note": "Povprečja ur. Vsaka krivulja ima svoje merilo, zato je lahko veliko nihanje na sliki v vodi majhno. Meritve niso preverjene.",
       "silent": "Senzorji niso poslali podatkov {{spans}}.",
       "between": "od {{from}} do {{to}}",
-      "since": "od {{from}} naprej"
+      "since": "od {{from}} naprej",
+      "dashed": "Črtkano: naša napoved, povprečja dni, s pasom.",
+      "coming": "napoved, povprečje dneva"
     },
     "others": {
       "title": "Temperatura vode drugod",
@@ -85,6 +88,24 @@
       "electrical_conductivity": "Koliko snovi je raztopljenih v vodi, večinoma mineralov iz kamnin.",
       "sediment_concentration": "Kar plava v vodi, večinoma prst; po dežju je je več."
     },
-    "whole": "Senzor daje le cela števila, zato se majhne spremembe ne vidijo."
+    "whole": "Senzor daje le cela števila, zato se majhne spremembe ne vidijo.",
+    "ahead": {
+      "title": "Naslednji dnevi",
+      "what": "Temperatura vode:",
+      "own": "lastni senzor občine",
+      "today": "danes",
+      "band": "med {{low}} in {{high}}",
+      "lead": "Povprečje vsakega dne. V približno osmih od desetih primerov naj bi bilo med manjšima številkama.",
+      "from": "Naša napoved, {{time}}, zgodnji poskus: senzor je nov, zato smo jo lahko preverili le na nekaj preteklih dneh. Sledi napovedi temperature zraka ECMWF",
+      "whole": "in se začne z meritvami senzorja.",
+      "filled": "in se začne z meritvami senzorja. Od {{of}} ur pred njo jih senzor ni poslal {{n}}; te so s postaje ob njem ({{gauge}}), popravljene za razliko med obema.",
+      "filledAll": "in se začne z meritvami postaje ob senzorju ({{gauge}}), popravljenimi za razliko med obema, ker senzor v {{of}} urah pred njo ni poslal ničesar.",
+      "unnamed": "ni javna",
+      "none": "Napovedi zdaj ni: ne senzor ne postaja ob njem nista poslala dovolj podatkov.",
+      "gauge": "Za primerjavo reka na vodomerni postaji",
+      "rises": "zdaj {{now}}, najvišje v naslednjih treh dneh {{high}} ({{time}})",
+      "steady": "zdaj {{now}}, v naslednjih treh dneh ne pričakujemo porasta"
+    },
+    "noForecast": "Ne napovedujemo ga: v poskusu naša napoved ni bila boljša od predpostavke, da ostane enako."
   }
 }

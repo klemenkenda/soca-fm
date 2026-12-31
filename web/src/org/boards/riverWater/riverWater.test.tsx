@@ -1,13 +1,14 @@
 // The dashboard about the water of a river. All values are invented.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 
 import i18n from '../../../i18n';
 import { stubApi } from '../../../test/app';
 import { OrgContext, type Org } from '../../context';
-import { scaleOf } from './Courses';
-import { isWhole, kmBetween, placesOf, silences, usualDay, type Values } from './data';
+import { Courses, scaleOf } from './Courses';
+import { daysAhead, type Entity, type Forecast, highestAhead, isWhole, kmBetween, placesOf, silences, usualDay, type Values } from './data';
+import { Ahead } from './Ahead';
 import { useNow } from './useNow';
 
 const NOW = Date.now();
@@ -101,4 +102,69 @@ test('sensors that are silent are named, and without any there is no dashboard',
 test('samples of the past alone make no dashboard', async () => {
   say([item(1, 9000)]);
   expect(await screen.findByText('none')).toBeVisible();
+});
+
+const DAY = 86_400_000;
+/** The end of the day of UTC that many days after today: that is how a mean of a day is stamped. */
+const dayEnd = (n: number, from: number) => new Date((Math.floor(from / DAY) + 1 + n) * DAY).toISOString();
+const forecast = (from: number, beside: object | null = null) =>
+  ({
+    series_id: 21, group: 'water_temperature', model: 'water_temp', models: [], reference: 'persistence', left_out: null, evaluation: [],
+    forecast: { issue_time: new Date(from).toISOString(), version: '1', kind: 'statistical', step: '1 days 00:00:00', beside, values: [-1, 0, 1, 2].map((n) => ({ ts: dayEnd(n, from), p10: 4 + n, p50: 5 + n, p90: 6 + n })) },
+  }) as unknown as Forecast; // prettier-ignore
+
+test('the days ahead begin with today, each at its middle', () => {
+  const noon = Date.UTC(2026, 11, 10, 11);
+  const days = daysAhead(forecast(noon), noon);
+  expect(days.map((d) => [d.at, d.today, d.p50])).toEqual([[Date.UTC(2026, 11, 10, 12), true, 5], [Date.UTC(2026, 11, 11, 12), false, 6], [Date.UTC(2026, 11, 12, 12), false, 7]]);
+  expect(daysAhead(undefined, noon)).toEqual([]);
+  const hourly = { forecast: { step: '0 days 01:00:00', values: [[1, 5], [2, 9], [80, 50]].map(([h, p50]) => ({ ts: new Date(noon + h! * 3_600_000).toISOString(), p50 })) } } as unknown as Forecast;
+  expect(daysAhead(hourly, noon)).toEqual([]);
+  expect(highestAhead(hourly, noon)?.value).toBe(9); // what comes after three days is left out
+});
+
+const place = (entity_id: number, name: string, series: object[]) => ({ entity_id, name, attrs: {}, attribution: [], relations: [], series }) as unknown as Entity;
+const measured = (series_id: number, quantity: string, value: number, unit: string) => ({ series_id, quantity, unit, latest: { ts: ago(0.2), value } });
+const showAhead = (beside: object, gauge?: Entity) => {
+  stubApi({
+    'GET /api/v1/series/21/forecast': { body: forecast(NOW, beside) },
+    'GET /api/v1/series/31/forecast': { body: { forecast: { step: '0 days 01:00:00', values: [{ ts: ago(-5), p50: 12 }, { ts: ago(-9), p50: 20 }] } } },
+  });
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>
+        <Ahead entity={place(2, 'A river, the bridge', [measured(21, 'water_temperature', 5, 'Cel')])} beside={gauge} now={NOW} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}; // prettier-ignore
+
+test('the next days of the own sensor, what they are made from, and the gauge below as context', async () => {
+  showAhead({ gauge: 'The mill', filled_hours: 30, hours: 48 }, place(3, 'The mill', [measured(31, 'discharge', 10, 'm3/s')]));
+  const card = await screen.findByRole('region', { name: 'The next days' });
+  expect(await screen.findByText(/10 m³\/s, highest in the next three days 20 m³\/s/)).toBeVisible();
+  expect(card).toHaveTextContent("Water temperature: A river, the bridge the municipality's own sensor");
+  expect(card).toHaveTextContent('between 5 °C and 7 °C');
+  expect(card).toHaveTextContent('Of the 48 hours before it the sensor did not send 30; they come from the gauge beside it (The mill)');
+});
+
+test('a sensor without holes starts from itself alone, and one that was silent from the gauge', async () => {
+  showAhead({ gauge: null, filled_hours: 0, hours: 48 });
+  expect(await screen.findByText(/and starts from the sensor's own measurements\.$/)).toBeVisible();
+  cleanup();
+  showAhead({ gauge: null, filled_hours: 48, hours: 48 });
+  expect(await screen.findByText(/starts from the gauge beside the sensor \(not public\)/)).toBeVisible();
+});
+
+test('the curve of the temperature goes on dashed as far as the forecast, and the others end now', () => {
+  const now = Date.UTC(2026, 11, 10, 11);
+  const data = { ts: [now - 2 * 3_600_000, now - 3_600_000].map((x) => new Date(x).toISOString()), value: [5, 5] } as unknown as Values;
+  const course = { digits: 1, unit: 'Cel', data };
+  const { container } = render(<Courses now={now} days={14} courses={[{ key: 'a', title: 'Warm', ahead: daysAhead(forecast(now), now), ...course }, { key: 'b', title: 'Other', ...course }]} />);
+  const [warm, other] = [...container.querySelectorAll('figure')];
+  expect(warm!.querySelectorAll('path[class*="coming"]')).toHaveLength(1);
+  expect(other!.querySelectorAll('path[class*="coming"]')).toHaveLength(0);
+  fireEvent.change(screen.getByRole('slider'), { target: { value: String(now + 30 * 3_600_000) } });
+  expect(warm).toHaveTextContent('6 °Cforecast, mean of the day');
+  expect(other).toHaveTextContent('Other–');
 });
