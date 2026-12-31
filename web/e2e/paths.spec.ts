@@ -3048,6 +3048,14 @@ for (const width of [1280, 390])
       await expect(scheme.getByText('usually 3.5 h')).toBeVisible();
       const waves = page.getByRole('region', { name: 'The wave on its way' });
       await expect(waves.getByRole('img')).toHaveCount(5);
+      // no name of a level covers another one, and each stands in one line
+      const covered = await waves.locator('figure').evaluateAll((rows) =>
+        rows.map((row) => {
+          const names = [...row.querySelectorAll('div > small')].map((x) => x.getBoundingClientRect()).sort((a, b) => a.top - b.top);
+          return { names: names.length, bad: names.filter((x, i) => x.height > 20 || (i > 0 && x.top < names[i - 1]!.bottom)).length };
+        }),
+      );
+      expect(covered.every((x) => x.names > 0 && x.bad === 0), JSON.stringify(covered)).toBe(true);
       await waves.getByRole('slider').press('ArrowLeft');
       await waves.getByRole('button', { name: 'Now' }).click();
       await expect(page.getByText('14.6 mm')).toBeVisible();

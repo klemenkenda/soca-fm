@@ -13,7 +13,7 @@ import { Floods } from './Floods';
 import { Past } from './Past';
 import { Apart, Scheme } from './Scheme';
 import { useNow } from './useNow';
-import { pathOf, Waves } from './Waves';
+import { namesOf, pathOf, Waves } from './Waves';
 
 vi.mock('../../../components/map/Leaflet', async (actual) => ({ ...(await actual<object>()), LeafletMap: () => null }));
 
@@ -99,6 +99,16 @@ test('the waves stand from the upper gauge to the lowest, and tell the flow of t
   expect(screen.getAllByText('first high-water level 320 m³/s')).toHaveLength(2); // far above the curves: named, not drawn
   expect(screen.getByRole('button', { name: 'Now' })).toBeDisabled();
   expect(screen.getByRole('slider')).toBeVisible();
+});
+
+test('levels too close for a name each share one', () => {
+  expect(namesOf([60, 45, 10].map((y) => ({ y }))).map((g) => g.map((l) => l.y))).toEqual([[10], [45, 60]]);
+  expect(namesOf([48, 29, 10].map((y) => ({ y }))).map((g) => g.map((l) => l.y))).toEqual([[10, 29], [48]]); // measured from the name, not from the line before
+  const near = (values: number[]) => ({ ...chart([300, 310]), rules: RULES.map((r, i) => ({ ...r, value: values[i]! })) });
+  const flows = new Map([[1, near([320, 340, 360])], [5, near([100, 200, 340])]]);
+  show(<Waves reaches={reachesOf(PAIRS)} flows={flows} now={NOW} />);
+  expect(screen.getByText('first, second, and third high-water level')).toBeVisible();
+  for (const name of ['level 1', 'level 2', 'level 3']) expect(screen.getByText(name)).toBeVisible(); // far enough apart: as ARSO's rule names them
 });
 
 test('past high waters name the period and that they are means of days', async () => {
