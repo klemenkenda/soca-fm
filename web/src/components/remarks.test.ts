@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import { expect, test } from 'vitest';
 
-import { apart, byFuel, listed, sampled, samplesOnly } from './remarks';
+import { apart, byFuel, listed, oneOfEachFuel, sampled, samplesOnly } from './remarks';
 
 test('a limit is taken out of the curve and kept beside it', () => {
   const { measured, limits } = apart({ value: [1, 2, null, 100, 4], remarks: { below_detection: [1, 2], above_range: [3] } });
@@ -48,4 +48,13 @@ test('the prices of a petrol station are in the order of the fuels, those no lon
   expect(byFuel(list).map((s) => s.variable)).toEqual(['95', '100', 'dizel', 'dizel-premium', 'KOEL', 'new', '98'].map((f) => `price_${f}`));
   const other = [{ quantity: 'discharge' }, price('95')];
   expect(byFuel(other)).toBe(other);
+});
+
+test('of a fuel read today and told by day, a list of newest values has the first only, and a list of all has the newest first', () => {
+  const price = (id: number, fuel: string, last_ts: string) => ({ id, quantity: 'fuel_price', variable: `price_${fuel}`, last_ts });
+  const list = [price(1, 'dizel', '2026-12-31T06:00:00Z'), price(2, '95', '2026-12-31T06:00:00Z'), price(3, 'dizel', '2026-12-30T23:00:00Z'), price(4, '95', '2026-12-30T23:00:00Z')];
+  expect(byFuel(list).map((s) => s.id)).toEqual([2, 4, 1, 3]);
+  expect(byFuel(oneOfEachFuel(list)).map((s) => s.id)).toEqual([2, 1]);
+  const winds = [{ quantity: 'wind_speed', variable: 'wind' }, { quantity: 'wind_speed', variable: 'wind' }];
+  expect(oneOfEachFuel(winds)).toEqual(winds);
 });

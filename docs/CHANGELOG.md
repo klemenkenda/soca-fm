@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-31: The two prices of one fuel at a station have two names (code)
+
+- Each fuel stood twice under one name: the price as last read (kept since 20 December), and one price for each day, for most stations since 2020. The first stays "Cena goriva 95", the second is now "Cena goriva 95, po dnevih" ("Fuel price, 95, by day").
+- At a station the newest price of a fuel comes first and its history after it. The situation board shows one value of each fuel.
+- To deploy: pull, `jobs restart api`, `jobs restart notify`, `jobs restart chat`, build the web. The job `registry` renames the series at its next run; `python -m soca_fm.registry sync --source goriva` does it at once. No migration.
+
 ## 2026-12-31: The name of a fuel price says the fuel (code)
 
 - Every price was "Cena goriva" on a Slovenian page, and the fuel stood only in the line below. Now the series are "Cena goriva 95", "Cena goriva dizel premium", "Cena kurilnega olja", "Cena avtoplina (LPG)" and so on; in English "Fuel price, 95". A code nobody knows yet is shown as it is. The national medians, the prices with and without taxes of the Oil Bulletin and the numbers of stations say what they are and of which fuel.
