@@ -54,6 +54,7 @@ from soca_fm.config import get_settings
 from soca_fm.ingest import common as ingest
 from soca_fm.jobs import alerts as mail
 from soca_fm.jobs import common as C
+from soca_fm.registry import series_names
 from soca_fm.registry.road_names import slovenian
 from soca_fm.store import jobs
 
@@ -184,7 +185,7 @@ _ALERT = """
 SELECT a.alert_id, a.class, a.level, a.state, a.subject, a.title, a.text, a.opened_at, a.closed_at, a.peak_value,
        a.peak_ts, a.last_value, a.last_ts, a.evidence, r.code AS rule, r.label_en, r.label_sl, r.basis, r.basis_url,
        q.code AS quantity, q.name_en AS quantity_en, q.name_sl AS quantity_sl, coalesce(q.unit, s.unit) AS unit,
-       e.name AS place
+       NULLIF(NULLIF(s.meta ->> 'name', s.variable), s.statistic) AS series_name, e.name AS place
   FROM alert a JOIN rule r USING (rule_id)
   LEFT JOIN series s USING (series_id) LEFT JOIN quantity q ON q.quantity_id = s.quantity_id
   LEFT JOIN entity e ON e.entity_id = a.entity_id
@@ -230,12 +231,17 @@ def coming(a: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def title(a: dict[str, Any], lang: str) -> str:
+    # "Fuel price" leaves open of which fuel: there the name of the series stands for that of the quantity
+    own = a.get("series_name") if a.get("quantity") in series_names.SAYS_LITTLE else None
     # the stored title is English; Slovenian is put together from the place, the quantity and the label
     if lang == "sl" and a.get("place") and a.get("quantity_en") and a.get("label_sl"):
         what = a["label_sl"]
         if ahead := coming(a):
             what = f"napovedano nad pragom ({ahead['label_sl']})"
-        return f"{slovenian(a['place'])}: {a.get('quantity_sl') or a['quantity_en']}: {what}"
+        called = (own and series_names.slovenian(own)) or a.get("quantity_sl") or a["quantity_en"]
+        return f"{slovenian(a['place'])}: {called}: {what}"
+    if own and a.get("quantity_en"):
+        return str(a["title"]).replace(f": {a['quantity_en']}: ", f": {own}: ", 1)
     return str(a["title"])
 
 

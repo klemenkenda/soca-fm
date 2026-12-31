@@ -116,9 +116,10 @@ function SeriesPicker({ value, onChange }: { value: number; onChange: (id: numbe
     quantity?: string | null;
     variable?: string | null;
     name?: string | null;
+    name_sl?: string | null;
   }) => {
     const code = s.quantity ?? s.variable ?? '';
-    return [s.place, seriesLabel(s, quantities.data?.get(code)?.name ?? plainCode(code))].filter(Boolean).join(': ');
+    return [s.place, seriesLabel({ name: (i18n.language === 'sl' && s.name_sl) || s.name }, quantities.data?.get(code)?.name ?? plainCode(code))].filter(Boolean).join(': ');
   };
   const items = asked.length >= 2 ? (found.data?.pages.flatMap((p) => p.items) ?? []) : [];
   return (

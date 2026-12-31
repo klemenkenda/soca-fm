@@ -22,6 +22,7 @@ from soca_fm import semantics
 from soca_fm.ingest import meta as ingest_meta
 from soca_fm.ingest import pc_fvg, river_quality
 from soca_fm.registry import names
+from soca_fm.registry.series_names import fuel_series
 
 # ------------------------------------------------------------------ names of the same concept
 STATION_KEYS = (
@@ -882,6 +883,8 @@ def normalise(source: str, record: dict[str, Any], table: Any = None) -> NormalR
     official = kind == "measured" and (official_in is None or m.get("dataset") in official_in)
 
     meta: dict[str, Any] = {"raw": clean({k: v for k, v in m.items() if k != "source"}), "name": sem["long_name"]}
+    if source == "goriva" and (named := fuel_series(key, variable)):
+        meta["name"] = named  # the semantic table has one row for all fuels
     for k in ("valid_min", "valid_max"):
         if sem.get(k) is not None:
             meta[k] = sem[k]

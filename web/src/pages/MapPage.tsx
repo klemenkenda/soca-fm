@@ -66,7 +66,7 @@ import css from '../components/map/map.module.css';
 import { TypeWord } from '../components/map/PlantSign';
 import { inDrawingOrder, lookOf, PACES, slowOnes } from '../components/map/traffic';
 import { impossible, insteadOf, LeftOut } from '../components/possible';
-import { listed, sampled, samplesOnly, told } from '../components/remarks';
+import { byFuel, listed, sampled, samplesOnly, told } from '../components/remarks';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
 import {
@@ -162,8 +162,10 @@ function Drawer({ id, notes, onClose }: { id: number; notes?: string[]; onClose:
       </button>
       <Answer query={entity}>
         {(data) => {
-          const list = [...data.series].sort(
-            (a, b) => (b.last_ts ?? '').localeCompare(a.last_ts ?? '') || name(a).localeCompare(name(b), lang, { numeric: true }),
+          const list = byFuel(
+            [...data.series].sort(
+              (a, b) => (b.last_ts ?? '').localeCompare(a.last_ts ?? '') || name(a).localeCompare(name(b), lang, { numeric: true }),
+            ),
           );
           const q = filter.trim().toLowerCase();
           const shown = q ? list.filter((s) => `${name(s)} ${s.name ?? ''} ${s.key}`.toLowerCase().includes(q)) : list;

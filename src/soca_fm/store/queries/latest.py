@@ -101,3 +101,13 @@ def latest(
 
 
 __all__ = ["LATEST_MAX", "LEVELS", "latest"]
+
+
+def names(conn: psycopg.Connection[Any], access: Access, series: list[int]) -> dict[int, str | None]:
+    """{series: its own name}, of those the caller may see."""
+    rows = conn.execute(
+        "SELECT s.series_id, NULLIF(NULLIF(s.meta ->> 'name', s.variable), s.statistic) FROM series s "
+        f"WHERE s.series_id = ANY(%s) AND {access.clause('s.access_class', 's.source_id', 's.entity_id')}",
+        [series],
+    )
+    return {number: name for number, name in rows}

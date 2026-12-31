@@ -26,6 +26,10 @@ class LatestItem(Model):
     lon: float | None = None
     lat: float | None = None
     series_id: int
+    series_name: str | None = Field(
+        None, description="The series' own name, where the quantity leaves open what the value is of: which fuel."
+    )
+    series_name_sl: str | None = None
     ts: dt.datetime
     value: float | None = Field(None, description="Null when the value is flagged as invalid.")
     remark: Remark | None = Field(None, description=REMARK)

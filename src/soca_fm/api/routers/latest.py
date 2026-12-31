@@ -8,6 +8,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Query, Request
 from starlette.responses import Response
 
+from soca_fm.registry.series_names import SAYS_LITTLE, in_language
 from soca_fm.store.flags import NOT_EXACT
 from soca_fm.store.queries import latest as latest_queries
 from soca_fm.store.queries import registry
@@ -55,6 +56,11 @@ def latest(
             r["age_s"] = (now - r["ts"]).total_seconds()
             if remark := NOT_EXACT.get(r.pop("flag")):
                 r["remark"] = remark
+        if quantity in SAYS_LITTLE:
+            called = latest_queries.names(db.conn, access, [r["series_id"] for r in rows])
+            for r in rows:
+                name = called.get(r["series_id"])
+                r["series_name"], r["series_name_sl"] = name, in_language(name, "sl")
         body = {
             "quantity": quantity,
             "items": rows[:most],

@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import { expect, test } from 'vitest';
 
-import { apart, listed, sampled, samplesOnly } from './remarks';
+import { apart, byFuel, listed, sampled, samplesOnly } from './remarks';
 
 test('a limit is taken out of the curve and kept beside it', () => {
   const { measured, limits } = apart({ value: [1, 2, null, 100, 4], remarks: { below_detection: [1, 2], above_range: [3] } });
@@ -40,4 +40,12 @@ test('a list names a series in the language of the page, and the English name of
   expect(listed(t, 'en', both, 'Wind speed', 'w')).toEqual({ name: 'Wind gust' });
   const river = ((k: string) => (k === 'riverQuality.nitrate' ? 'Nitrat, kot NO₃' : '')) as unknown as TFunction;
   expect(listed(river, 'sl', { source: 'river_quality', variable: 'nitrate' }, 'Nitrat v rekah', 'n')).toEqual({ name: 'Nitrat, kot NO₃' });
+});
+
+test('the prices of a petrol station are in the order of the fuels, those no longer sold last', () => {
+  const price = (fuel: string, last_ts = '2026-12-30T00:00:00Z') => ({ quantity: 'fuel_price', variable: `price_${fuel}`, last_ts });
+  const list = [price('new'), price('KOEL'), price('dizel-premium'), price('100'), price('dizel'), price('98', '2024-05-01T00:00:00Z'), price('95')];
+  expect(byFuel(list).map((s) => s.variable)).toEqual(['95', '100', 'dizel', 'dizel-premium', 'KOEL', 'new', '98'].map((f) => `price_${f}`));
+  const other = [{ quantity: 'discharge' }, price('95')];
+  expect(byFuel(other)).toBe(other);
 });

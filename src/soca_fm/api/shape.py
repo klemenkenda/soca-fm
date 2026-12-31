@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from soca_fm.registry.series_names import slovenian
+from soca_fm.registry.series_names import SAYS_LITTLE, fuel_variable, slovenian
 from soca_fm.store.flags import NOT_EXACT
 
 Row = dict[str, Any]
@@ -34,7 +34,9 @@ def series(row: Row, *, latest: bool = False) -> Row:
 def variable(row: Row) -> Row:
     """A source's variable as the catalogue shows it."""
     out = {k: v for k, v in row.items() if k != "n_variables"}
-    return out | {"name_sl": slovenian(row["name"]) if row["name"] else None}
+    if not row["name"] and row["quantity"] in SAYS_LITTLE:
+        out["name"] = fuel_variable(row["variable"])
+    return out | {"name_sl": slovenian(out["name"]) if out["name"] else None}
 
 
 def meta(row: Row) -> Row:

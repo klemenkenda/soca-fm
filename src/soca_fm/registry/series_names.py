@@ -161,12 +161,80 @@ TOWARDS = {"East": "vzhodu", "North": "severu"}
 WAY = {"entry": "vstop", "exit": "izstop"}
 
 
+# The fuels of goriva.si by their code, in the order in which people look for them: the word in English, and in Slovenian
+# what follows "Cena" and what stands alone. A code that is not here is told as it is.
+PETROL: dict[str, tuple[str, str, str]] = {
+    "95": ("95", "goriva 95", "95"),
+    "98": ("98", "goriva 98", "98"),
+    "100": ("100", "goriva 100", "100"),
+    "dizel": ("diesel", "goriva dizel", "dizel"),
+    "dizel-premium": ("diesel premium", "goriva dizel premium", "dizel premium"),
+    "hvo": ("HVO", "goriva HVO", "HVO"),
+    "KOEL": ("heating oil", "kurilnega olja", "kurilno olje"),
+    "avtoplin-lpg": ("LPG", "avtoplina (LPG)", "avtoplin (LPG)"),
+    "cng": ("CNG", "stisnjenega zemeljskega plina (CNG)", "stisnjen zemeljski plin (CNG)"),
+    "lng": ("LNG", "utekočinjenega zemeljskega plina (LNG)", "utekočinjen zemeljski plin (LNG)"),
+}
+_PETROL = {en: (of, alone) for en, of, alone in PETROL.values()}
+_TAX = {"with_tax": "with", "wo_tax": "without"}
+_TAXES = {"with": "z davki", "without": "brez davkov"}
+# quantities whose own name leaves open what a series is of: there the name of the series is always told
+SAYS_LITTLE = frozenset({"fuel_price", "reporting_stations"})
+
+
+def fuel_series(key: str, variable: str) -> str | None:
+    """The English name of a series of fuel prices, with the fuel in it. The median of the country has the variable of
+    the stations, and the Oil Bulletin has one variable for all fuels: only the key tells those."""
+    if m := re.fullmatch(r"wob:[^:]+:([^:]+):(with_tax|wo_tax)", key):
+        return f"Fuel price, {_fuel(m[1])}, {_TAX[m[2]]} taxes (EU Oil Bulletin)"
+    if m := re.fullmatch(r"n_stations_(.+)", variable):
+        return f"Petrol stations with a price, {_fuel(m[1])}"
+    if m := re.fullmatch(r"price_(.+)", variable):
+        return f"{'Median fuel price in Slovenia' if ':median:' in key else 'Fuel price'}, {_fuel(m[1])}"
+    return None
+
+
+def fuel_variable(variable: str) -> str | None:
+    """What a variable of the fuel prices is called where its series have several names."""
+    if tax := _TAX.get(variable.removeprefix("price_")):
+        return f"Fuel price {tax} taxes (EU Oil Bulletin)"
+    return fuel_series("", variable)
+
+
+def fuel_rank(variable: str | None) -> tuple[int, str]:
+    """The place of a fuel in a list of the prices of one station."""
+    code = (variable or "").removeprefix("price_")
+    return (list(PETROL).index(code) if code in PETROL else len(PETROL), code)
+
+
+def _fuel(code: str) -> str:
+    return PETROL[code][0] if code in PETROL else code
+
+
+def _price(word: str) -> str:
+    return f"Cena {_PETROL[word][0] if word in _PETROL else f'goriva {word}'}"
+
+
 def _border(what: str) -> Callable[[re.Match[str]], str]:
     return lambda m: f"{what} {m[1].upper()}→{m[2].upper()}"
 
 
 # Names built from parts. A part that is in none of the tables leaves the name as it is
 _BUILT: tuple[tuple[str, Callable[[re.Match[str]], str]], ...] = (
+    (
+        r"Fuel price, (.+), (with|without) taxes \(EU Oil Bulletin\)",
+        lambda m: f"{_price(m[1])} {_TAXES[m[2]]} (naftni bilten EU)",
+    ),
+    (
+        r"Fuel price (with|without) taxes \(EU Oil Bulletin\)",
+        lambda m: f"Cena goriva {_TAXES[m[1]]} (naftni bilten EU)",
+    ),
+    (r"Fuel price, (.+)", lambda m: _price(m[1])),
+    (r"Median fuel price in Slovenia, (.+)", lambda m: f"{_price(m[1])}, mediana v Sloveniji"),
+    (
+        r"Petrol stations with a price, (.+)",
+        lambda m: f"Število črpalk s ceno, {_PETROL[m[1]][1] if m[1] in _PETROL else m[1]}",
+    ),
     (r"Net physical exchange with (.+)", lambda m: f"Fizična izmenjava elektrike {WITH[m[1]]}, neto"),
     (r"Generation: (.+)", lambda m: f"Proizvodnja elektrike: {FUELS[m[1]]}"),
     (r"Generation per type \((.+)\)", lambda m: f"Proizvodnja elektrike: {FUELS[m[1]]}"),

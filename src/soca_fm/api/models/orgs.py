@@ -74,6 +74,7 @@ class SensorSeries(Model):
     quantity_name: str | None = None
     variable: str | None = None
     name: str | None = None
+    name_sl: str | None = Field(None, description="The name in Slovenian, where there is one.")
     unit: str | None = None
     state: State = Field(
         description="`late`: a value should be here by now. `silent`: long since. `off`: none is awaited."

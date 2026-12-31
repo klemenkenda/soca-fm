@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-31: The name of a fuel price says the fuel (code)
+
+- Every price was "Cena goriva" on a Slovenian page, and the fuel stood only in the line below. Now the series are "Cena goriva 95", "Cena goriva dizel premium", "Cena kurilnega olja", "Cena avtoplina (LPG)" and so on; in English "Fuel price, 95". A code nobody knows yet is shown as it is. The national medians, the prices with and without taxes of the Oil Bulletin and the numbers of stations say what they are and of which fuel.
+- The name is made in the registry (`registry/series_names.py`), so it holds on the page of a station, in lists, charts, alerts, the chat and the portals. The map of the quantity, its table and a ranking name the fuel beside the station: `series_name` in `GET /latest`. The quantity itself stays "Cena goriva".
+- The prices of a station are in the order 95, 98, 100, diesel, diesel premium, others; what is no longer sold comes last.
+- To deploy: pull, `jobs restart api`, `jobs restart notify`, `jobs restart chat`, build the web. The job `registry` renames the series by itself at its next run (every 30 minutes), as the rules changed; `python -m soca_fm.registry sync --source goriva` does it at once. No migration, no request to goriva.si.
+
 ## 2026-12-31: Gauges from files on the first page of a portal (code, D-239)
 
 - Since levels from files are not told as the state of now, their gauges were missing on the first page. They are again in "Rivers and streams now", in grey, with the stream, the date and hour of the value and "from a file, not live". Old laboratory samples stay out as before.
