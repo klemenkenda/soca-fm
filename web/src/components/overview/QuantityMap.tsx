@@ -46,6 +46,10 @@ function Legend({ classes, unit, digits }: { classes: Classes; unit: string; dig
 
 export type Placed = LatestItem & { lon: number; lat: number; value: number };
 
+/** Of which fuel a price is; empty where the quantity says it all. */
+export const ownName = (s: Pick<LatestItem, 'series_name' | 'series_name_sl'>, lang: string): string =>
+  (lang === 'sl' && s.series_name_sl) || s.series_name || '';
+
 /** Whether a place is in another country: on the map as a neighbour, but in no ranking of Slovenia. */
 export const abroad = (s: Pick<LatestItem, 'country'>) => s.country != null && s.country !== 'SI';
 
@@ -119,6 +123,7 @@ export function QuantityMap({ quantity: layer }: { quantity: string }) {
           {placeName(s.name, t)}
           {abroad(s) && ` (${s.country})`}
         </b>
+        {ownName(s, lang) && <span>{ownName(s, lang)}</span>}
         <span>
           {formatNumber(s.value, lang, digits)} {unit}
         </span>
@@ -174,6 +179,7 @@ export function QuantityMap({ quantity: layer }: { quantity: string }) {
                     <td>
                       <Link to={`/series/${s.series_id}`}>{placeName(s.name, t)}</Link>
                       {abroad(s) && ` (${s.country})`}
+                      {ownName(s, lang) && `, ${ownName(s, lang)}`}
                     </td>
                     <td className={css.num}>
                       {formatNumber(s.value, lang, digits)} {unit}

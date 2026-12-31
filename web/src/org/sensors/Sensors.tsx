@@ -11,7 +11,7 @@ import { Attribution } from '../../components/Attribution';
 import { LeafletMap, type Dot } from '../../components/map/Leaflet';
 import { TypeWord } from '../../components/map/PlantSign';
 import { impossible, insteadOf } from '../../components/possible';
-import { told } from '../../components/remarks';
+import { saysLittle, told } from '../../components/remarks';
 import { Answer } from '../../components/states';
 import { StateIcon } from '../../components/status/StateIcon';
 import { ageSeconds, formatAge, formatDuration, formatNumber, formatSpan, formatTime, formatUnit, plainCode, seriesLabel } from '../../format';
@@ -31,9 +31,9 @@ const MANY = 12;
 function useNameOf() {
   const { i18n } = useTranslation();
   const lang = i18n.language;
-  // the registry has the names of series mostly in English: in Slovenian the quantity says what it is
+  // the registry has the names of series mostly in English: in Slovenian the quantity says what it is, but not of which fuel a price is
   return (s: Measurement) =>
-    lang === 'sl' && s.quantity_name ? s.quantity_name : seriesLabel(s, s.quantity_name ?? plainCode(s.variable ?? s.quantity ?? ''));
+    lang === 'sl' && saysLittle(s.quantity) && s.name_sl ? s.name_sl : lang === 'sl' && s.quantity_name ? s.quantity_name : seriesLabel(s, s.quantity_name ?? plainCode(s.variable ?? s.quantity ?? ''));
 }
 
 function Row({ s, now }: { s: Measurement; now: number }) {

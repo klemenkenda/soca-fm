@@ -988,6 +988,33 @@ def test_the_latest_value_says_that_it_is_a_limit(client):
         assert [r.get("remark") for r in mine] == [word] and "flag" not in mine[0]
 
 
+def test_the_latest_values_name_the_series_where_the_quantity_says_too_little(client, monkeypatch):
+    from soca_fm.api.routers import latest as latest_router
+    from soca_fm.store import db as store_db
+
+    def newest():
+        page = ok(TestClient(create_app(listen=False)).get(f"{V1}/latest?quantity=air_temperature"), models.LatestPage)
+        (mine,) = (r for r in page["items"] if r["series_id"] == 1)
+        return mine.get("series_name"), mine.get("series_name_sl")
+
+    with store_db.use(None) as conn:
+        (before,) = conn.execute("SELECT meta FROM series WHERE series_id = 1").fetchone()
+        conn.execute(
+            """UPDATE series SET meta = coalesce(meta, '{}') || '{"name": "Fuel price, diesel"}' WHERE series_id = 1"""
+        )
+        conn.commit()
+    try:
+        assert newest() == (None, None)
+        monkeypatch.setattr(latest_router, "SAYS_LITTLE", {"air_temperature"})
+        assert newest() == ("Fuel price, diesel", "Cena goriva dizel")
+    finally:
+        with store_db.use(None) as conn:
+            conn.execute(
+                "UPDATE series SET meta = %s::jsonb WHERE series_id = 1", [before and json.dumps(before) or "{}"]
+            )
+            conn.commit()
+
+
 def test_more_than_a_million_values_are_refused(client, monkeypatch):
     from soca_fm.api.routers import data as data_router
 

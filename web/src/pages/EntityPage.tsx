@@ -15,7 +15,7 @@ import { EventPhases } from '../components/events/EventPhases';
 import { PlantProduction } from '../components/map/PlantProduction';
 import { TypeWord } from '../components/map/PlantSign';
 import { impossible, insteadOf } from '../components/possible';
-import { listed, sampled, told } from '../components/remarks';
+import { byFuel, listed, sampled, saysLittle, told } from '../components/remarks';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
 import { WaterFacts } from '../components/WaterFacts';
@@ -104,7 +104,7 @@ export function EntityPage({ crumb }: { crumb?: ReactNode } = {}) {
       <Answer query={entity}>
         {(data) => {
           const groups = new Map<string, SeriesWithLatest[]>();
-          for (const series of [...data.series].sort(byUse)) {
+          for (const series of byFuel([...data.series].sort(byUse))) {
             const code = series.quantity ?? series.variable ?? '';
             groups.set(code, [...(groups.get(code) ?? []), series]);
           }
@@ -292,7 +292,7 @@ export function EntityPage({ crumb }: { crumb?: ReactNode } = {}) {
                         <SeriesChart
                           key={open}
                           series={list.find((series) => series.series_id === open)!}
-                          label={`${placeName(data.name, t)}: ${name(code)}`}
+                          label={`${placeName(data.name, t)}: ${saysLittle(code) ? listed(t, lang, list.find((series) => series.series_id === open)!, name(code), code).name : name(code)}`}
                         />
                       </div>
                     )}

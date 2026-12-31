@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next';
 
 import type { Alert, MissingPlace, MissingSource } from '../../api/queries';
 import { formatDuration, formatInstant, seriesLabel } from '../../format';
+import { saysLittle } from '../remarks';
 
 const KINDS = ['meteo', 'hydro', 'air_quality', 'groundwater', 'sea', 'radiation'];
 
@@ -48,7 +49,7 @@ export function placeTitle(p: MissingPlace, t: TFunction): string {
 export function measurementName(a: Alert, p: MissingPlace, nameOf: (code: string) => string): string | null {
   if (!a.quantity) return null;
   const several = new Set(p.alerts.filter((o) => o.quantity === a.quantity).map((o) => o.series_name)).size > 1;
-  return several ? seriesLabel({ name: a.series_name }, nameOf(a.quantity)) : nameOf(a.quantity);
+  return several || saysLittle(a.quantity) ? seriesLabel({ name: a.series_name }, nameOf(a.quantity)) : nameOf(a.quantity);
 }
 
 export function placeDetail(p: MissingPlace, t: TFunction, lang: string, now: number, nameOf: (code: string) => string): string {

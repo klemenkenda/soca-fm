@@ -8627,6 +8627,13 @@ export interface components {
             /** Series Id */
             series_id: number;
             /**
+             * Series Name
+             * @description The series' own name, where the quantity leaves open what the value is of: which fuel.
+             */
+            series_name?: string | null;
+            /** Series Name Sl */
+            series_name_sl?: string | null;
+            /**
              * Ts
              * Format: date-time
              */
@@ -12445,6 +12452,11 @@ export interface components {
             marks?: components["schemas"]["Mark"][] | null;
             /** Name */
             name?: string | null;
+            /**
+             * Name Sl
+             * @description The name in Slovenian, where there is one.
+             */
+            name_sl?: string | null;
             /** Quantity */
             quantity?: string | null;
             /** Quantity Name */

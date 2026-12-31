@@ -22,7 +22,7 @@ import { EventPhases } from '../components/events/EventPhases';
 import { useCalmTypes, useEventNames } from '../components/overview/eventNames';
 import { diverging, sequential, WIND } from '../components/overview/geo';
 import overview from '../components/overview/overview.module.css';
-import { abroad, QuantityMap, useNewest } from '../components/overview/QuantityMap';
+import { abroad, ownName, QuantityMap, useNewest } from '../components/overview/QuantityMap';
 import { sampled } from '../components/remarks';
 import { Curve, hasNoValue } from '../components/SeriesChart';
 import curve from '../components/SeriesChart.module.css';
@@ -324,9 +324,9 @@ function useQuantityName() {
 
 /** A series by its place and quantity: "Litija: Discharge". */
 function useSeriesTitle(series: Series | undefined) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const nameOf = useQuantityName();
-  const name = seriesLabel(series ?? {}, nameOf(series?.quantity ?? series?.variable));
+  const name = seriesLabel({ name: (i18n.language === 'sl' && series?.name_sl) || series?.name }, nameOf(series?.quantity ?? series?.variable));
   return [series?.place && placeName(series.place, t), name].filter(Boolean).join(': ');
 }
 
@@ -364,7 +364,7 @@ function Ranking({ widget: w, quantity }: { widget: Of<'ranking'>; quantity: str
           <ol className={css.rows} data-bars>
             {rows.map((r) => (
               <li key={r.series_id} style={{ '--share': `${(100 * (r.value - low)) / reach}%` } as CSSProperties}>
-                <Link to={`/series/${r.series_id}`}>{placeName(r.name, t)}</Link>
+                <Link to={`/series/${r.series_id}`}>{[placeName(r.name, t), ownName(r, lang)].filter(Boolean).join(', ')}</Link>
                 <span className={css.number}>
                   {formatNumber(r.value, lang, 1)} {formatUnit(r.unit)}
                 </span>

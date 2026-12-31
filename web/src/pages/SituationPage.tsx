@@ -32,7 +32,7 @@ import { OfficialIcon } from '../components/board/OfficialIcon';
 import { OwnOrigin, RiskProvenance, SourceProvenance } from '../components/board/Provenance';
 import css from '../components/board/situation.module.css';
 import { coverOf, MAPPED_IN_PART, roundPeople, START } from '../components/exposure/choice';
-import { sampled, told } from '../components/remarks';
+import { listed, sampled, saysLittle, told } from '../components/remarks';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer, Failed, Loading } from '../components/states';
 import { CutIcon } from '../components/cuts/CutIcon';
@@ -853,8 +853,11 @@ function Station({ id }: { id: number }) {
           .filter((s) => s.kind === 'measured' && s.latest?.value != null)
           .sort((a, b) => Date.parse(b.latest!.ts) - Date.parse(a.latest!.ts))
           .slice(0, 12);
-        const nameOf = (s: (typeof live)[number]) =>
-          quantities.data?.get(s.quantity ?? '')?.name ?? plainCode(s.quantity ?? s.variable ?? '');
+        const nameOf = (s: (typeof live)[number]) => {
+          const quantity = quantities.data?.get(s.quantity ?? '')?.name;
+          const code = plainCode(s.quantity ?? s.variable ?? '');
+          return saysLittle(s.quantity) ? listed(t, lang, s, quantity, code).name : (quantity ?? code);
+        };
         const open = live.find((s) => s.series_id === (chosen ?? live[0]?.series_id));
         return (
           <div className={css.station}>

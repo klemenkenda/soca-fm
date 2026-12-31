@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from soca_fm import admins_only, basin
 from soca_fm.auth.access import Access
 from soca_fm.registry.doubtful import NOT_COMPARED
-from soca_fm.registry.series_names import slovenian
+from soca_fm.registry.series_names import SAYS_LITTLE, slovenian
 from soca_fm.store import read
 from soca_fm.store.existing import existing
 from soca_fm.store.queries import dashboards, events, registry
@@ -441,7 +441,7 @@ class Desk:
         what = row["name"] or self._name(quantity, row["variable"] or row["key"])
         if self.lang == "sl" and row["name"] and quantity and quantity["name_sl"]:
             what = str(quantity["name_sl"])
-            if self._several(row):
+            if row["quantity"] in SAYS_LITTLE or self._several(row):
                 what = slovenian(row["name"]) or f"{what} ({row['name']})"
         return f"{what}, {row['place']}" if row.get("place") else str(what)
 

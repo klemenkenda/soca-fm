@@ -12925,6 +12925,29 @@
             "title": "Series Id",
             "type": "integer"
           },
+          "series_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The series' own name, where the quantity leaves open what the value is of: which fuel.",
+            "title": "Series Name"
+          },
+          "series_name_sl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series Name Sl"
+          },
           "ts": {
             "format": "date-time",
             "title": "Ts",
@@ -21813,6 +21836,18 @@
               }
             ],
             "title": "Name"
+          },
+          "name_sl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name in Slovenian, where there is one.",
+            "title": "Name Sl"
           },
           "quantity": {
             "anyOf": [

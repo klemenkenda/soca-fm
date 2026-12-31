@@ -27,6 +27,26 @@ export const samplesOnly = (groups: { source: string }[]): boolean =>
 export const riverName = (t: TFunction, series: { source: string; variable?: string | null }): string =>
   RIVERS.includes(series.source) ? t(`riverQuality.${series.variable}`, { defaultValue: '' }) : '';
 
+/** Quantities whose name leaves open what a value is of (a fuel price: of which fuel): there a series is always told by
+ * its own name, also where the quantity would do for others. As `SAYS_LITTLE` in registry/series_names.py. */
+export const saysLittle = (quantity: string | null | undefined): boolean => quantity === 'fuel_price' || quantity === 'reporting_stations';
+
+/** As in registry/series_names.py; what is not here comes after them. */
+const FUELS = ['95', '98', '100', 'dizel', 'dizel-premium', 'hvo', 'KOEL', 'avtoplin-lpg', 'cng', 'lng'];
+const MONTH_MS = 30 * 86_400_000;
+
+/** The prices of one place in the order of the fuels, those no longer sold last; any other list as it is. */
+export function byFuel<T extends { quantity?: string | null; variable?: string | null; last_ts?: string | null }>(list: T[]): T[] {
+  if (!list.every((s) => s.quantity === 'fuel_price')) return list;
+  const at = (s: T) => (s.last_ts ? Date.parse(s.last_ts) : 0);
+  const newest = Math.max(...list.map(at));
+  const rank = (s: T) => {
+    const i = FUELS.indexOf((s.variable ?? '').replace('price_', ''));
+    return (i < 0 ? FUELS.length : i) + (newest - at(s) > MONTH_MS ? 100 : 0);
+  };
+  return [...list].sort((a, b) => rank(a) - rank(b));
+}
+
 /** What a page calls a series, in its own language. The registry's name is in English, for some series also in
  * Slovenian. Where it is not, the quantity leads on a Slovenian page and the English name is given beside it, since it
  * tells apart two series of one quantity. */

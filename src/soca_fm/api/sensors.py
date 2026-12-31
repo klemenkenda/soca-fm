@@ -19,6 +19,7 @@ import math
 from typing import Any
 
 from soca_fm.completeness import BY_HAND, GONE, rule_of
+from soca_fm.registry.series_names import fuel_rank, slovenian
 from soca_fm.store.flags import NOT_EXACT
 
 DAYS = 30
@@ -151,6 +152,7 @@ def stations(
         place["series"].append(
             {
                 **{k: r[k] for k in ("series_id", "source", "quantity", "variable", "name", "unit")},
+                "name_sl": slovenian(r["name"]) if r["name"] else None,
                 **{k: r[k] for k in ("last_ts", "last_value")},
                 "quantity_name": r[first] or r[second],
                 "flag": NOT_EXACT.get(r["flag"]),
@@ -160,6 +162,8 @@ def stations(
             }
         )
     for place in found.values():
+        if all(s["quantity"] == "fuel_price" for s in place["series"]):
+            place["series"].sort(key=lambda s: fuel_rank(s["variable"]))
         place["sources"] = list(place["sources"].values())
         place["state"] = of_station([s["state"] for s in place["series"]])
         place["last_ts"] = max(s["last_ts"] for s in place["series"])
