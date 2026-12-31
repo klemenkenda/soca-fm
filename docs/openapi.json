@@ -10778,6 +10778,12 @@
       "GaugeValue": {
         "additionalProperties": false,
         "properties": {
+          "live": {
+            "default": true,
+            "description": "false: from files handed over now and then, so never the state of now.",
+            "title": "Live",
+            "type": "boolean"
+          },
           "marks": {
             "anyOf": [
               {

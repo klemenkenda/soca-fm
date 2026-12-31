@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-31: Levels from files are not told as the state of now (code, D-239)
+
+- Dashboard of the rivers of a portal: a level from files handed over has the date and hour of its value and "from a file, not live", also when it is new. It is not marked as raised, and the sentence at the top does not use it.
+- Gauges of one river stand under one heading.
+- First page and board of a portal: such a level is not among the measurements of now, and among the sensors its gauge is never one that works or is late. Until now this began only about a day after the last value.
+- API: `live` in the newest values of `GET /rivers/travel-times`.
+- To deploy: pull, `jobs restart api`, build the web.
+
 ## 2026-12-31: Water level of the stream Hrastnica from files handed over (code, D-239)
 
 - New source `hrastnica`, with a login only: the level at three places since 15 August 2026, in means of 26 to 44 minutes. Where a gauge was silent the files repeat its last value; long repetitions are left out. Nothing is downloaded. Files that come later are put beside the first ones; where they are finer, they lead.

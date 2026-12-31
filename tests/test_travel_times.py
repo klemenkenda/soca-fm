@@ -101,7 +101,10 @@ def test_the_job_fills_the_table_anew_and_the_query_keeps_to_what_the_caller_may
     assert [r["from_name"] for r in rivers.travel_times(db, nobody)] == ["gauge 4230"]
 
 
-def test_the_api_gives_the_gauges_above_those_of_a_municipality_with_their_newest_values(twin, client):  # noqa: F811
+def test_the_api_gives_the_gauges_above_those_of_a_municipality_with_their_newest_values(twin, client, monkeypatch):  # noqa: F811
+    from soca_fm.auth import Access
+    from soca_fm.store.queries import rivers
+
     recent = dt.datetime.now(dt.UTC).replace(microsecond=0) - dt.timedelta(minutes=40)
     with twin.connect() as conn:
         entities.sync_types(conn)
@@ -155,6 +158,10 @@ def test_the_api_gives_the_gauges_above_those_of_a_municipality_with_their_newes
     (value,) = above["from_gauge"]["newest"]
     assert (value["quantity"], value["value"], value["unit"]) == ("discharge", 7.5, "m3/s")
     assert dt.datetime.fromisoformat(value["ts"]) == recent
+    assert value["live"] is True
+    monkeypatch.setattr(rivers, "BY_HAND", ("arso_live",))  # as if the values came from files handed over
+    with twin.connect() as conn:
+        assert [v["live"] for v in rivers.newest(conn, Access.anonymous(), ids[:1])[ids[0]]] == [False]
 
 
 def test_many_gauges_are_told_at_once_and_each_reader_gets_an_answer_of_the_own(twin, client, insider):  # noqa: F811

@@ -53,6 +53,16 @@ export const ownOf = (pairs: Pair[], there: GaugeThere[]): Gauge[] => [...new Ma
 
 export const newestOf = (gauge: Gauge, quantity: 'discharge' | 'water_level') => gauge.newest.find((v) => v.quantity === quantity);
 export const isOld = (ts: string, now: number) => now - Date.parse(ts) > OLD_MS;
+/** What comes from files handed over now and then is never the state of now, however new it is. */
+export const fromFile = (v: Gauge['newest'][number]) => v.live === false;
+export const isNow = (v: Gauge['newest'][number], now: number) => !fromFile(v) && !isOld(v.ts, now);
+
+/** The gauges by their river, in the order in which the rivers come; one whose river is not known stands alone. */
+export function byRiver(gauges: GaugeThere[]): GaugeThere[][] {
+  const groups = new Map<string | number, GaugeThere[]>();
+  for (const g of gauges) groups.set(g.river ?? g.entity_id, [...(groups.get(g.river ?? g.entity_id) ?? []), g]);
+  return [...groups.values()];
+}
 
 /** How near a flow is to the first high-water level, as a share of it; null where the gauge has none. */
 export function shareOf(value: number, rules: Schemas['SeriesRule'][]): number | null {

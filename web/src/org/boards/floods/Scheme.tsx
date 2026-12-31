@@ -4,9 +4,9 @@ import { useTranslation } from 'react-i18next';
 
 import { Link } from '../../../components/Link';
 import type { Schemas } from '../../../api/client';
-import { ageSeconds, formatAge, formatNumber, formatSoon, formatUnit } from '../../../format';
+import { ageSeconds, formatAge, formatNumber, formatSoon, formatTime, formatUnit } from '../../../format';
 import { placeName } from '../../../placeName';
-import { isOld, newestOf, peakAhead, reached, trendOf, type Gauge, type GaugeThere, type Pair, type Place, type Reach } from './data';
+import { byRiver, fromFile, isNow, newestOf, peakAhead, reached, trendOf, type Gauge, type GaugeThere, type Pair, type Place, type Reach } from './data';
 import { flowOf } from './useNow';
 import css from './floods.module.css';
 
@@ -26,15 +26,19 @@ export function Scheme(props: Props) {
   ); // prettier-ignore
 }
 
-/** Gauges of which no travel time is known, each with its river. `marks`: the high-water levels by series, for those
+/** Gauges of which no travel time is known, those of one river under one heading. `marks`: the high-water levels by series, for those
  * whose curve is not here. */
 export function Apart({ gauges, flows, marks, now }: { gauges: GaugeThere[]; flows: Props['flows']; marks?: Map<number, number[]>; now: number }) {
   return (
     <ul className={css.apart}>
-      {gauges.map((g) => (
-        <li key={g.entity_id}>
-          {g.river && <h3>{g.river}</h3>}
-          <GaugeNow gauge={g} chart={flows.get(g.entity_id)} marks={marks?.get(newestOf(g, 'discharge')?.series_id ?? -1)} now={now} />
+      {byRiver(gauges).map((group) => (
+        <li key={group[0]!.entity_id} data-many={group.length > 1 || undefined}>
+          {group[0]!.river && <h3>{group[0]!.river}</h3>}
+          <div>
+            {group.map((g) => (
+              <GaugeNow key={g.entity_id} gauge={g} chart={flows.get(g.entity_id)} marks={marks?.get(newestOf(g, 'discharge')?.series_id ?? -1)} now={now} />
+            ))}
+          </div>
         </li>
       ))}
     </ul>
@@ -97,7 +101,7 @@ function GaugeNow({ gauge, chart, marks, now }: { gauge: Gauge; chart?: Schemas[
   const flow = newestOf(gauge, 'discharge');
   const level = newestOf(gauge, 'water_level');
   const newest = flow ?? level;
-  const old = newest ? isOld(newest.ts, now) : true;
+  const old = newest ? !isNow(newest, now) : true;
   const above = !flow || old ? null : chart ? reached(flow.value, chart.rules) : marks?.length ? marks.filter((m) => flow.value >= m).length : null;
   const trend = !old && chart ? trendOf(chart.data.ts, chart.data.value) : null;
   const peak = chart && !old ? peakAhead(chart, now) : null;
@@ -113,8 +117,8 @@ function GaugeNow({ gauge, chart, marks, now }: { gauge: Gauge; chart?: Schemas[
         {trend && <span className={css.trend}> {t(`floods.trend.${trend}`)}</span>}
       </p>
       <p className={css.small}>
-        {flow && level && !isOld(level.ts, now) && height(level)}
-        {old && newest && <span>{formatAge(ageSeconds(newest.ts, now), lang)}</span>}
+        {flow && level && isNow(level, now) && height(level)}
+        {old && newest && <span>{fromFile(newest) ? t('floods.fromFile', { time: formatTime(newest.ts, lang) }) : formatAge(ageSeconds(newest.ts, now), lang)}</span>}
       </p>
       {level?.marks?.map((m) => (
         <p key={m.name} className={css.state}>{t(!old && level.value >= m.value ? 'floods.mark.over' : 'floods.mark.from', { name: m.name, value: `${formatNumber(m.value, lang)} ${formatUnit(level.unit)}` })}</p>

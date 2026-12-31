@@ -30,6 +30,7 @@ AROUND = 12  # months on each side of a month that say what was usual then
 ENOUGH = 5  # days with values before anything is usual
 GONE = 90  # days of silence after which a series is not due any more
 DAY = dt.timedelta(days=1)
+BY_HAND = ("hrastnica",)  # sources of files handed over now and then: their newest value is never "now" (D-239)
 
 
 @dataclass(frozen=True)
