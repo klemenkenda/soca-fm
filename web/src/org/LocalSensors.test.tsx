@@ -62,6 +62,23 @@ test('the water of the own rivers comes first, each value a link, and a well is 
   expect(within(town).getByText('29 Dec 2026')).toBeVisible(); // of a day: no hour
 });
 
+test('a level from a file is told with its date and as not live', async () => {
+  const handed = (id: number, name: string, municipality_id = 1) =>
+    station(id, name, municipality_id, [series(id * 10, 'water_level', 55, 'cm', { state: 'off', reason: 'archive', live: false })], { state: 'off', river: 'Brook' });
+  const files = table([
+    handed(8, 'Mill'), handed(9, 'Bridge'), handed(10, 'Beside', 2), station(5, 'Weir', 1, [series(50, 'water_level', 70, 'cm')]),
+    station(6, 'Sample', 1, [series(60, 'water_oxygen', 9, 'mg/L', { state: 'off', reason: 'ended', last_ts: BEFORE })]),
+  ]); // prettier-ignore
+  stubApi(files);
+  await renderApp('/org/example');
+  const water = await screen.findByRole('region', { name: 'Rivers and streams now' });
+  expect(await within(water).findAllByText(/20\d\d.*, from a file, not live$/)).toHaveLength(2); // new, and still with its date
+  expect(within(water).getAllByText('Brook')).toHaveLength(2);
+  expect(within(water).getAllByRole('link', { name: 'level 55 cm' })[0]).toHaveAttribute('data-old');
+  expect(within(water).getByRole('link', { name: 'level 70 cm' })).not.toHaveAttribute('data-old');
+  expect(water).not.toHaveTextContent('Sample');
+});
+
 test('no gauge: the card of the rivers says so; no sensor in the town: no card', async () => {
   stubApi(table([station(7, 'Dust', 1, [series(70, 'pm10', 12, 'ug/m3')])]));
   await renderApp('/org/example');

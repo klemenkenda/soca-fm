@@ -11,7 +11,7 @@ import { useReader } from '../../components/events/EventPhases';
 import { Link } from '../../components/Link';
 import { ROAD_GLYPHS } from '../../components/roadWeather/glyphs';
 import { lineOf, roadWeather, tell } from '../../eventLine';
-import { ageSeconds, formatAge, formatNumber, formatUnit } from '../../format';
+import { ageSeconds, formatAge, formatNumber, formatTime, formatUnit } from '../../format';
 import { useNow } from '../../hooks';
 import { groupOfImportant } from '../../important';
 import { placeName } from '../../placeName';
@@ -155,7 +155,7 @@ function PlaceCard({ place, water }: { place: Place; water: Water | undefined })
             <span key={v.series_id}>{sayOf(v, t, lang)}</span>
           ))}
           {place.above?.hours && <small>{t('org.area.usually', { n: formatNumber(place.above.hours.median, lang, 1), to: placeName(place.above.to_gauge.name, t) })}</small>}
-          {age > TELL_S && <small>{formatAge(age, lang)}</small>}
+          {place.file ? <small>{t('orgLocal.fromFile', { time: formatTime(first.ts, lang) })}</small> : age > TELL_S && <small>{formatAge(age, lang)}</small>}
         </>
       ) : (
         <span>{t('org.area.silent')}</span>
@@ -191,7 +191,7 @@ export function atOnePlace<T extends { lon: number; lat: number }>(list: T[]): T
 }
 
 const titleOf = (p: Place, t: TFunction, lang: string) =>
-  [placeName(p.name, t), ...p.values.map((v) => `${t(`org.area.quantity.${v.quantity}`, { defaultValue: '' })} ${sayOf(v, t, lang)}`.trim()), ...(p.silent ? [t('org.area.silent')] : [])].join(' · ');
+  [placeName(p.name, t), ...p.values.map((v) => `${t(`org.area.quantity.${v.quantity}`, { defaultValue: '' })} ${sayOf(v, t, lang)}`.trim()), ...(p.file && p.values[0] ? [t('orgLocal.fromFile', { time: formatTime(p.values[0].ts, lang) })] : p.silent ? [t('org.area.silent')] : [])].join(' · ');
 
 /** The most important first. The water and what happens have words; the rest says its value to the pointer. */
 export function useItems({ places, waters, events, cuts }: { places: Place[]; waters: Map<number, Water>; events: EventItem[]; cuts: Cut[] }): Item[] {
@@ -224,10 +224,10 @@ export function useItems({ places, waters, events, cuts }: { places: Place[]; wa
         ) : undefined,
       }; // prettier-ignore
     });
-    // its own before those of the neighbours, and of these only the water has words
-    const rank = (p: Place) => (p.silent && p.kind !== 'gauge' ? 20 : 0) + (p.own || p.above ? 0 : 10) + ORDER.indexOf(p.kind);
+    // its own before those of the neighbours, and of these only the water has words; what comes from files gives way to the live gauges
+    const rank = (p: Place) => (p.silent && p.kind !== 'gauge' ? 20 : 0) + (p.own || p.above ? 0 : 10) + (p.file && p.kind === 'gauge' ? 0.5 : 0) + ORDER.indexOf(p.kind);
     // the water first, then what happens, then the rest
-    const sorted = places.filter((p) => p.own || p.above || (BESIDE.has(p.kind) && !p.silent)).sort((a, b) => rank(a) - rank(b) || flowOf(b) - flowOf(a));
+    const sorted = places.filter((p) => p.own || p.above || (BESIDE.has(p.kind) && (!p.silent || p.file))).sort((a, b) => rank(a) - rank(b) || flowOf(b) - flowOf(a));
     const beside = besideSaid(places, waters);
     const nth = new Map<string, number>();
     const few = (p: Place) => {

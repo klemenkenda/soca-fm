@@ -96,6 +96,9 @@ class SensorSeries(Model):
     )
     alerts: list[SensorAlert] = Field(description="Open alerts on its data.")
     marks: list[Mark] | None = Field(None, description="The levels that the owner of the gauge marks there.")
+    live: bool | None = Field(
+        None, description="false: from files handed over now and then, so never the state of now, however new it is."
+    )
 
 
 class SensorSource(Model):
@@ -110,6 +113,7 @@ class SensorStation(Model):
     name: str
     type: str
     kind: str | None = None
+    river: str | None = Field(None, description="The river or stream that a gauge stands on.")
     lon: float | None = Field(None, description="With `lat`; none: its position is not known, only its municipality.")
     lat: float | None = None
     municipality_id: int | None = None

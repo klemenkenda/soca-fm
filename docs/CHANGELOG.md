@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-31: Gauges from files on the first page of a portal (code, D-239)
+
+- Since levels from files are not told as the state of now, their gauges were missing on the first page. They are again in "Rivers and streams now", in grey, with the stream, the date and hour of the value and "from a file, not live". Old laboratory samples stay out as before.
+- Maps of a portal (first page, Map, sensors): such a gauge is a grey dot that says its level, the date and hour and "from a file, not live", and it is not among the places that are live. The board left it out; there it now has its mark and words, in grey, and the sentence about the rivers still does not use it.
+- Sensors: a gauge is found by the name of its river or stream too, and the hidden words of the icons are those of the states there.
+- API: `river` of a station and `live` of a series in `GET /org/{slug}/sensors`.
+- To deploy: pull, restart the API, build the web.
+
 ## 2026-12-31: The EEA is no longer asked for its list of stations (code)
 
 - `eea_aq_recent` asked for the list every week, because no copy of it had ever come: the EEA answered 403 on 24 and 31 December. Now only the product `stations` asks for it, and nobody runs that by hand until the owner says so.

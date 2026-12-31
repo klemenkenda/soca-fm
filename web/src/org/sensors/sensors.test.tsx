@@ -1,12 +1,16 @@
 // The page of the measuring places, and the maps opened on the municipality, with an API that answers from a table.
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { person, renderApp, stubApi } from '../../test/app';
 
 vi.mock('../../components/map/Leaflet', async (actual) => ({
   ...(await actual<typeof import('../../components/map/Leaflet')>()),
-  LeafletMap: ({ label, focus }: { label: string; focus?: { name: string } }) => <div role="region" aria-label={label} data-focus={focus?.name} />,
+  LeafletMap: ({ label, focus, dots }: { label: string; focus?: { name: string }; dots?: { id: number; tip: string[] }[] }) => (
+    <div role="region" aria-label={label} data-focus={focus?.name}>
+      {dots?.map((d) => <i key={d.id}>{d.tip.join(' | ')}</i>)}
+    </div>
+  ),
 }));
 
 const square = (x: number) => ({ type: 'Polygon', coordinates: [[[x, 46], [x + 0.2, 46], [x + 0.2, 46.2], [x, 46.2], [x, 46]]] });
@@ -88,6 +92,35 @@ test('of many places those are found that are looked for, by name, by what they 
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'What it measures' }), 'bikes');
   expect(names()).toHaveLength(14);
   expect(screen.getByRole('button', { name: /0 ?Silent/ })).toBeDisabled();
+});
+
+test('a gauge is found by its stream, and on the map one from files says its value and its date', async () => {
+  const many = Array.from({ length: 12 }, (_, i) => station(100 + i, `Stand ${i}`, 'works', [series(200 + i, 'Free bicycles', 'works')]));
+  const gauge = station(8, 'Upper weir', 'off', [series(80, 'Water level', 'off', { reason: 'archive', live: false })], { river: 'Čista' });
+  stubApi({ ...TABLE, 'GET /api/v1/org/example/sensors': { body: answer([...many, gauge]) } });
+  await renderApp('/org/example/sensors');
+  await userEvent.type(await screen.findByRole('searchbox', { name: 'Search by name or measurement' }), 'cista');
+  expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Upper weir']);
+  expect(within(screen.getByRole('region', { name: 'Measuring places' })).getByRole('img', { name: 'Not expected' })).toBeVisible();
+  expect(screen.getByRole('region', { name: 'Map of the measuring places' })).toHaveTextContent(/^Upper weir \| Water level 1\.5 °C \| .*20\d\d.*, from a file, not live$/);
+});
+
+test('the map of the places has a gauge from files with its value and its date, and not among those that send now', async () => {
+  const gauge = station(8, 'Upper weir', 'off', [series(80, 'Water level', 'off', { reason: 'archive', live: false })]);
+  const site = (entity_id: number, name: string) => ({ entity_id, name, type: 'monitoring_station', lon: 14.1, lat: 46.1, n_series: 1, last_ts: NOW, groups: [{ kind: 'measured', source: 'example', n: 1 }] });
+  stubApi({
+    ...TABLE,
+    'GET /api/v1/org/example/sensors': { body: answer([STATIONS[0]!, gauge]) },
+    'GET /api/v1/map/sites': { body: { sites: [site(5, 'Mill'), site(8, 'Upper weir')], unplaced: [] } },
+    'GET /api/v1/sources': { body: { items: [], next: null } },
+    'GET /api/v1/events/types': { body: { items: [] } },
+  });
+  await renderApp('/org/example/map');
+  const map = await screen.findByRole('region', { name: 'Map: Example' });
+  await waitFor(() => expect(map).toHaveTextContent(/Upper weir \| Water level 1\.5 °C \| .*20\d\d.*, from a file, not live/));
+  expect(map).toHaveTextContent('Mill | 1 series');
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Live only (1)' }));
+  expect(map).not.toHaveTextContent('Upper weir');
 });
 
 test('who may not see the alerts sees the states; no places and all well are said in words', async () => {

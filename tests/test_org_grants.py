@@ -363,7 +363,7 @@ def test_a_station_without_a_position_belongs_to_the_municipality_it_names(area,
             """meta = '{"raw": {"marked_levels": [{"name": "raised", "value": 40}]}}' WHERE series_id = %s""", [sid]
         )  # fmt: skip
         conn.execute(
-            "UPDATE entity SET type = 'monitoring_station', attrs = attrs || jsonb_build_object('municipality', %s::text) WHERE entity_id = %s",
+            "UPDATE entity SET type = 'monitoring_station', attrs = attrs || jsonb_build_object('water_body', 'Brook', 'municipality', %s::text) WHERE entity_id = %s",
             [OWN, gauge],
         )
     assert seen() == (None, None, 404)  # named, not yet joined
@@ -372,6 +372,7 @@ def test_a_station_without_a_position_belongs_to_the_municipality_it_names(area,
     station, there, status = seen()
     assert (station["lon"], station["lat"], station["municipality_id"], status) == (None, None, ids[OWN], 200)
     assert who["member"].get(f"{V1}/series/{sid}").json()["on_map"] is False  # no map can show it
+    assert (station["river"], station["series"][0]["live"]) == ("Brook", False)
     assert station["series"][0]["marks"] == there["newest"][0]["marks"] == [{"name": "raised", "value": 40.0}]
     assert "source_id" not in there["newest"][0]
     assert seen("plain") == seen("other", "far", FAR) == (None, None, 404)

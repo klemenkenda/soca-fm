@@ -138,6 +138,7 @@ def stations(
             {
                 **{k: r[k] for k in ("entity_id", "type", "kind", "lon", "lat", "municipality_id")},
                 "name": r["place"],
+                "river": r.get("river"),
                 "sources": {},
                 "series": [],
             },
@@ -155,6 +156,7 @@ def stations(
                 "quantity_name": r[first] or r[second],
                 "flag": NOT_EXACT.get(r["flag"]),
                 "marks": r.get("marks"),
+                "live": r["source"] not in BY_HAND,
                 **judgement,
                 "alerts": alerts.get(r["series_id"], []),
             }

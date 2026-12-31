@@ -119,6 +119,7 @@ const CLOSED_SOURCE: Record<string, string> = {
 const EVENT_PERIODS = ['day', 'week', 'month', 'year', 'years3', 'all'] as const;
 type EventPeriod = (typeof EVENT_PERIODS)[number];
 const LIVE_S = 48 * 3600;
+const NO_NOTES: ReadonlyMap<number, string[]> = new Map();
 const OFF_KEY = 'soca-map-off';
 const BASE_KEY = 'soca-map-base';
 const TRAFFIC_KEY = 'soca-map-traffic';
@@ -143,7 +144,7 @@ function readOff(key: string): Set<string> | null {
 
 type SeriesWithLatest = Schemas['SeriesWithLatest'];
 
-function Drawer({ id, onClose }: { id: number; onClose: () => void }) {
+function Drawer({ id, notes, onClose }: { id: number; notes?: string[]; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const entity = useEntity(id, lang);
@@ -178,6 +179,7 @@ function Drawer({ id, onClose }: { id: number; onClose: () => void }) {
                   `, ${formatNumber(data.lat, lang, 4)}° N ${formatNumber(data.lon, lang, 4)}° E`}{' '}
                 <Link to={`/entities/${data.entity_id}`}>{t('map.openPlace')}</Link>
               </p>
+              {notes && <p className={css.drawerSub}>{notes.join(', ')}</p>}
               {open && (
                 <div className={css.chartCard}>
                   <div className={css.chartHead}>
@@ -246,8 +248,8 @@ function Drawer({ id, onClose }: { id: number; onClose: () => void }) {
 
 /** The map of the country or, with a `focus`, of one area: then the places, lists and numbers are those of the area.
  * `brief`: on a page with other things, where the layers are put away until asked for and the page says whether the
- * neighbours belong to it. */
-export function MapPage({ focus, brief = false, onMap }: { focus?: Focus; brief?: boolean; onMap?: (map: LeafletInstance | null) => void } = {}) {
+ * neighbours belong to it. `fromFiles`: places whose values come from files, with what is told of them: they are not live. */
+export function MapPage({ focus, brief = false, fromFiles = NO_NOTES, onMap }: { focus?: Focus; brief?: boolean; fromFiles?: ReadonlyMap<number, string[]>; onMap?: (map: LeafletInstance | null) => void } = {}) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const now = useNow();
@@ -368,8 +370,8 @@ export function MapPage({ focus, brief = false, onMap }: { focus?: Focus; brief?
   const visibleGroup = useCallback((s: MapSite) => s.groups.find((g) => !off.has(leaf(g))), [off]);
   const passes = useCallback(
     (s: MapSite) =>
-      (!q || s.name.toLowerCase().includes(q)) && (!liveOnly || isLive(s, now)) && visibleGroup(s) !== undefined,
-    [q, liveOnly, now, visibleGroup],
+      (!q || s.name.toLowerCase().includes(q)) && (!liveOnly || (isLive(s, now) && !fromFiles.has(s.entity_id))) && visibleGroup(s) !== undefined,
+    [q, liveOnly, now, visibleGroup, fromFiles],
   );
 
   // the radiation stations, for those who may see them, by the level of their newest reading
@@ -394,6 +396,8 @@ export function MapPage({ focus, brief = false, onMap }: { focus?: Focus; brief?
         .map((s) => {
           const g = visibleGroup(s) ?? s.groups[0]!;
           const reading = g.source === RADIATION_SOURCE && dose.data ? doseAt.get(s.entity_id) : undefined;
+          const notes = fromFiles.get(s.entity_id);
+          if (notes) return { id: s.entity_id, lon: s.lon!, lat: s.lat!, colour: 'var(--dim)', tip: [s.name, ...notes] };
           return {
             id: s.entity_id,
             lon: s.lon!,
@@ -411,7 +415,7 @@ export function MapPage({ focus, brief = false, onMap }: { focus?: Focus; brief?
             hollow: samplesOnly(s.groups),
           };
         }),
-    [sites.data, passes, visibleGroup, familyOfGroup, dose.data, doseAt, t, lang, now, selected],
+    [sites.data, passes, visibleGroup, familyOfGroup, dose.data, doseAt, t, lang, now, selected, fromFiles],
   );
   const [showExpected, setShowExpected] = useState(true);
   const expected = useExpected(lang, ids);
@@ -489,7 +493,7 @@ export function MapPage({ focus, brief = false, onMap }: { focus?: Focus; brief?
     [sites.data, passes, selected, lang],
   );
   const unplaced = useMemo(() => (sites.data?.unplaced ?? []).filter(passes), [sites.data, passes]);
-  const liveCount = useMemo(() => (sites.data?.sites ?? []).filter((s) => isLive(s, now)).length, [sites.data, now]);
+  const liveCount = useMemo(() => (sites.data?.sites ?? []).filter((s) => isLive(s, now) && !fromFiles.has(s.entity_id)).length, [sites.data, now, fromFiles]);
 
   // traffic now: each direction of a counter against its usual speed, and the jams reported
   const [showTraffic, setShowTraffic] = useState(() => localStorage.getItem(trafficKey) === 'on');
@@ -1173,7 +1177,7 @@ export function MapPage({ focus, brief = false, onMap }: { focus?: Focus; brief?
         {sites.isPending && <p className={css.wait}>{t('state.loading')}</p>}
       </div>
 
-      {selected != null && <Drawer key={selected} id={selected} onClose={close} />}
+      {selected != null && <Drawer key={selected} id={selected} notes={fromFiles.get(selected)} onClose={close} />}
     </div>
   );
 }

@@ -3076,6 +3076,8 @@ for (const [name, width, height, calm] of [['laptop', 1512, 812, false], ['low',
     await expect(page.getByRole('region', { name: 'What is coming' })).toContainText('188 m³/s');
     await expect(page.getByRole('region', { name: 'What is coming' })).not.toContainText('A brook');
     await expect(page.getByRole('link', { name: '1 more in the forecasts' })).toHaveAttribute('href', '/org/example/forecasts');
+    // a level from a file has its mark and its date, and the sentence above does not use it
+    await expect(list.getByRole('link', { name: /^Old weir · .*47 cm · .*20\d\d.*, from a file, not live$/ })).toHaveCount(1);
     // bicycles, parking and fuel are one line and no marks
     await expect(page.getByRole('region', { name: 'In the municipality now' })).toContainText('free bicycles: 22 · free parking: 140 · diesel: €1.68/l');
     await expect(list.getByRole('link', { name: /Bicycles 1|Garage|Pumps/ })).toHaveCount(0);
