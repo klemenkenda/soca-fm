@@ -165,7 +165,7 @@ def stations(
         )
     for place in found.values():
         if all(s["quantity"] == "fuel_price" for s in place["series"]):
-            place["series"].sort(key=lambda s: fuel_rank(s["variable"]))
+            place["series"].sort(key=lambda s: (fuel_rank(s["variable"]), -s["last_ts"].timestamp()))
         place["sources"] = list(place["sources"].values())
         place["state"] = of_station([s["state"] for s in place["series"]])
         place["last_ts"] = max(s["last_ts"] for s in place["series"])

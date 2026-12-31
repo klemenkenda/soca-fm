@@ -58,18 +58,18 @@ def test_the_scheduled_command_still_names_the_three_products():
 
 
 NAMES = {  # key, variable: the name in English and in Slovenian
-    ("goriva:7:95", "price_95"): ("Fuel price, 95", "Cena goriva 95"),
+    ("goriva:7:95", "price_95"): ("Fuel price, 95, by day", "Cena goriva 95, po dnevih"),
     ("goriva:7:95:snapshot", "price_95"): ("Fuel price, 95", "Cena goriva 95"),
-    ("goriva:7:98", "price_98"): ("Fuel price, 98", "Cena goriva 98"),
-    ("goriva:7:100", "price_100"): ("Fuel price, 100", "Cena goriva 100"),
-    ("goriva:7:dizel", "price_dizel"): ("Fuel price, diesel", "Cena goriva dizel"),
-    ("goriva:7:dizel-premium", "price_dizel-premium"): ("Fuel price, diesel premium", "Cena goriva dizel premium"),
-    ("goriva:7:hvo", "price_hvo"): ("Fuel price, HVO", "Cena goriva HVO"),
-    ("goriva:7:KOEL", "price_KOEL"): ("Fuel price, heating oil", "Cena kurilnega olja"),
-    ("goriva:7:avtoplin-lpg", "price_avtoplin-lpg"): ("Fuel price, LPG", "Cena avtoplina (LPG)"),
-    ("goriva:7:cng", "price_cng"): ("Fuel price, CNG", "Cena stisnjenega zemeljskega plina (CNG)"),
-    ("goriva:7:lng", "price_lng"): ("Fuel price, LNG", "Cena utekočinjenega zemeljskega plina (LNG)"),
-    ("goriva:7:e85", "price_e85"): ("Fuel price, e85", "Cena goriva e85"),  # a code nobody knows yet
+    ("goriva:7:98", "price_98"): ("Fuel price, 98, by day", "Cena goriva 98, po dnevih"),
+    ("goriva:7:100", "price_100"): ("Fuel price, 100, by day", "Cena goriva 100, po dnevih"),
+    ("goriva:7:dizel", "price_dizel"): ("Fuel price, diesel, by day", "Cena goriva dizel, po dnevih"),
+    ("goriva:7:dizel-premium", "price_dizel-premium"): ("Fuel price, diesel premium, by day", "Cena goriva dizel premium, po dnevih"),
+    ("goriva:7:hvo", "price_hvo"): ("Fuel price, HVO, by day", "Cena goriva HVO, po dnevih"),
+    ("goriva:7:KOEL", "price_KOEL"): ("Fuel price, heating oil, by day", "Cena kurilnega olja, po dnevih"),
+    ("goriva:7:avtoplin-lpg", "price_avtoplin-lpg"): ("Fuel price, LPG, by day", "Cena avtoplina (LPG), po dnevih"),
+    ("goriva:7:cng", "price_cng"): ("Fuel price, CNG, by day", "Cena stisnjenega zemeljskega plina (CNG), po dnevih"),
+    ("goriva:7:lng", "price_lng"): ("Fuel price, LNG, by day", "Cena utekočinjenega zemeljskega plina (LNG), po dnevih"),
+    ("goriva:7:e85", "price_e85"): ("Fuel price, e85, by day", "Cena goriva e85, po dnevih"),  # a code nobody knows yet
     ("goriva:si:median:dizel", "price_dizel"): ("Median fuel price in Slovenia, diesel", "Cena goriva dizel, mediana v Sloveniji"),
     ("goriva:si:n_stations:KOEL", "n_stations_KOEL"): ("Petrol stations with a price, heating oil", "Število črpalk s ceno, kurilno olje"),
     ("wob:si:95:with_tax", "price_with_tax"): ("Fuel price, 95, with taxes (EU Oil Bulletin)", "Cena goriva 95 z davki (naftni bilten EU)"),

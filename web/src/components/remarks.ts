@@ -47,6 +47,11 @@ export function byFuel<T extends { quantity?: string | null; variable?: string |
   return [...list].sort((a, b) => rank(a) - rank(b));
 }
 
+/** Where one value of each thing is told: of a fuel that comes as read last and as a price for each day only the first
+ * in the list. What is no fuel price stays. */
+export const oneOfEachFuel = <T extends { quantity?: string | null; variable?: string | null }>(list: T[]): T[] =>
+  list.filter((s, i) => s.quantity !== 'fuel_price' || list.findIndex((o) => o.quantity === 'fuel_price' && o.variable === s.variable) === i);
+
 /** What a page calls a series, in its own language. The registry's name is in English, for some series also in
  * Slovenian. Where it is not, the quantity leads on a Slovenian page and the English name is given beside it, since it
  * tells apart two series of one quantity. */

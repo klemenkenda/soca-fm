@@ -32,7 +32,7 @@ import { OfficialIcon } from '../components/board/OfficialIcon';
 import { OwnOrigin, RiskProvenance, SourceProvenance } from '../components/board/Provenance';
 import css from '../components/board/situation.module.css';
 import { coverOf, MAPPED_IN_PART, roundPeople, START } from '../components/exposure/choice';
-import { listed, sampled, saysLittle, told } from '../components/remarks';
+import { byFuel, listed, oneOfEachFuel, sampled, saysLittle, told } from '../components/remarks';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer, Failed, Loading } from '../components/states';
 import { CutIcon } from '../components/cuts/CutIcon';
@@ -849,10 +849,10 @@ function Station({ id }: { id: number }) {
   return (
     <Answer query={entity}>
       {(data) => {
-        const live = data.series
+        const newest = data.series
           .filter((s) => s.kind === 'measured' && s.latest?.value != null)
-          .sort((a, b) => Date.parse(b.latest!.ts) - Date.parse(a.latest!.ts))
-          .slice(0, 12);
+          .sort((a, b) => Date.parse(b.latest!.ts) - Date.parse(a.latest!.ts));
+        const live = byFuel(oneOfEachFuel(newest)).slice(0, 12);
         const nameOf = (s: (typeof live)[number]) => {
           const quantity = quantities.data?.get(s.quantity ?? '')?.name;
           const code = plainCode(s.quantity ?? s.variable ?? '');

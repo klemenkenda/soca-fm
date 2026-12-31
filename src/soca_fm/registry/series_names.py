@@ -190,7 +190,11 @@ def fuel_series(key: str, variable: str) -> str | None:
     if m := re.fullmatch(r"n_stations_(.+)", variable):
         return f"Petrol stations with a price, {_fuel(m[1])}"
     if m := re.fullmatch(r"price_(.+)", variable):
-        return f"{'Median fuel price in Slovenia' if ':median:' in key else 'Fuel price'}, {_fuel(m[1])}"
+        if ":median:" in key:
+            return f"Median fuel price in Slovenia, {_fuel(m[1])}"
+        # a station has each fuel twice: as read last (``:snapshot``), and one price for each day since 2019 at the earliest
+        by_day = re.fullmatch(r"goriva:[^:]+:[^:]+", key)
+        return f"Fuel price, {_fuel(m[1])}{', by day' if by_day else ''}"
     return None
 
 
@@ -229,6 +233,7 @@ _BUILT: tuple[tuple[str, Callable[[re.Match[str]], str]], ...] = (
         r"Fuel price (with|without) taxes \(EU Oil Bulletin\)",
         lambda m: f"Cena goriva {_TAXES[m[1]]} (naftni bilten EU)",
     ),
+    (r"Fuel price, (.+), by day", lambda m: f"{_price(m[1])}, po dnevih"),
     (r"Fuel price, (.+)", lambda m: _price(m[1])),
     (r"Median fuel price in Slovenia, (.+)", lambda m: f"{_price(m[1])}, mediana v Sloveniji"),
     (
