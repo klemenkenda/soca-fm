@@ -452,6 +452,8 @@ def test_an_archive_that_is_not_asked_again_is_not_silent():
     old = of(24 * 31)
     assert (old["state"], old["reason"], old["late_after_s"], old["silent_since"]) == ("off", "archive", None, None)
     assert old["share_30d"] is None and of(24)["share_30d"] is None
+    handed = sensors.judged(series(last_ts=NOW - dt.timedelta(hours=1), source="hrastnica", feed=""), 1800.0, NOW, NOW.date())
+    assert (handed["state"], handed["reason"]) == ("off", "archive")  # from files: not of now, however new it is
     assert sensors.of_station(["works", old["state"]]) == "works"  # beside the live series the station is not "partly"
 
 

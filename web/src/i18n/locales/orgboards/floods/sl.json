@@ -12,8 +12,10 @@
       "above3": "Visoka voda: {{place}} ima {{flow}}, kar je nad tretjo, najvišjo visokovodno vrednostjo ARSO.",
       "rises": "Naša napoved pričakuje porast, {{place}}: približno {{flow}} ({{time}}).",
       "risesAbove": "Naša napoved pričakuje porast, {{place}}: približno {{flow}} ({{time}}), kar je nad prvo visokovodno vrednostjo ARSO.",
-      "silent": "Postaje več kot tri ure niso poslale podatkov, zato o rekah zdaj ni mogoče reči ničesar."
+      "silent": "Postaje več kot tri ure niso poslale podatkov, zato o rekah zdaj ni mogoče reči ničesar.",
+      "filesOnly": "Višine vode tu prihajajo iz datotek, ne v živo, zato iz njih ni mogoče reči, kako visoka je voda zdaj."
     },
+    "fromFile": "{{time}}, iz datoteke, ne v živo",
     "noFlow": "pretok ni izmerjen",
     "level": "vodostaj {{value}}",
     "mark": {

@@ -12,8 +12,10 @@
       "above3": "High water: {{place}} has {{flow}}, above ARSO's third and highest high-water level.",
       "rises": "Our forecast expects a rise at {{place}}, to about {{flow}} ({{time}}).",
       "risesAbove": "Our forecast expects a rise at {{place}}, to about {{flow}} ({{time}}), which is above ARSO's first high-water level.",
-      "silent": "The gauges have sent nothing for more than three hours, so nothing can be said of the rivers now."
+      "silent": "The gauges have sent nothing for more than three hours, so nothing can be said of the rivers now.",
+      "filesOnly": "The water levels here come from files, not live, so they cannot tell how high the water is now."
     },
+    "fromFile": "{{time}}, from a file, not live",
     "noFlow": "no flow measured",
     "level": "level {{value}}",
     "mark": {

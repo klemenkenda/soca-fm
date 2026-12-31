@@ -7774,6 +7774,12 @@ export interface components {
         /** GaugeValue */
         GaugeValue: {
             /**
+             * Live
+             * @description false: from files handed over now and then, so never the state of now.
+             * @default true
+             */
+            live: boolean;
+            /**
              * Marks
              * @description The levels that the owner of the gauge marks there.
              */

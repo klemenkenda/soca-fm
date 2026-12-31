@@ -9,7 +9,7 @@ by a fixed number of hours, and only for some sources; this asks what is usual, 
   the series itself is given (``meta.silent_after_h``).
 - ``off``: nothing is awaited. ``season``: it rests now, as in the years before; ``ended``: nothing for ``GONE`` days;
   ``irregular``: its values come without a rhythm; ``archive``: read up to its last value and not asked again until
-  the archive has more, so nobody knows that anything is missing; ``elsewhere``: the same quantity comes from the same station by another feed, as from the live one while the archive is some days behind.
+  the archive has more, so nobody knows that anything is missing, and files handed over, however new their last value is; ``elsewhere``: the same quantity comes from the same station by another feed, as from the live one while the archive is some days behind.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import datetime as dt
 import math
 from typing import Any
 
-from soca_fm.completeness import GONE, rule_of
+from soca_fm.completeness import BY_HAND, GONE, rule_of
 from soca_fm.store.flags import NOT_EXACT
 
 DAYS = 30
@@ -62,7 +62,7 @@ def judged(row: Row, delay: float | None, now: dt.datetime, today: dt.date) -> R
     rule = rule_of(row["source"], row["feed"])
     if not rule.by_values:
         state, reason = "off", "irregular"
-    elif rule.how == "once" and age > late:
+    elif rule.how == "once" and (age > late or row["source"] in BY_HAND):
         state, reason = "off", "archive"
     elif age > silent and row["season"]:
         state, reason = "off", "season"

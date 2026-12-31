@@ -7,6 +7,7 @@ from typing import Any
 import psycopg
 from psycopg.rows import dict_row
 
+from soca_fm.completeness import BY_HAND
 from soca_fm.store.existing import existing
 
 from .access import Access
@@ -66,7 +67,8 @@ def newest(conn: psycopg.Connection[Any], access: Access, gauges: list[int]) -> 
     with conn.cursor(row_factory=dict_row) as cur:
         rows = cur.execute(
             f"""SELECT DISTINCT ON (s.entity_id, q.code) s.entity_id, q.code AS quantity, s.series_id, l.value, s.unit, l.ts,
-                       s.source_id, s.meta->'raw'->'marked_levels' AS marks
+                       s.source_id, s.meta->'raw'->'marked_levels' AS marks,
+                       c.name <> ALL(%(by_hand)s) AS live
                   FROM series s JOIN source c USING (source_id) JOIN quantity q USING (quantity_id)
                   JOIN series_latest l USING (series_id) LEFT JOIN flag f ON f.flag_id = l.flag
                  WHERE s.entity_id = ANY(%(ids)s) AND c.name = ANY(%(sources)s) AND q.code IN ('discharge', 'water_level')
@@ -74,7 +76,7 @@ def newest(conn: psycopg.Connection[Any], access: Access, gauges: list[int]) -> 
                    AND l.value IS NOT NULL AND f.masks IS NOT TRUE AND l.ts <= now() + interval '1 hour'
                    AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}
                  ORDER BY s.entity_id, q.code, l.ts DESC""",
-            {"ids": gauges, "sources": list(LEVELS)},
+            {"ids": gauges, "sources": list(LEVELS), "by_hand": list(BY_HAND)},
         ).fetchall()
     for r in rows:
         found.setdefault(r.pop("entity_id"), []).append(r)

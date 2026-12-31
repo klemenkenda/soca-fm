@@ -9,6 +9,14 @@ Times are local (CET) unless marked UTC.
 - The page of a series, the list of series and the first look in the catalogue offered "Show on the map" also for a place without a position (the gauges on the stream Hrastnica, some car parks), and the map then showed nothing of it. The API now says `on_map` of a series, and the link is there only where it leads somewhere.
 - To deploy: pull, restart the API, build the web.
 
+## 2026-12-31: Levels from files are not told as the state of now (code, D-239)
+
+- Dashboard of the rivers of a portal: a level from files handed over has the date and hour of its value and "from a file, not live", also when it is new. It is not marked as raised, and the sentence at the top does not use it.
+- Gauges of one river stand under one heading.
+- First page and board of a portal: such a level is not among the measurements of now, and among the sensors its gauge is never one that works or is late. Until now this began only about a day after the last value.
+- API: `live` in the newest values of `GET /rivers/travel-times`.
+- To deploy: pull, `jobs restart api`, build the web.
+
 ## 2026-12-31: Known silent times of the gauges on the stream Hrastnica (code, D-239)
 
 - A short silence looks like a calm stream in the files. When it is known from elsewhere, it is written into `places.json` (`silent`, a list of start and end for each place), and the steps in it are left out like the long repetitions.
