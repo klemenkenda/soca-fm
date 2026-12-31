@@ -7,6 +7,7 @@
     "objectsAbout": "{{name}}: ceste, mostovi, vodotoki, gasilski domovi in drugo. Ceste, vodotoki in območja se končajo na meji. Izberite, kaj naj bo prikazano; klik na objekt pove, kaj je o njem znano."
   },
   "orgLocal": {
+    "fromFile": "{{time}}, iz datoteke, ne v živo",
     "town": "Temperatura, vlaga in hrup",
     "raw": "Vrednosti so take, kot jih pošljejo senzorji, in niso uradna ocena.",
     "restricted": "Nekatere niso javne.",
