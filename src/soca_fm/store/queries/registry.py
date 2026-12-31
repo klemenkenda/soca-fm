@@ -389,9 +389,10 @@ _SERIES = """
 """
 # the loader lets series.last_ts fall up to an hour behind; series_latest is exact
 _LAST = "greatest(s.last_ts, l.ts)"
-# the name of the series' place, when the caller may see the place
+# the name of the series' place, when the caller may see the place, and whether it has a position
 _PLACE = """,
-           (SELECT e.name FROM entity e WHERE e.entity_id = s.entity_id AND {seen}) AS place"""
+           (SELECT e.name FROM entity e WHERE e.entity_id = s.entity_id AND {seen}) AS place,
+           EXISTS (SELECT 1 FROM entity e WHERE e.entity_id = s.entity_id AND e.geom IS NOT NULL AND {seen}) AS on_map"""
 # the latest value of a series; a value whose flag masks is left out, its time stays
 _LATEST_COLUMNS = """,
            l.ts AS latest_ts, CASE WHEN f.masks THEN NULL ELSE l.value END AS latest_value, l.flag AS latest_flag,

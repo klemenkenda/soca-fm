@@ -12584,6 +12584,11 @@ export interface components {
             /** Official */
             official: boolean;
             /**
+             * On Map
+             * @description Whether its place has a position, so that a map can show it.
+             */
+            on_map?: boolean | null;
+            /**
              * Period S
              * @description Seconds between values; null: irregular.
              */
@@ -12775,6 +12780,11 @@ export interface components {
             name_sl?: string | null;
             /** Official */
             official: boolean;
+            /**
+             * On Map
+             * @description Whether its place has a position, so that a map can show it.
+             */
+            on_map?: boolean | null;
             /**
              * Period S
              * @description Seconds between values; null: irregular.
@@ -12992,6 +13002,11 @@ export interface components {
             name_sl?: string | null;
             /** Official */
             official: boolean;
+            /**
+             * On Map
+             * @description Whether its place has a position, so that a map can show it.
+             */
+            on_map?: boolean | null;
             /**
              * Period S
              * @description Seconds between values; null: irregular.

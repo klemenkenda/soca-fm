@@ -44,6 +44,15 @@ test('a series too; the name of its source is there without the way to the catal
   expect(links).toEqual(expect.arrayContaining(['/org/example', '/org/example/entities/5']));
   expect(links.filter((href) => /^\/(entities|series|map|catalogue)/.test(href))).toEqual([]);
   expect(screen.getAllByText('example').length).toBeGreaterThan(0);
+  expect(links).toContain('/org/example/map?place=5');
+});
+
+test('a series at a place without a position has no way to a map', async () => {
+  stubApi({ ...TABLE, 'GET /api/v1/series/60': { body: { ...SERIES, on_map: false } } });
+  await renderApp('/org/example/series/60');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Acidity' })).toBeVisible();
+  expect(inPage()).toContain('/org/example/entities/5');
+  expect(inPage().filter((href) => href.includes('/map'))).toEqual([]);
 });
 
 test('the name that we gave a source is in the language of the page, that of a publisher as it is', async () => {

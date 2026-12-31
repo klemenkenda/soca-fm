@@ -103,7 +103,7 @@ export function SeriesPage({ crumb }: { crumb?: ReactNode } = {}) {
                       <dt>{t('series.place')}</dt>
                       <dd className={css.placeCell}>
                         <Link to={`/entities/${data.entity_id}`}>{data.place ? placeName(data.place, t) : t('series.openPlace')}</Link>
-                        <Link to={`/map?place=${data.entity_id}`}>{t('explore.onMap')}</Link>
+                        {data.on_map !== false && <Link to={`/map?place=${data.entity_id}`}>{t('explore.onMap')}</Link>}
                       </dd>
                     </>
                   )}
