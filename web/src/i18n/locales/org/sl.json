@@ -48,6 +48,9 @@
     "showMore_other": "Pokaži še {{count}}"
   },
   "forecasts": {
+    "own": "Lastni senzorji občine",
+    "ownLead": "Te napovedi se začnejo z meritvami senzorja. Senzorji so novi, zato je to zgodnji poskus.",
+    "others": "Na državnih postajah",
     "lead": "Napovedi za tukajšnje kraje. Črte naprej je izračunal model, niso izmerjene; pas pokaže, za koliko se lahko zmoti.",
     "none": "Za tukajšnje kraje še ni napovedi.",
     "about": "O tem modelu",

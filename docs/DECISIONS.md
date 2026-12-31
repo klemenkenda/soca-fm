@@ -4043,3 +4043,20 @@ The battery alone pays back soonest; every kW of panels adds to what is left and
 - **Address:** `/org/<slug>/dashboards/<name>`, the same as for the general ones, so a definition may not name one of each with the same name.
 
 **Consequences.** A new dashboard is a folder, a line in the list and its name in `BOARDS`. Migration 0045 adds the column `boards`.
+
+## D-238: A sensor beside a gauge is forecast from its own values, and the gauge fills its holes (2026-12-31)
+
+**Context.** People want forecasts for their own sensors and not only for ARSO's gauges. The first such sensor measures the temperature of a river, is three weeks old and often silent for days. The equations of D-234 need two whole days behind them.
+
+**Decision.** The sensor joins the group of D-234. `beside` in `targets.yaml` says which gauge it stands beside (`forecast/beside.py`).
+
+- **Its own values lead.** Every hour that it measured is its own. An hour that it did not send is that of the gauge plus the mean difference of the two over the hours that both have of the last three days.
+- **With fewer than six shared hours** the difference is not known: nothing is added, and the band is widened by 0.3 °C.
+- **The band** takes in the spread of the difference, by the share of hours that were filled.
+- **Judged by its own values alone:** a day counts in the scores when the sensor itself measured three quarters of it.
+- **Said on every page:** how many of the 48 hours came from the gauge.
+- **Rights:** a forecast is seen by those who may see the series.
+
+**Tried before it was shown** on the days from 10 to 30 December 2026 as it would have been issued. Starting from the sensor or from the gauge with the difference made almost no difference, and both were nearer than "no change" on average. That is seven days, some of them measured in part, with 19 pairs of a forecast and a day: too few to judge by, so the pages call it an early trial.
+
+**Not forecast.** Oxygen was tried once more, by the hour, from the forecast temperature of the water and the saturation of today: it was clearly worse than "no change" and than the same hour of the day before. The sensor sends whole numbers, which hide small changes. pH and redox were not tried.

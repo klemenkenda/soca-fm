@@ -9,8 +9,8 @@ import pytest
 pytest.importorskip("yaml")
 
 from soca_fm import models  # noqa: E402
-from soca_fm.forecast import dataset, targets, water_temp, weather  # noqa: E402
-from soca_fm.models.base import Context, SeriesInfo  # noqa: E402
+from soca_fm.forecast import beside, dataset, run, targets, water_temp, weather  # noqa: E402
+from soca_fm.models.base import Context, QuantileForecast, SeriesInfo  # noqa: E402
 
 DAY = pd.Timedelta("1D")
 T0 = pd.Timestamp("2026-12-22", tz="UTC")
@@ -77,3 +77,66 @@ def test_a_day_with_a_few_readings_is_no_day():
     rows = pd.DataFrame({"series_id": 1, "ts": whole.append(few), "value": 6.0})
     y = dataset.to_grid(rows, [info], DAY, pd.DatetimeIndex([T0 + DAY, T0 + 2 * DAY]))
     assert y[0, 0] == 6 and np.isnan(y[0, 1])
+
+
+GAUGE = SeriesInfo(1, "gauge", "arso_live", period=dt.timedelta(minutes=30), statistic="mean")
+SENSOR = SeriesInfo(2, "sensor", "young", period=dt.timedelta(minutes=10), statistic="mean", beside=GAUGE)
+
+
+def values(series_id, start, periods, freq, value):
+    at = pd.date_range(pd.Timestamp(start, tz="UTC"), periods=periods, freq=freq)
+    return pd.DataFrame({"series_id": series_id, "ts": at, "value": [float(value(t)) for t in at]})
+
+
+def test_a_sensor_starts_from_its_own_values_and_the_gauge_fills_its_holes():
+    gauge = values(1, "2026-12-15 00:30", 48 * 8, "30min", lambda t: 5.0)
+    own = values(2, "2026-12-21 06:10", 6 * 18, "10min", lambda t: 7.0)  # the last 18 hours of one of the two days
+    rows, whole, said = beside.filled(pd.concat([gauge, own]), [GAUGE, SENSOR], T0 + DAY / 3, None, DAY)
+    of = said["2"]
+    assert (of["filled_hours"], of["hours"], of["shared_hours"], of["spread"]) == (30, 48, 18, 0) and "1" not in said
+    index = pd.DatetimeIndex([T0 - DAY, T0])
+    y = dataset.to_grid(rows, whole, DAY, index)
+    assert y.tolist() == [[5, 5], [7, 7]]  # the gauge with the difference of 2, not the gauge
+    # alone it has one day only, and a few hours are no day
+    assert np.isnan(dataset.to_grid(own, [SENSOR], DAY, index)).tolist() == [[True, False]]
+
+
+def test_of_two_that_never_met_nothing_is_added_and_the_band_is_wider():
+    gauge = values(1, "2026-12-15 00:30", 48 * 8, "30min", lambda t: 5.0)
+    old = values(2, "2026-12-16 00:10", 6 * 24, "10min", lambda t: 9.0)  # a difference of long ago is not of now
+    rows, whole, said = beside.filled(pd.concat([gauge, old]), [SENSOR], T0, None, DAY)
+    assert said["2"]["spread"] == beside.UNKNOWN and said["2"]["filled_hours"] == 48
+    assert dataset.to_grid(rows, whole, DAY, pd.DatetimeIndex([T0]))[0, 0] == 5
+    fc = QuantileForecast([1, 2], pd.DatetimeIndex([T0 + DAY]), QUANTILES, np.array([[[4.0, 5, 6]]] * 2))
+    wide = beside.widen(fc, said).values
+    assert wide[0].tolist() == [[4, 5, 6]] and wide[1, 0, 1] == 5 and wide[1, 0, 0] < 4 and wide[1, 0, 2] > 6
+    assert beside.widen(fc, {"2": {**said["2"], "filled_hours": 0}}).values.tolist() == fc.values.tolist()
+
+
+def test_nothing_from_after_the_issue_time_gets_in():
+    gauge = values(1, "2026-12-15 00:30", 48 * 9, "30min", lambda t: 5.0)
+    own = values(2, "2026-12-21 00:10", 6 * 60, "10min", lambda t: 7.0 if t <= T0 else 99.0)
+    rows, _, said = beside.filled(pd.concat([gauge, own]), [SENSOR], T0, None, DAY)
+    assert rows.loc[rows["series_id"] == 2, "value"].max() == 7 and said["2"]["spread"] == 0
+    lags = targets.parse({"quantiles": QUANTILES, "reference": "persistence", "groups": {}, "publication_lag": {"young": "2h"}})
+    late, _, _ = beside.filled(own, [SENSOR], T0, lags, DAY)
+    assert late["ts"].max() == T0 - pd.Timedelta("2h")
+    nothing, _, said = beside.filled(own.iloc[:0], [SENSOR], T0, None, DAY)
+    assert nothing.empty and said["2"]["hours"] == 0
+
+
+def test_a_forecast_of_a_sensor_with_holes_says_what_it_starts_from():
+    g, t = targets.load().group("water_temperature"), targets.load()
+    gauge = values(1, "2026-11-01 00:30", 48 * 52, "30min", lambda t: 5.0)
+    own = values(2, "2026-12-20 00:10", 6 * 30, "10min", lambda t: 7.0)
+    reader = dataset.frame_reader(pd.concat([gauge, own], ignore_index=True))
+    seen = []
+    for issue in ("2026-12-22 08:20", "2026-12-28 08:20"):
+        (p,) = run.predict(g, [GAUGE, SENSOR], issue, reader=reader, lags=None, targets=t, only=["persistence"])
+        seen.append((p.forecast.series_ids, {k: v["filled_hours"] for k, v in p.inputs["beside"].items()}, p.inputs["left_out"]))
+    assert seen == [([1, 2], {"2": 18}, []), ([], {}, [1, 2])]  # and nobody measures: no forecast
+
+
+def test_the_sensor_of_the_group_stands_beside_one_of_its_gauges():
+    g = targets.load().group("water_temperature")
+    assert g.beside and set(g.beside.values()) <= {k for s in g.select if s["source"] == "arso_live" for k in s["keys"]}

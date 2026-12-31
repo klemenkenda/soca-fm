@@ -142,9 +142,13 @@ interface Rows {
   beside?: (s: ForecastSeriesItem) => string | null;
   /** Said under the values of a series. */
   note?: (s: ForecastSeriesItem) => ReactNode;
+  /** Which of the group's series to show; without it all. */
+  only?: (s: ForecastSeriesItem) => boolean;
+  /** What the list is called, where there is more than one on a page. */
+  name?: string;
 }
 
-export function GroupSeries({ group, daily, municipality, beside, note }: Rows) {
+export function GroupSeries({ group, daily, municipality, beside, note, only, name }: Rows) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const series = useForecastSeries(group, municipality);
@@ -160,13 +164,14 @@ export function GroupSeries({ group, daily, municipality, beside, note }: Rows) 
   return (
     <Answer query={series}>
       {(data) => {
-        const codes = [...new Set(data.items.map((s) => s.quantity ?? ''))].filter(Boolean).sort();
-        const found = data.items.filter(
+        const items = only ? data.items.filter(only) : data.items;
+        const codes = [...new Set(items.map((s) => s.quantity ?? ''))].filter(Boolean).sort();
+        const found = items.filter(
           (s) =>
             (!quantity || s.quantity === quantity) &&
             `${s.place ?? ''} ${s.name ?? ''}`.toLocaleLowerCase(lang).includes(search.trim().toLocaleLowerCase(lang)),
         );
-        const wells = data.items.filter(isDepth);
+        const wells = items.filter(isDepth);
         const near = (s: ForecastSeriesItem) => beside?.(s) ?? '';
         const placed = beside ? [...found.filter((s) => !near(s)), ...found.filter(near).sort((a, b) => near(a).localeCompare(near(b), lang))] : found;
         const sorted = order === 'place' ? placed : inOrder(found, order);
@@ -176,10 +181,11 @@ export function GroupSeries({ group, daily, municipality, beside, note }: Rows) 
           {wells.length > 0 && <Wells wells={wells} />}
           <section
             className={page.section}
-            aria-label={t('forecasts.series')}
+            aria-label={name ?? t('forecasts.series')}
             style={{ '--tone': TONE[group] ?? 'var(--field-water)' } as CSSProperties}
           >
-            <div className={css.filters}>
+            {/* nothing to look for in a list of a few */}
+            {(!only || items.length > 5) && <div className={css.filters}>
               <input
                 type="search"
                 value={search}
@@ -210,7 +216,7 @@ export function GroupSeries({ group, daily, municipality, beside, note }: Rows) 
                   ))}
                 </select>
               )}
-            </div>
+            </div>}
             {found.length === 0 ? (
               <NoData />
             ) : (

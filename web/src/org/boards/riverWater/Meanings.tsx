@@ -9,7 +9,8 @@ import { isOld, LEAST_DAYS, NEVER_BELOW_0, QUANTITIES, seriesOf, usualDay, type 
 import css from './riverWater.module.css';
 import { DIGITS, digitsOf, said } from './useNow';
 
-export function Meanings({ entity, hours, now }: { entity: Entity; hours: Map<number, Values>; now: number }) {
+/** `forecast`: the temperature of the water is forecast, so it is said why the oxygen is not. */
+export function Meanings({ entity, hours, now, forecast }: { entity: Entity; hours: Map<number, Values>; now: number; forecast: boolean }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const rows = QUANTITIES.flatMap((quantity) => {
@@ -32,7 +33,7 @@ export function Meanings({ entity, hours, now }: { entity: Entity; hours: Map<nu
               {old && <small> {formatTime(s.latest.ts, lang)}</small>}
             </p>
             <p className={css.about}>{t(`riverWater.means.${quantity}`)}</p>
-            {digits < DIGITS[quantity] && <p className={css.about}>{t('riverWater.whole')}</p>}
+            {digits < DIGITS[quantity] && <p className={css.about}>{t('riverWater.whole')} {forecast && quantity === 'water_oxygen' && t('riverWater.noForecast')}</p>}
             {day && (day.days >= LEAST_DAYS ? <DayChart day={day} quantity={quantity} digits={digits} unit={s.unit} title={title} /> : <p className={org.quiet}>{t('riverWater.day.few', { n: day.days, of: LEAST_DAYS })}</p>)}
           </section>
         );

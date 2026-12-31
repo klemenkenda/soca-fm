@@ -111,6 +111,32 @@ export function usualDay(ts: string[], value: (number | null)[]): UsualDay {
   };
 }
 
+export type Forecast = Schemas['SeriesForecast'];
+export interface DayAhead {
+  /** The middle of the day: its value is the mean of all of it, and is stamped with its end. */
+  at: number;
+  today: boolean;
+  p10: number;
+  p50: number;
+  p90: number;
+}
+/** The forecast days from today on; nothing where the forecast is not one of days. */
+export function daysAhead(f: Forecast | undefined, now: number): DayAhead[] {
+  if (!f?.forecast?.step.startsWith('1 day')) return [];
+  const today = dayOf.format(now);
+  return f.forecast.values.flatMap(({ ts, p10, p50, p90 }) => {
+    const at = Date.parse(ts) - DAY / 2;
+    const day = dayOf.format(at);
+    return p10 == null || p50 == null || p90 == null || day < today ? [] : [{ at, today: day === today, p10, p50, p90 }];
+  });
+}
+
+/** The highest value of a forecast by the hour in the next three days. */
+export function highestAhead(f: Forecast | undefined, now: number): { ts: string; value: number } | null {
+  const coming = (f?.forecast?.values ?? []).flatMap(({ ts, p50 }) => (p50 != null && Date.parse(ts) > now && Date.parse(ts) <= now + 3 * DAY ? [{ ts, value: p50 }] : []));
+  return coming.sort((a, b) => b.value - a.value)[0] ?? null;
+}
+
 /** When none of the sensors sent anything for long, since their first value here: hours of means, each an hour long. */
 export function silences(all: Values[], now: number): { from: number; to: number }[] {
   const there = [...new Set(all.flatMap((d) => d.ts.flatMap((s, i) => (d.value[i] == null ? [] : [Date.parse(s)]))))].sort((a, b) => a - b);

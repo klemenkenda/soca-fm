@@ -50,6 +50,7 @@ class SeriesInfo:
     valid_min: float | None = None
     valid_max: float | None = None
     history: tuple[SeriesInfo, ...] = ()  # the same quantity of the same entity from older sources
+    beside: SeriesInfo | None = None  # the gauge that fills the hours this sensor did not send (forecast/beside.py)
 
 
 @dataclasses.dataclass

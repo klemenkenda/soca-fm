@@ -81,6 +81,9 @@ class Group:
     means: bool = False  # a step is the mean of the readings in it, also where a reading is an instant
     # how often a reading comes where the registry does not say: without it one reading would pass for a day
     readings_every: pd.Timedelta | None = None
+    beside: dict[str, str] = dataclasses.field(
+        default_factory=dict
+    )  # sensor -> the gauge beside it, by key (beside.py)
     first_readings: int = (
         0  # so many readings of the newest step are enough to start from (dataset.py); 0: a whole step
     )
@@ -183,6 +186,7 @@ def parse(doc: dict[str, Any]) -> Targets:
             means=bool(g.get("means", False)),
             readings_every=pd.Timedelta(g["readings_every"]) if g.get("readings_every") else None,
             first_readings=int(g.get("first_readings", 0)),
+            beside={str(s): str(gauge) for s, gauge in (g.get("beside") or {}).items()},
         )
         if group.runoff and RUNOFF_SOURCE not in lags:
             raise ValueError(f"group {name}: publication_lag must name {RUNOFF_SOURCE!r}, which drives the runoff")
@@ -191,6 +195,9 @@ def parse(doc: dict[str, Any]) -> Targets:
         if group.covariates and group.covariates.source not in lags:
             # a provider's run is published hours after the time it is named by: never left to a default
             raise ValueError(f"group {name}: publication_lag must name {group.covariates.source!r}")
+        named = {k for s in select for k in _list(s.get("keys"))}
+        if not {*group.beside, *group.beside.values()} <= named or set(group.beside) & set(group.beside.values()):
+            raise ValueError(f"group {name}: `beside` pairs two of its own series, a sensor and a gauge")
         if group.shown not in group.models:
             raise ValueError(f"group {name}: the model shown, {group.shown!r}, must be among its models")
         if set(group.trial) & set(group.models):
@@ -266,7 +273,7 @@ _HISTORY = (
 
 
 def _info(row: dict[str, Any], history: tuple[SeriesInfo, ...] = ()) -> SeriesInfo:
-    fields = {f.name for f in dataclasses.fields(SeriesInfo)} - {"history"}
+    fields = {f.name for f in dataclasses.fields(SeriesInfo)} - {"history", "beside"}
     return SeriesInfo(**{k: v for k, v in row.items() if k in fields}, history=history)
 
 
@@ -336,6 +343,8 @@ def resolve(group: Group, conn: psycopg.Connection[Any]) -> list[SeriesInfo]:
             info = _as_means(info, group)
             older = [_as_means(h, group) for h in older]
         out.append(dataclasses.replace(info, history=tuple(older)))
+    by_key = {s.key: s for s in out}
+    out = [dataclasses.replace(s, beside=by_key.get(group.beside.get(s.key, ""))) for s in out]
     for remark, keys in remarks.items():
         log.warning("group %s: %d series %s (%s%s)", group.name, len(keys), remark, ", ".join(keys[:3]),
                     ", ..." if len(keys) > 3 else "")  # fmt: skip

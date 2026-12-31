@@ -31,7 +31,7 @@ from soca_fm import models
 from soca_fm.models.base import QuantileForecast, SeriesInfo
 from soca_fm.store import db
 
-from . import calibrate, dataset
+from . import beside, calibrate, dataset
 from . import runoff as runoff_inputs
 from . import weather as weather_inputs
 from . import wells as wells_inputs
@@ -108,7 +108,7 @@ def predict(
         },
     }
     kept_ids = {str(s.series_id) for s in kept}
-    for name in ("missing_share", "from_history", "stale_steps", "part_of_step"):
+    for name in ("missing_share", "from_history", "stale_steps", "part_of_step", "beside"):
         if name in inputs:
             inputs[name] = {k: v for k, v in inputs[name].items() if k in kept_ids}
     ctx = dataclasses.replace(
@@ -137,7 +137,8 @@ def predict(
                 continue
             fc = calibrate.widen(fc, group.calibration.get(name, {}), group.step)
             part = {int(i) for i in inputs.get("part_of_step", {})}
-            fc = tidy(calibrate.widen(fc, group.calibration_part.get(name, {}), group.step, only=part), kept)
+            fc = calibrate.widen(fc, group.calibration_part.get(name, {}), group.step, only=part)
+            fc = tidy(beside.widen(fc, inputs.get("beside", {})), kept)
         else:
             fc = QuantileForecast([], ctx.future_index, quantiles, np.empty((0, group.horizon, len(quantiles))))
         cost = getattr(model, "stats", None)  # what the model says the forecast cost (time, GPU memory)

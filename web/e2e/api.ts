@@ -1020,6 +1020,15 @@ export function riverWater(table: Record<string, Answer>): Record<string, Answer
       return { ...rain, quantity, items };
     },
   };
+  // four days of the temperature at the own sensor, and the flow of the gauge by the hour
+  const midnight = Math.floor(now / 86_400_000) * 86_400_000;
+  const run = { series_id: 300, group: 'water_temperature', model: 'water_temp', models: ['water_temp'], reference: 'persistence', beside: null, left_out: null, evaluation: [] };
+  table['GET /api/v1/series/300/forecast'] = {
+    body: { ...run, forecast: { issue_time: iso(-3), version: '1', kind: 'statistical', step: '1 days 00:00:00', start: null, beside: { gauge: 'Left river, the lower bridge', filled_hours: 30, hours: 48 }, values: [1, 2, 3, 4].map((n) => ({ ts: new Date(midnight + n * 86_400_000).toISOString(), p10: 6 - n / 2, p50: 7 - n / 4, p90: 8 })) } },
+  }; // prettier-ignore
+  for (const i of [0, 1, 2, 3, 4]) table[`GET /api/v1/series/${210 + i}/forecast`] = {
+    body: { ...run, series_id: 210 + i, group: 'rivers', forecast: { issue_time: iso(-3), version: '1', kind: 'statistical', step: '0 days 01:00:00', start: null, beside: null, values: Array.from({ length: 72 }, (_, k) => ({ ts: iso(k + 1), p10: 8, p50: 9 + k / 8, p90: 20 })) } },
+  }; // prettier-ignore
   return table;
 } // prettier-ignore
 

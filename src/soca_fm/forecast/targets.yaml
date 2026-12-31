@@ -28,6 +28,8 @@
 #                hourly schedule for rivers and air; every six hours is what the store can carry
 #                until it is decided what is kept of each run (D-057: rivers alone would write
 #                5 million rows a day for each model)
+##   beside       {sensor: gauge}, two series of the group by key: the gauge fills the hours that a young
+#                sensor did not send, so that a hole does not stop its forecast (beside.py)
 #
 # Nothing here may name a model that reads Open-Meteo: its data is non-commercial (D-009).
 
@@ -322,7 +324,12 @@ groups:
           - arso:hydro:surface:4230:water_temp_c:live
           - arso:hydro:surface:4298:water_temp_c:live
           - arso:hydro:surface:4200:water_temp_c:live
+      - source: sora_quality
+        keys: [sora_quality:zminec:water_temp_c]
     history: [arso_hydro]
+    # a sensor starts from its own values; the gauge fills the hours it did not send, with their difference (D-238)
+    beside:
+      sora_quality:zminec:water_temp_c: arso:hydro:surface:4230:water_temp_c:live
 
   groundwater_hourly:
     title: Groundwater level below the surface, hourly pages of ARSO (last 30 days, and summer 2020)
