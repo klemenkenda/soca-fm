@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-31: A refused EUMETSAT login says why, and is not tried again (code)
+
+- EUMETSAT refused to renew the lightning login on 22 and on 31 December, 3 and 9 days after a person had logged in. Its guide gives a refresh token 30 days and says nothing about how long a login can be renewed. The two logins lasted differently long, so it is no single fixed life. By the times of the runs, every renewal came about a minute after the access token had run out; now the job renews it before that, as the guide advises. Whether this helps is not known.
+- On a refusal the log and the state of the job give EUMETSAT's own reason (the fields `error` and `error_description`, anything like a token cut out). Then nothing more is sent until somebody has logged in; every run goes on saying that a login is needed. A renewal that worked is logged too, and `status` says when the login was made.
+- No login without a person: API v2 offers programs only the account's password, which is not stored here, and the consumer key and secret belong to API v1, which ends with January 2027.
+- To deploy: pull; the next run of `lightning` uses it. Then `python -m soca_fm.ingest._eumetsat_auth login` by a person with the account. The flashes missed since are fetched from the archive. No migration.
+
 ## 2026-12-31: The two prices of one fuel at a station have two names (code)
 
 - Each fuel stood twice under one name: the price as last read (kept since 20 December), and one price for each day, for most stations since 2020. The first stays "Cena goriva 95", the second is now "Cena goriva 95, po dnevih" ("Fuel price, 95, by day").

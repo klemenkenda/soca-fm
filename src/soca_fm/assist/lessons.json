@@ -172,7 +172,7 @@
     "source": "lightning",
     "title": "Every run fails from one hour on with a refused login",
     "signs": "HTTPError 401 Unauthorized EUMETSAT refused the login",
-    "cause": "The provider no longer accepted the saved login. Why it lapsed after three days is not known.",
+    "cause": "The provider no longer accepted the saved login. It happened twice, three and nine days after a person had logged in, although the login was renewed all the time. Why is not known.",
     "cause_known": "shown",
     "recognised_by": "The provider answers the saved login as it answers a made-up one.",
     "helped": "A person logged in again in a browser. The next run fetched what was missing from the archive.",
