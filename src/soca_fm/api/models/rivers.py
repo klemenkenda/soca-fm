@@ -17,6 +17,7 @@ class GaugeValue(Model):
     unit: str | None
     ts: dt.datetime = Field(description="UTC. May be old when the gauge is silent.")
     marks: list[Mark] | None = Field(None, description="The levels that the owner of the gauge marks there.")
+    live: bool = Field(True, description="false: from files handed over now and then, so never the state of now.")
 
 
 class Gauge(Model):

@@ -21,7 +21,7 @@ const HOUR = 3_600_000;
 const NOW = Date.now();
 const iso = (hours: number) => new Date(NOW + hours * HOUR).toISOString();
 const gauge = (entity_id: number, name: string, flow = 10, ts = iso(-0.5)) => ({
-  entity_id, name, newest: [{ quantity: 'discharge' as const, series_id: entity_id * 10, value: flow, unit: 'm3/s', ts }, { quantity: 'water_level' as const, series_id: entity_id * 10 + 1, value: 110, unit: 'cm', ts }],
+  entity_id, name, newest: [{ quantity: 'discharge' as const, series_id: entity_id * 10, value: flow, unit: 'm3/s', ts, live: true }, { quantity: 'water_level' as const, series_id: entity_id * 10 + 1, value: 110, unit: 'cm', ts, live: true }],
 }); // prettier-ignore
 type G = ReturnType<typeof gauge>;
 const pair = (from_gauge: G, to_gauge: G, more: Partial<Pair> = {}): Pair => ({ from_gauge, to_gauge, waves: 12, lower_first: 1, hours: { median: 3.5, low: 2, high: 4 }, below_hours: null, spans: [], ...more });
@@ -196,7 +196,7 @@ test('the page without any pair: each gauge under its river, the neighbours apar
 });
 
 test('a gauge with a level only tells it with its age and the marks of its owner', () => {
-  const level = (ts: string, value: number) => ({ entity_id: 8, name: 'Small', river: 'Brook', newest: [{ quantity: 'water_level' as const, series_id: 81, value, unit: 'cm', ts, marks: [{ name: 'raised', value: 40 }] }] });
+  const level = (ts: string, value: number) => ({ entity_id: 8, name: 'Small', river: 'Brook', newest: [{ quantity: 'water_level' as const, series_id: 81, value, unit: 'cm', ts, live: true, marks: [{ name: 'raised', value: 40 }] }] });
   const { unmount } = show(<Apart gauges={[level(iso(-16), 55)]} flows={new Map()} now={NOW} />);
   expect(screen.getByRole('link', { name: 'level 55 cm' })).toHaveAttribute('href', '/series/81');
   expect(screen.getByText('"raised" from 40 cm, as marked by the municipality')).toBeVisible(); // too old to say that it is above
@@ -205,6 +205,27 @@ test('a gauge with a level only tells it with its age and the marks of its owner
   unmount();
   show(<Apart gauges={[level(iso(-1), 55)]} flows={new Map()} now={NOW} />);
   expect(screen.getByText('above "raised" (40 cm, as marked by the municipality)')).toBeVisible();
+});
+
+const handed = (entity_id: number, name: string) => ({ entity_id, name, river: 'Brook', newest: [{ quantity: 'water_level' as const, series_id: entity_id * 10, value: 55, unit: 'cm', ts: iso(-1), live: false, marks: [{ name: 'raised', value: 40 }] }] });
+
+test('levels from files tell their time and are never high now; gauges of one river have one heading', () => {
+  show(<Apart gauges={[handed(1, 'Mill'), there(gauge(3, 'Alone'), 'River'), handed(2, 'Bridge')]} flows={new Map()} now={NOW} />);
+  expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['Brook', 'River']);
+  const brook = screen.getByRole('heading', { name: 'Brook' }).closest('li')!;
+  expect(brook).toHaveTextContent(/Mill.*Bridge/);
+  expect(within(brook).getAllByText(/20\d\d.*, from a file, not live$/)).toHaveLength(2); // one hour old, and still with its date
+  expect(within(brook).getAllByText('"raised" from 40 cm, as marked by the municipality')).toHaveLength(2);
+  expect(brook.querySelector('[data-level]')).toBeNull();
+});
+
+test.each([
+  ['only files', [handed(8, 'Mill')], /^The water levels here come from files, not live/],
+  ['files beside a gauge that is silent', [handed(8, 'Mill'), there(gauge(6, 'Big', 200, iso(-9)), 'River')], /^The gauges have sent nothing/],
+])('the sentence takes no level of a file for the height of now: %s', async (_, gauges, says) => {
+  stubApi({ 'GET /api/v1/rivers/travel-times': travel(gauges), 'GET /api/v1/series/60/rules': rules(60), 'GET /api/v1/forecasts/rivers/series': { body: { group: 'rivers', model: 'm', issue_time: null, attribution: [], items: [] } } });
+  show(<Sentence />);
+  expect(await screen.findByText(says)).toBeVisible();
 });
 
 test('without gauges in the municipality there is nothing to show', async () => {

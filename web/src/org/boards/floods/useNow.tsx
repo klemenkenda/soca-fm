@@ -9,7 +9,7 @@ import { useNow as useClock } from '../../../hooks';
 import { placeName } from '../../../placeName';
 import { useOrg } from '../../context';
 import type { Now } from '../board';
-import { atEnd, isOld, newestOf, ownOf, reached, shareOf, useTravel, type Gauge } from './data';
+import { atEnd, fromFile, isNow, newestOf, ownOf, reached, shareOf, useTravel, type Gauge } from './data';
 import './words';
 
 /** A flow as one says it: whole from 20 m³/s on, one digit below. */
@@ -28,7 +28,7 @@ export function useNow(): Now {
   const gauges = ownOf(pairs, travel.data?.gauges ?? []);
   const flows = gauges.flatMap((gauge: Gauge) => {
     const flow = newestOf(gauge, 'discharge');
-    return flow ? [{ gauge, flow }] : [];
+    return flow && !fromFile(flow) ? [{ gauge, flow }] : [];
   });
   const rules = useQueries({
     queries: flows.map(({ flow }) => ({
@@ -43,9 +43,10 @@ export function useNow(): Now {
   if (travel.isError) return { state: 'failed' };
   if (gauges.length === 0) return { state: 'none' };
   const credits = travel.data.attribution;
-  const height = flows.length === 0 ? gauges.flatMap((g) => newestOf(g, 'water_level') ?? []).find((v) => !isOld(v.ts, now)) : undefined;
+  const height = flows.length === 0 ? gauges.flatMap((g) => newestOf(g, 'water_level') ?? []).find((v) => isNow(v, now)) : undefined;
   if (height) return { state: 'ok', tone: 'ok', text: t('floods.now.levelOnly'), at: height.ts, credits };
-  const fresh = flows.map((f, i) => ({ ...f, rules: rules[i]!.data?.items })).filter((f) => !isOld(f.flow.ts, now));
+  if (gauges.some((g) => g.newest.length > 0) && gauges.every((g) => g.newest.every(fromFile))) return { state: 'ok', tone: 'ok', text: t('floods.now.filesOnly'), credits };
+  const fresh = flows.map((f, i) => ({ ...f, rules: rules[i]!.data?.items })).filter((f) => isNow(f.flow, now));
   if (fresh.length === 0) return { state: 'ok', tone: 'warning', text: t('floods.now.silent'), credits };
   if (fresh.some((f) => !f.rules)) return rules.some((r) => r.isError) ? { state: 'failed' } : { state: 'loading' };
 
