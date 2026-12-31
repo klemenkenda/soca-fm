@@ -108,7 +108,7 @@ def sensors(conn: Conn, access: Access, ids: list[int], since: dt.date) -> list[
             UNION ALL SELECT e.entity_id, NULL::geometry, e.parent_id FROM entity e
              WHERE {named_in_towns("e")} AND {existing("e")} AND {access.clause("e.access_class", place="e.entity_id")}
         )
-        SELECT s.series_id, s.entity_id, e.name AS place, e.type, e.attrs->>'kind' AS kind, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat,
+        SELECT s.series_id, s.entity_id, e.name AS place, e.type, e.attrs->>'kind' AS kind, e.attrs->>'water_body' AS river, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat,
                p.municipality_id,
                s.source_id, so.name AS source, so.title AS source_title, so.publisher, {_FEED} AS feed,
                (so.access_class <> 'public' OR s.access_class <> 'public') AS restricted,

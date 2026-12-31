@@ -14,7 +14,8 @@ const SHAPE: Record<State, { body: string; sign: string }> = {
   unknown: { body: ROUND, sign: 'M9.3 9.5a2.7 2.7 0 1 1 3.8 2.5c-.8.4-1.1.9-1.1 1.8M12 17v.1' },
 };
 
-export function StateIcon({ state, size = 24 }: { state: State; size?: number }) {
+/** `label`: what the state is called where the usual word does not fit, as for a sensor. */
+export function StateIcon({ state, size = 24, label }: { state: State; size?: number; label?: string }) {
   const { t } = useTranslation();
   return (
     <svg
@@ -24,7 +25,7 @@ export function StateIcon({ state, size = 24 }: { state: State; size?: number })
       height={size}
       viewBox="0 0 24 24"
       role="img"
-      aria-label={t(`status.state.${state}`)}
+      aria-label={label ?? t(`status.state.${state}`)}
     >
       <path className={css.iconBody} d={SHAPE[state].body} />
       <path className={css.iconSign} d={SHAPE[state].sign} />

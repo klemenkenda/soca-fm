@@ -7,6 +7,8 @@
     "objectsAbout": "What stands in {{name}}: roads, bridges, watercourses, fire stations and more. Roads, watercourses and areas end at the border. Choose what to show; a click on an object says what is known of it."
   },
   "orgLocal": {
+    "fromFile": "{{time}}, from a file, not live",
+    "unplaced": "Position not known, so not on the map:",
     "town": "Temperature, humidity and noise",
     "raw": "Values as the sensors send them, not an official assessment.",
     "restricted": "Some of them are not public.",

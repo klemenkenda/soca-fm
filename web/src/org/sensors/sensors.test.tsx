@@ -90,6 +90,21 @@ test('of many places those are found that are looked for, by name, by what they 
   expect(screen.getByRole('button', { name: /0 ?Silent/ })).toBeDisabled();
 });
 
+test('a gauge is found by its stream, and one without a known position is named under the map', async () => {
+  const many = Array.from({ length: 12 }, (_, i) => station(100 + i, `Stand ${i}`, 'works', [series(200 + i, 'Free bicycles', 'works')]));
+  const gauge = station(8, 'Upper weir', 'off', [series(80, 'Water level', 'off', { reason: 'archive', live: false })], { river: 'Čista', lon: null, lat: null });
+  stubApi({ ...TABLE, 'GET /api/v1/org/example/sensors': { body: answer([...many, gauge]) } });
+  await renderApp('/org/example/sensors');
+  await userEvent.type(await screen.findByRole('searchbox', { name: 'Search by name or measurement' }), 'cista');
+  expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Upper weir']);
+  expect(within(screen.getByRole('region', { name: 'Measuring places' })).getByRole('img', { name: 'Not expected' })).toBeVisible();
+  const line = screen.getByText(/^Position not known, so not on the map:/);
+  expect(within(line).getByRole('link', { name: 'Upper weir' })).toHaveAttribute('href', '/org/example/entities/8');
+  await userEvent.clear(screen.getByRole('searchbox'));
+  await userEvent.type(screen.getByRole('searchbox'), 'stand');
+  expect(screen.queryByText(/^Position not known/)).toBeNull();
+});
+
 test('who may not see the alerts sees the states; no places and all well are said in words', async () => {
   stubApi({ ...TABLE, 'GET /api/v1/org/example/sensors': { body: answer(STATIONS, false) } });
   const first = await renderApp('/org/example/sensors');

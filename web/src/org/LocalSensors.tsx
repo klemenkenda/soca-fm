@@ -30,12 +30,15 @@ const wordOf = (s: OrgSeries) => (s.variable === 'noise_den' || s.variable === '
 
 const levelOf = (s: OrgSeries) => (s.alerts.some((a) => a.level === 'alarm') ? 'alarm' : s.alerts.some((a) => a.level === 'warning') ? 'warning' : undefined);
 
+/** From a file that somebody handed over: told with its date and hour, and never as the state of now. */
+export const fromFile = (s: OrgSeries) => s.live === false;
+
 /** One series for each measurement of a place: the newest, and of two equally new the one that comes more often. What is
- * not expected to come, such as a sample of last year, says nothing about now. */
+ * not expected to come, such as a sample of last year, says nothing about now; what comes from files is told as such. */
 export function valuesOf(station: OrgStation, digits: Record<string, number>): OrgSeries[] {
   const best = new Map<string, OrgSeries>();
   for (const s of station.series) {
-    if (!s.quantity || !(s.quantity in digits) || s.state === 'off' || !s.last_ts) continue;
+    if (!s.quantity || !(s.quantity in digits) || (s.state === 'off' && !fromFile(s)) || !s.last_ts) continue;
     const other = best.get(wordOf(s));
     const newer = other ? Date.parse(s.last_ts) - Date.parse(other.last_ts!) || (other.interval_s ?? Infinity) - (s.interval_s ?? Infinity) : 1;
     if (newer > 0) best.set(wordOf(s), s);
@@ -82,18 +85,20 @@ function Places({ title, digits, leaveOut, none, rivers = false }: { title: stri
       <Rows>
         {rows.map(({ station, values, beside }) => {
           const last = values.map((s) => s.last_ts!).reduce((a, b) => (Date.parse(a) > Date.parse(b) ? a : b));
+          const file = values.every(fromFile);
+          const time = formatTime(last, lang);
           const daily = values.every((s) => (s.interval_s ?? 0) >= DAILY_S);
           return (
             <li key={station.entity_id}>
               <span>
-                <Link to={`/entities/${station.entity_id}`}>{placeName(station.name, t)}</Link> {beside && <small className={css.beside}>{beside}</small>}
+                <Link to={`/entities/${station.entity_id}`}>{placeName(station.name, t)}</Link> {file && station.river && <small>{station.river}</small>} {beside && <small className={css.beside}>{beside}</small>}
               </span>
-              <small>{daily ? formatLocalDay(last, lang) : formatTime(last, lang)}</small>
+              <small>{file ? t('orgLocal.fromFile', { time }) : daily ? formatLocalDay(last, lang) : time}</small>
               <span className={css.measured}>
                 {values.map((s) => {
                   const behind = Date.parse(last) - Date.parse(s.last_ts!) > TOGETHER_S * 1000;
                   return (
-                    <Link key={s.series_id} to={`/series/${s.series_id}`} data-old={s.state === 'silent' || undefined} data-level={levelOf(s)}>
+                    <Link key={s.series_id} to={`/series/${s.series_id}`} data-old={s.state === 'silent' || fromFile(s) || undefined} data-level={levelOf(s)}>
                       <small>{t(`orgLocal.quantity.${wordOf(s)}`)}</small>{' '}
                       <b>
                         {impossible(s.last_value, s.unit, quantities.data?.get(s.quantity!))
@@ -102,7 +107,7 @@ function Places({ title, digits, leaveOut, none, rivers = false }: { title: stri
                             ? '–'
                             : told(t, `${formatNumber(s.last_value, lang, digits[s.quantity!])} ${formatUnit(s.unit)}`.trim(), s.flag)}
                       </b>{' '}
-                      {(behind || s.state === 'silent') && <small>{formatAge(ageSeconds(s.last_ts!, now), lang)}</small>}
+                      {fromFile(s) ? !file && <small>{t('orgLocal.fromFile', { time: formatTime(s.last_ts!, lang) })}</small> : (behind || s.state === 'silent') && <small>{formatAge(ageSeconds(s.last_ts!, now), lang)}</small>}
                     </Link>
                   );
                 })}

@@ -21,6 +21,7 @@ import page from '../../pages/page.module.css';
 import { useOrgSensors } from '../api';
 import { useOrg } from '../context';
 import { useFocus } from '../maps/focusOf';
+import { Unplaced } from '../Unplaced';
 import { COLOUR, inOrder, lacking, MARK, says, shortOwner, STATES, toLookAt, whatOf, type Measurement, type Sensors as Found, type State, type Station, type What } from './data';
 import css from './sensors.module.css';
 
@@ -76,7 +77,7 @@ function Card({ station, chosen, alertsShown, now }: { station: Station; chosen:
   return (
     <li id={`station-${station.entity_id}`} data-chosen={chosen || undefined}>
       <div className={css.head}>
-        <StateIcon state={MARK[station.state]} size={22} />
+        <StateIcon state={MARK[station.state]} size={22} label={t(`orgSensors.state.${station.state}`)} />
         <div>
           <h3>
             <Link to={`/entities/${station.entity_id}`}>{placeName(station.name, t)}</Link>
@@ -131,7 +132,7 @@ function Slim({ station, chosen, now }: { station: Station; chosen: boolean; now
     <li id={`station-${station.entity_id}`} className={css.slim} data-chosen={chosen || undefined}>
       <details onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>
-          <StateIcon state={MARK[station.state]} size={18} />
+          <StateIcon state={MARK[station.state]} size={18} label={t(`orgSensors.state.${station.state}`)} />
           <h3>
             <Link to={`/entities/${station.entity_id}`}>{placeName(station.name, t)}</Link>
           </h3>
@@ -217,7 +218,7 @@ function Places({ data }: { data: Found }) {
   }, [data.stations]);
   // of what is looked for; the sentence above the numbers is of all
   const found = useMemo(
-    () => inOrder(data.stations, lang).filter((s) => (!what || whatOf(s) === what) && says(words, [placeName(s.name, t), ...s.series.map((x) => x.quantity_name)])),
+    () => inOrder(data.stations, lang).filter((s) => (!what || whatOf(s) === what) && says(words, [placeName(s.name, t), s.river, ...s.series.map((x) => x.quantity_name)])),
     [data.stations, what, words, lang, t],
   );
   const shown = useMemo(() => found.filter((s) => !only || s.state === only), [found, only]);
@@ -277,7 +278,7 @@ function Places({ data }: { data: Found }) {
             disabled={count(s) === 0 && only !== s}
             onClick={() => setOnly((o) => (o === s ? null : s))}
           >
-            <StateIcon state={MARK[s]} size={20} />
+            <StateIcon state={MARK[s]} size={20} label={t(`orgSensors.state.${s}`)} />
             <b>{formatNumber(count(s), lang)}</b>
             <span>{t(`orgSensors.state.${s}`)}</span>
             <small>{t(`orgSensors.means.${s}`)}</small>
@@ -297,20 +298,23 @@ function Places({ data }: { data: Found }) {
             )}
           </ul>
         </section>
-        <div className={css.map}>
-          <LeafletMap
-            inPage
-            base={base.data}
-            dots={dots}
-            cells={NONE}
-            cellDeg={0.05}
-            selected={chosen}
-            basemap="muted"
-            dark={theme === 'dark'}
-            onPick={pick}
-            label={t('orgSensors.mapOf')}
-            focus={focus}
-          />
+        <div className={css.side}>
+          <div className={css.map}>
+            <LeafletMap
+              inPage
+              base={base.data}
+              dots={dots}
+              cells={NONE}
+              cellDeg={0.05}
+              selected={chosen}
+              basemap="muted"
+              dark={theme === 'dark'}
+              onPick={pick}
+              label={t('orgSensors.mapOf')}
+              focus={focus}
+            />
+          </div>
+          <Unplaced stations={shown} />
         </div>
       </div>
       <p className={css.hint}>{t('orgSensors.at', { time: formatTime(data.at, lang) })}</p>

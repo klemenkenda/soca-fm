@@ -21788,6 +21788,18 @@
             "description": "The age of the last value from which it is late.",
             "title": "Late After S"
           },
+          "live": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "false: from files handed over now and then, so never the state of now, however new it is.",
+            "title": "Live"
+          },
           "marks": {
             "anyOf": [
               {
@@ -22045,6 +22057,18 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "river": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The river or stream that a gauge stands on.",
+            "title": "River"
           },
           "series": {
             "items": {

@@ -12439,6 +12439,11 @@ export interface components {
              */
             late_after_s?: number | null;
             /**
+             * Live
+             * @description false: from files handed over now and then, so never the state of now, however new it is.
+             */
+            live?: boolean | null;
+            /**
              * Marks
              * @description The levels that the owner of the gauge marks there.
              */
@@ -12517,6 +12522,11 @@ export interface components {
             municipality_id?: number | null;
             /** Name */
             name: string;
+            /**
+             * River
+             * @description The river or stream that a gauge stands on.
+             */
+            river?: string | null;
             /** Series */
             series: components["schemas"]["SensorSeries"][];
             /** Silent Since */
