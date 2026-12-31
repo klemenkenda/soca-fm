@@ -104,7 +104,6 @@ def test_eea_plan_and_run(raw, monkeypatch):
     urls = {2: ["https://x/a/SPO-SI0001A_00001_100.parquet"], 1: ["https://x/a/SPO-SI0002A_00008_100.parquet"]}
     seen = []
     monkeypatch.setattr(eea_aq, "parquet_urls", lambda sess, ds, pols, agg, year: (seen.append((ds, agg, year)), urls[ds])[1])
-    monkeypatch.setattr(eea_aq, "station_metadata", lambda sess: None)
     monkeypatch.setattr(eea_aq, "HAS_PARQUET", True)
     opts = default_options(eea_aq.SPEC, today=TODAY)
     chunks = eea_aq.plan("e1a", opts, sess=object())

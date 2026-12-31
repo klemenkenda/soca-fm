@@ -28,8 +28,10 @@ whether it changed (ETag, or the time of our copy). When a file no longer begins
 older values stay in ``E2a_<file>_to_<year>``. E2a gives nothing for days that the verified E1a has.
 
 Requires pyarrow to convert to tidy form (raw parquet is always stored).
-Station coordinates (--stations-only refreshes them without downloading data):
-  1. EEA PanEuropean_metadata.csv (complete, but often 403/503), else
+Station coordinates and names: only the product ``stations`` (--stations-only) asks for them, by hand. No other
+product and no job does. The EEA refused its list twice (403, on 24 and 31 December 2026), so nobody runs
+``stations`` either until the owner of the project says so. It asks:
+  1. EEA PanEuropean_metadata.csv (complete, but see above), else
   2. TOAR-II station register (FZ Jülich, EEA-derived; ~30 of the SI EoI codes):
      https://toar-data.fz-juelich.de/api/v2/stationmeta/?country=SI&limit=None
 License: CC BY 4.0 (EEA).
@@ -112,7 +114,8 @@ SPEC = Connector(
             late=dt.timedelta(days=9),
             plan_needs_network=True,
         ),
-        Product("stations", mode="import", chunked=False),  # refresh station coordinates only
+        # refresh station coordinates only; by hand, and not before the owner says so: the EEA answered 403 twice
+        Product("stations", mode="import", chunked=False),
     ],
     default=("airbase", "e1a", "e2a"),
     options=[
@@ -375,14 +378,6 @@ def _run(product: str, opts: Options) -> list[str] | None:
     if opts.dry_run:
         return run_chunks(NAME, chunks, None, opts, refresh_open_after=REFRESH_OPEN)
     label_series()
-    # once per command, whatever the number of datasets; not every week with the current year
-    if not opts.extra.get("_stations_listed") and not (
-        product == "e2a" and (source_dir(NAME) / "stations_eea.csv").exists()
-    ):
-        opts.extra["_stations_listed"] = True
-        meta = station_metadata(sess)
-        if meta is not None:
-            meta.to_csv(source_dir(NAME) / "stations_eea.csv", index=False)
     force = opts.force
     versions = recent.read_state(NAME, "versions")  # {E2a file: the ETag of our copy}
     came: dict[str, str] = {}

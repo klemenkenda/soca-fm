@@ -135,10 +135,11 @@ def test_the_jobs_run_at_different_hours():
 # ------------------------------------------------------------------ eea_aq
 class Files:
     def __init__(self):
-        self.tag, self.asked, self.frame = "v1", [], None
+        self.tag, self.asked, self.urls, self.frame = "v1", [], [], None
 
     def get(self, url, headers=None, timeout=None):
         self.asked.append(headers)
+        self.urls.append(url)
         same = (headers or {}).get("If-None-Match") == self.tag
         return types.SimpleNamespace(status_code=304 if same else 200, content=b"PAR1", headers={"ETag": self.tag})
 
@@ -150,7 +151,6 @@ def eea(raw, monkeypatch):
     monkeypatch.setattr(eea_aq, "RateLimiter", lambda s: recent_lock())
     monkeypatch.setattr(eea_aq, "parquet_urls", lambda *a: ["https://x/a/S_100.parquet"])
     monkeypatch.setattr(eea_aq, "to_tidy", lambda src: site.frame)
-    monkeypatch.setattr(eea_aq, "station_metadata", lambda sess: None)
     return site
 
 
@@ -172,6 +172,15 @@ def test_eea_asks_whether_a_file_changed(eea):
     assert eea_aq.run("e2a", opts) == ["E2a_S_100"]
     assert read("eea_aq", "E2a_S_100") == {"12-18": 3, "12-19": 4}
     assert read("eea_aq", "E2a_S_100_to_2026") == {"12-17": 1}  # began later: ours is not lost
+
+
+@pytest.mark.parametrize("product", ["airbase", "e1a", "e2a"])
+def test_eea_is_asked_for_its_list_of_stations_only_by_hand(eea, raw, product):
+    eea.frame = table({"2026-12-18": 2}, SID, quality_flag="1/3")
+    eea_aq.run(product, default_options(eea_aq.SPEC, today=TODAY))
+    assert eea.urls == ["https://x/a/S_100.parquet"]  # the file, and nothing else
+    assert "stations" not in eea_aq.SPEC.default
+    assert [p.name for p in eea_aq.SPEC.products if p.job] == ["e2a"]
 
 
 def test_eea_uses_the_time_of_our_file_before_it_knows_etags(eea, raw):
