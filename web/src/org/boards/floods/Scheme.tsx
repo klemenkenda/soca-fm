@@ -101,17 +101,24 @@ function GaugeNow({ gauge, chart, marks, now }: { gauge: Gauge; chart?: Schemas[
   const above = !flow || old ? null : chart ? reached(flow.value, chart.rules) : marks?.length ? marks.filter((m) => flow.value >= m).length : null;
   const trend = !old && chart ? trendOf(chart.data.ts, chart.data.value) : null;
   const peak = chart && !old ? peakAhead(chart, now) : null;
+  const height = (v: Gauge['newest'][number]) => (
+    <Link to={`/series/${v.series_id}`}>{t('floods.level', { value: `${formatNumber(v.value, lang, 0)} ${formatUnit(v.unit)}` })}</Link>
+  );
+  const marked = !old && level?.marks?.some((m) => level.value >= m.value);
   return (
-    <div className={css.gauge} data-level={above || undefined} data-old={old || undefined}>
+    <div className={css.gauge} data-level={above || (marked ? 1 : undefined)} data-old={old || undefined}>
       <Link to={`/entities/${gauge.entity_id}`}>{placeName(gauge.name, t)}</Link>
       <p className={css.flow}>
-        {flow ? <Link to={`/series/${flow.series_id}`}>{flowOf(flow.value, lang)}</Link> : t('floods.noFlow')}
+        {flow ? <Link to={`/series/${flow.series_id}`}>{flowOf(flow.value, lang)}</Link> : level ? height(level) : t('floods.noFlow')}
         {trend && <span className={css.trend}> {t(`floods.trend.${trend}`)}</span>}
       </p>
       <p className={css.small}>
-        {level && !isOld(level.ts, now) && <Link to={`/series/${level.series_id}`}>{t('floods.level', { value: `${formatNumber(level.value, lang, 0)} ${formatUnit(level.unit)}` })}</Link>}
+        {flow && level && !isOld(level.ts, now) && height(level)}
         {old && newest && <span>{formatAge(ageSeconds(newest.ts, now), lang)}</span>}
       </p>
+      {level?.marks?.map((m) => (
+        <p key={m.name} className={css.state}>{t(!old && level.value >= m.value ? 'floods.mark.over' : 'floods.mark.from', { name: m.name, value: `${formatNumber(m.value, lang)} ${formatUnit(level.unit)}` })}</p>
+      ))}
       {above !== null && <p className={css.state}>{t(`floods.state.${Math.min(above, 3)}`)}</p>}
       {peak && flow && peak.value > flow.value * 1.1 && (
         <p className={css.small}>{t('floods.ahead', { flow: flowOf(peak.value, lang), high: flowOf(peak.high, lang), time: formatSoon(peak.at, lang) })}{peak.ends && ` ${t('floods.ends')}`}</p>

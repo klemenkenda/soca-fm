@@ -16,6 +16,10 @@
     },
     "noFlow": "pretok ni izmerjen",
     "level": "vodostaj {{value}}",
+    "mark": {
+      "from": "»{{name}}« od {{value}}, po oznaki občine",
+      "over": "nad »{{name}}« ({{value}}, po oznaki občine)"
+    },
     "trend": {
       "rising": "narašča",
       "falling": "upada",

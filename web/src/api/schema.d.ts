@@ -7745,6 +7745,11 @@ export interface components {
         /** GaugeValue */
         GaugeValue: {
             /**
+             * Marks
+             * @description The levels that the owner of the gauge marks there.
+             */
+            marks?: components["schemas"]["Mark"][] | null;
+            /**
              * Quantity
              * @enum {string}
              */
@@ -9033,6 +9038,22 @@ export interface components {
              * @enum {string}
              */
             type: "map";
+        };
+        /**
+         * Mark
+         * @description A level that the owner of a gauge marks there. ARSO's high-water levels are not among them.
+         */
+        Mark: {
+            /**
+             * Name
+             * @description As the owner calls it.
+             */
+            name: string;
+            /**
+             * Value
+             * @description In the unit of the series.
+             */
+            value: number;
         };
         /**
          * Me
@@ -12382,6 +12403,11 @@ export interface components {
              * @description The age of the last value from which it is late.
              */
             late_after_s?: number | null;
+            /**
+             * Marks
+             * @description The levels that the owner of the gauge marks there.
+             */
+            marks?: components["schemas"]["Mark"][] | null;
             /** Name */
             name?: string | null;
             /** Quantity */
@@ -12446,9 +12472,12 @@ export interface components {
              */
             last_ts: string;
             /** Lat */
-            lat: number;
-            /** Lon */
-            lon: number;
+            lat?: number | null;
+            /**
+             * Lon
+             * @description With `lat`; none: its position is not known, only its municipality.
+             */
+            lon?: number | null;
             /** Municipality Id */
             municipality_id?: number | null;
             /** Name */

@@ -58,6 +58,12 @@ def places_in_towns(alias: str, access: Access) -> str:
     return f"({in_towns(f'{alias}.geom', access)} AND {told_in_towns(alias, access)})"
 
 
+def named_in_towns(alias: str) -> str:
+    """A station whose position nobody told us, but its municipality (``registry.entities.belong``; D-239). ``places_in_towns``
+    does not have it: that is for maps and what is reckoned from positions."""
+    return f"({alias}.geom IS NULL AND {alias}.type = 'monitoring_station' AND {alias}.parent_id = ANY(%(towns)s))"
+
+
 def told_in_towns(alias: str, access: Access) -> str:
     """The second half of ``places_in_towns``: whether a place of this type is told by municipality."""
     kinds = ", ".join(f"'{t}'" for t in WATER_SUPPLY)
@@ -73,12 +79,13 @@ def measuring_in_towns(some: str, access: Access) -> str:
             SELECT ST_Force2D(m.geom) AS geom FROM entity m -- unpacked here once, not for every place
              WHERE m.entity_id = ANY(%(towns)s) AND m.type = 'municipality' AND {access.clause("m.access_class", place="m.entity_id")}
         ), somewhere AS MATERIALIZED (
-            SELECT e.entity_id, e.type, e.geom FROM entity e WHERE e.entity_id IN (SELECT entity_id FROM {some}) AND {existing("e")}
+            SELECT e.entity_id, e.type, e.geom, e.parent_id FROM entity e WHERE e.entity_id IN (SELECT entity_id FROM {some}) AND {existing("e")}
         ), inside AS MATERIALIZED (
             SELECT e.entity_id FROM somewhere e
              WHERE e.geom && (SELECT ST_SetSRID(ST_Extent(t.geom)::geometry, 4326) FROM town t) AND {told_in_towns("e", access)}
                AND CASE WHEN GeometryType(e.geom) = 'POINT' THEN EXISTS (SELECT 1 FROM town t WHERE ST_Intersects(t.geom, e.geom))
                         ELSE {in_towns("e.geom", access)} END
+            UNION ALL SELECT e.entity_id FROM somewhere e WHERE {named_in_towns("e")}
         )"""
 
 

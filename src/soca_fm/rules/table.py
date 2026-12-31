@@ -26,7 +26,7 @@ One row per rule:
                   jump: k, times the usual large step (99 of 100 steps of the window are smaller).
                   forecast_exceedance: the least probability that opens a warning
   value_from      threshold: ``constant``, ``series_meta:<name>.<i>`` (element i of a list in the
-                  series' own metadata) or ``entity_attr:<name>`` (an attribute of its entity)
+                  series' own metadata: a number, or ``{"name": ..., "value": ...}``) or ``entity_attr:<name>`` (an attribute of its entity)
   persist         threshold: consecutive periods that must all be above the value.
                   flatline: equal consecutive values. spike, jump: the least number of earlier jumps in the
                   window. neighbour: consecutive periods that must all stand apart; one without a value is
@@ -231,7 +231,10 @@ def _rule(r: dict[str, str]) -> Rule:
         need(bool(_FROM.match(r["value_from"])), f"value_from {r['value_from']!r}")
         need((value is not None) == (r["value_from"] == "constant"), "a value, or where it comes from: one of the two")
         need(max_age is not None and persist >= 1, "max_age and persist are needed")
-        need(bool(r["basis_url"]), "a hazard rule names where its number is published (basis_url)")
+        need(
+            bool(r["basis_url"]) or (r["level"] == "info" and r["value_from"].startswith("series_meta:")),
+            "a hazard rule names where its number is published (basis_url)",
+        )
         need("*" not in r["quantity"], "a threshold names its quantities")
     elif kind == "forecast_exceedance":
         need(r["class"] == "hazard" and r["level"] == "warning", "a forecast is a hazard rule of level warning")

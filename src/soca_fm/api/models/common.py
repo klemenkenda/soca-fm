@@ -56,6 +56,13 @@ class Credit(Model):
     licence_url: str | None = None
 
 
+class Mark(Model):
+    """A level that the owner of a gauge marks there. ARSO's high-water levels are not among them."""
+
+    name: str = Field(description="As the owner calls it.")
+    value: float = Field(description="In the unit of the series.")
+
+
 class Health(Model):
     status: str = Field(examples=["ok"])
 

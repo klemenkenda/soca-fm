@@ -11,7 +11,7 @@ import { totalSince } from './Around';
 import { apartOf, highWaters, ownOf, peakAhead, reached, reachesOf, shareOf, trendOf, type Pair } from './data';
 import { Floods } from './Floods';
 import { Past } from './Past';
-import { Scheme } from './Scheme';
+import { Apart, Scheme } from './Scheme';
 import { useNow } from './useNow';
 import { pathOf, Waves } from './Waves';
 
@@ -193,6 +193,18 @@ test('the page without any pair: each gauge under its river, the neighbours apar
   await userEvent.click(within(beside).getByRole('button', { name: 'Show their last seven days and the forecast' }));
   expect(await within(beside).findByRole('img', { name: /Brook/ })).toBeInTheDocument();
   expect(await screen.findByText(/covers 44 % of the buildings here/)).toBeVisible();
+});
+
+test('a gauge with a level only tells it with its age and the marks of its owner', () => {
+  const level = (ts: string, value: number) => ({ entity_id: 8, name: 'Small', river: 'Brook', newest: [{ quantity: 'water_level' as const, series_id: 81, value, unit: 'cm', ts, marks: [{ name: 'raised', value: 40 }] }] });
+  const { unmount } = show(<Apart gauges={[level(iso(-16), 55)]} flows={new Map()} now={NOW} />);
+  expect(screen.getByRole('link', { name: 'level 55 cm' })).toHaveAttribute('href', '/series/81');
+  expect(screen.getByText('"raised" from 40 cm, as marked by the municipality')).toBeVisible(); // too old to say that it is above
+  expect(screen.getByText(/16 hours ago/)).toBeVisible();
+  expect(screen.queryByText('no flow measured')).toBeNull();
+  unmount();
+  show(<Apart gauges={[level(iso(-1), 55)]} flows={new Map()} now={NOW} />);
+  expect(screen.getByText('above "raised" (40 cm, as marked by the municipality)')).toBeVisible();
 });
 
 test('without gauges in the municipality there is nothing to show', async () => {

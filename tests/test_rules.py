@@ -17,7 +17,7 @@ import pandas as pd
 import pytest
 
 from soca_fm.registry import quantities
-from soca_fm.rules import alerts, evaluate, table
+from soca_fm.rules import alerts, engine, evaluate, table
 from soca_fm.rules.evaluate import Episode, Samples, Series, step
 
 NOW = pd.Timestamp("2026-12-19T12:30Z")
@@ -69,7 +69,8 @@ def test_the_table_reads_and_names_what_exists():
         assert r.max_age is not None and r.label_en and r.label_sl and r.basis
         if r.cls == "hazard":
             assert r.official_only, r.code
-            assert r.basis_url.startswith("http") or r.kind == "forecast_exceedance", r.code  # it borrows its numbers
+            named = r.kind == "forecast_exceedance" or (not r.alerts and r.value_from.startswith("series_meta:"))
+            assert r.basis_url.startswith("http") or named, r.code  # numbers borrowed, or told by the owner
     assert {r.kind for r in RULES} == {
         "threshold",
         "range",
@@ -201,6 +202,16 @@ def test_river_thresholds_come_from_the_series():
     assert verdict(with_levels, frame([1200], NOW, 1)) == ("alarm", 1180)
     assert verdict(series("water_level", **READING), frame([9999], NOW, 1)) is None  # the station publishes none for it
     assert evaluate.threshold_of(BY_CODE["high_water_2"], series("discharge", meta={"high_water": [600.0]})) is None
+
+
+def test_a_level_marked_by_its_owner_is_a_line_with_the_name_and_no_alert():
+    marks = {"marked_levels": [{"name": "višje", "value": 40}]}
+    marked = dataclasses.replace(series("water_level", meta=marks, **HOURLY), source="hrastnica")
+    assert verdict(marked, frame([95], NOW, 1)) is None
+    for lang, words in (("sl", "višje (po oznaki občine)"), ("en", "višje (as marked by the municipality)")):
+        (line,) = engine._limits(RULES, marked, lang)
+        assert (line["value"], line["label"], line["alerts"], line["basis_url"]) == (40, words, False, None)
+    assert engine._limits(RULES, series("water_level", **HOURLY), "en") == []
 
 
 def test_implausible_values_take_no_part():

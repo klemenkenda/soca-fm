@@ -75,6 +75,7 @@ SLOVENIAN = {
     "Water temperature of the Poljanska Sora": "Temperatura vode Poljanske Sore",
     "pH of the Poljanska Sora": "pH Poljanske Sore",
     "Redox potential of the Poljanska Sora": "Redoks potencial Poljanske Sore",
+    "Water level of the stream Hrastnica": "Vodostaj potoka Hrastnica",
     # the buoy Vida
     "Air temperature (buoy Vida)": "Temperatura zraka (boja Vida)",
     "Relative humidity (buoy Vida)": "Relativna vlažnost (boja Vida)",

@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-31: Water level of the stream Hrastnica from files handed over (code, D-239)
+
+- New source `hrastnica`, with a login only: the level at three places since 15 August 2026, in means of 26 minutes to 6.5 hours. Where a gauge was silent the files repeat its last value; long repetitions are left out. Nothing is downloaded. Files that come later are put beside the first ones; where they are finer, they lead.
+- Names, marks and the municipality are in a private file on the server, not in the repository.
+- A station of which only the municipality is known is now among the sensors of a portal and on its board of the rivers, and a portal can open its source. It is on no map.
+- A level that the owner of a gauge marks is a line in the chart and stands beside the value on the board and among the sensors. It raises no alert.
+- To deploy: `alembic upgrade head` (0046); restart loader and API; put the files into `<data>/raw/hrastnica/files/1`, `2` and `3` and write `<data>/raw/hrastnica/places.json` (as in `ingest/hrastnica.py`); `python -m soca_fm.ingest hrastnica`; `python -m soca_fm.registry sync`; `python -m soca_fm.rules sync`, if the restart does not do it; build the web; add `hrastnica` to the `grants` of the portal's definition.
+
 ## 2026-12-31: The board of a portal tells the gauges nearest to high water (web)
 
 - Under "What is coming" there is room for three gauges: those whose forecast comes nearest to their first high-water mark, no longer the first by name. How many more of the municipality there are stands beside the heading, with a link to the forecasts.

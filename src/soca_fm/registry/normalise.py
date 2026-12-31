@@ -602,6 +602,9 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
     if source == "sora_quality" and code:  # beside ARSO's gauge Zminec, not with it; nothing without a login (D-232)
         return at("monitoring_station", "sora_quality", code, kind="hydro", access="restricted",
                   water_body=m.get("river"))  # fmt: skip
+    if source == "hrastnica" and code:  # no position known: it belongs to the municipality it names (D-239)
+        return at("monitoring_station", "hrastnica", code, kind="hydro", access="restricted",
+                  water_body=m.get("river"), municipality=m.get("municipality"))  # fmt: skip
     if (
         source == "nova_gorica_traffic" and code
     ):  # the counters of published:telraam_nova_gorica: one place, public if that set has it

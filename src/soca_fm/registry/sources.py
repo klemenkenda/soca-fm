@@ -114,6 +114,7 @@ ACCESS: dict[str, tuple[str, str]] = {
     ),
     "sensware": ("restricted", "licence not stated by the publisher: with a login only (D-220)"),
     "sora_quality": ("restricted", "licence not stated by the publisher: with a login only (D-232)"),
+    "hrastnica": ("restricted", "licence not stated by the publisher: with a login only (D-239)"),
     "port_koper": ("restricted", "licence not stated by the publisher: with a login only (D-211)"),
     "lpt_parking": ("restricted", "licence not stated by the publisher (D-152)"),
     "calendar": ("restricted", "OpenHolidays is ODbL (share-alike): to settle"),

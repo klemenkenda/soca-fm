@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from pydantic import Field
 
-from .common import Credit, Model
+from .common import Credit, Mark, Model
 from .registry import Citation, Original
 
 State = Literal["works", "late", "silent", "off"]
@@ -95,6 +95,7 @@ class SensorSeries(Model):
         None, description="Of the values due in the last 30 whole days, the part that came; none: not known."
     )
     alerts: list[SensorAlert] = Field(description="Open alerts on its data.")
+    marks: list[Mark] | None = Field(None, description="The levels that the owner of the gauge marks there.")
 
 
 class SensorSource(Model):
@@ -109,8 +110,8 @@ class SensorStation(Model):
     name: str
     type: str
     kind: str | None = None
-    lon: float
-    lat: float
+    lon: float | None = Field(None, description="With `lat`; none: its position is not known, only its municipality.")
+    lat: float | None = None
     municipality_id: int | None = None
     state: Literal["works", "partly", "late", "silent", "off"] = Field(
         description="`partly`: some of its measurements come and others do not."

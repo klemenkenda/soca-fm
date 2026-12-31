@@ -13,6 +13,7 @@ posocje,tolmin,,,,two texts of one station
 posocje,days,once,,,the days of Tolmin come a month at a time
 sensware,,split,,,one request per station every three hours; stations and their sensors stop one by one
 sora_quality,,split,,,two probes with clocks of their own; each can stop alone
+hrastnica,,once,,,files handed over now and then
 port_koper,,split,,,noise and dust have clocks of their own
 entsoe,,split,,,a country or zone each
 arso_hydro,wells,,34,arso:hydro:ground:,asked once a morning for the day before; half of them bring its last hours only a day later

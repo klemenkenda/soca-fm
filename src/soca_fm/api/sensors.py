@@ -154,6 +154,7 @@ def stations(
                 **{k: r[k] for k in ("last_ts", "last_value")},
                 "quantity_name": r[first] or r[second],
                 "flag": NOT_EXACT.get(r["flag"]),
+                "marks": r.get("marks"),
                 **judgement,
                 "alerts": alerts.get(r["series_id"], []),
             }

@@ -63,6 +63,7 @@ PRECIOUS = (
     "raw/posocje",
     "raw/sensware",
     "raw/sora_quality",
+    "raw/hrastnica",
     "raw/eimv",
     "raw/bike_share",
     "raw/lpt_parking",

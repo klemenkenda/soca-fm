@@ -69,6 +69,7 @@
       "silent": "nothing for much longer than usual",
       "off": "nothing is expected now, so this is no fault"
     },
+    "mark": "\"{{name}}\" from {{value}}, as marked by the municipality",
     "reason": {
       "season": "measures only in a part of the year",
       "ended": "nothing for 90 days or more",
