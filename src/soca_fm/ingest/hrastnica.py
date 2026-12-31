@@ -19,7 +19,10 @@ of the places, the marks and the municipality are only in ``places.json``::
   a run is kept, as it was measured. Two rules (``CALM``, ``SAME``), chosen on the files of 2026: a whole number that stands for
   more than 60 hours (this small stream stood still for up to 51 hours, and the silent times are 70 hours and longer), and a mean
   with a fraction that comes at least six times in a row over more than six hours (by chance it does up to five times).
-  A shorter silence at a whole number cannot be told from a calm stream and stays.
+  A shorter silence at a whole number cannot be told from a calm stream. When it is known from elsewhere, it is written into
+  ``places.json`` beside ``marks``, as ``"silent": [["2026-07-01T10:05:00+02:00", "2026-07-02T00:00:00+02:00"]]``: the steps
+  that begin after its start and before its end are ``filled`` too. The step in which it begins stays. When a later file still
+  repeats the value, the end has to be moved.
 - **The zero point** of each gauge is its own, and is not known; nor is the position. Without a position a place still belongs
   to the municipality that ``places.json`` names (``entity.parent_id``).
 """
@@ -30,6 +33,7 @@ import csv
 import datetime as dt
 import json
 import logging
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -74,10 +78,9 @@ PLACES = ("1", "2", "3")
 VARIABLE = "water_level_cm"
 REPLACED, FILLED = "replaced", "filled"  # store/flags.py hides them
 CALM = pd.Timedelta(hours=60)  # a whole number that stands longer was not measured
-SAME, SAME_FOR = (
-    6,
-    pd.Timedelta(hours=6),
-)  # nor was a mean with a fraction that comes so often, and for longer than this
+# nor was a mean with a fraction that comes so often, and for longer than this
+SAME, SAME_FOR = 6, pd.Timedelta(hours=6)
+Span = tuple[pd.Timestamp, pd.Timestamp]
 
 
 def read(path: Path) -> tuple[pd.DataFrame, pd.Timedelta]:
@@ -106,8 +109,22 @@ def filled(df: pd.DataFrame) -> pd.Series:
     return ((lasts > CALM) | often) & (run.cumcount() > 0)
 
 
-def joined(files: list[tuple[pd.DataFrame, pd.Timedelta]]) -> tuple[pd.DataFrame, pd.Timedelta]:
-    """One series of the files of a place (``timestamp``, ``value``, ``quality_flag``), and the longest step left in it."""
+def spans(about: dict[str, Any]) -> list[Span]:
+    """The known silent times of a place. A time without an offset, or an end before its start, is refused."""
+    out = []
+    for pair in about.get("silent") or []:
+        start, end = (dt.datetime.fromisoformat(t) for t in pair)
+        if start.tzinfo is None or end.tzinfo is None or end <= start:
+            raise ValueError(
+                f"[{NAME}] a silent time in places.json needs a start and a later end, both with an offset"
+            )
+        out.append((pd.Timestamp(start), pd.Timestamp(end)))
+    return out
+
+
+def joined(files: list[tuple[pd.DataFrame, pd.Timedelta]], known: Sequence[Span] = ()) -> tuple[pd.DataFrame, pd.Timedelta]:  # fmt: skip
+    """One series of the files of a place (``timestamp``, ``value``, ``quality_flag``), and the longest step left in it.
+    ``known``: when its gauge was silent."""
     out = pd.DataFrame({"timestamp": pd.to_datetime([], utc=True), "end": pd.to_datetime([], utc=True), "value": []})
     back = []
     # the finer first; of two alike the one that was made later
@@ -124,6 +141,8 @@ def joined(files: list[tuple[pd.DataFrame, pd.Timedelta]]) -> tuple[pd.DataFrame
             out = pd.concat([p for p in parts if len(p)]).sort_values("timestamp", ignore_index=True)
     longest = (out["end"] - out["timestamp"]).max()
     silent = filled(out)
+    for start, end in known:
+        silent |= (out["timestamp"] > start) & (out["timestamp"] < end)
     out = out.drop(columns="end").assign(value=out["value"].mask(silent), quality_flag=np.where(silent, FILLED, ""))
     gone = pd.concat(back).drop_duplicates() if back else pd.DataFrame({"timestamp": []})
     gone = gone[~gone["timestamp"].isin(out["timestamp"])]
@@ -175,8 +194,9 @@ def run(product: str, opts: Options) -> list[str]:
         if not any(len(df) for df, _ in files):
             log.warning("[%s] no values for place %s", NAME, code)
             continue
-        df, longest = joined(files)
-        metas.append(described(code, about.get("places", {}).get(code, {}), about.get("municipality"), longest))
+        place = about.get("places", {}).get(code, {})
+        df, longest = joined(files, spans(place))
+        metas.append(described(code, place, about.get("municipality"), longest))
         frames.append(df.assign(series_id=metas[-1].series_id))
     if not frames:
         raise RuntimeError("there are no files to read")

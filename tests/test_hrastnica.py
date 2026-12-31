@@ -71,6 +71,23 @@ def test_what_only_repeats_the_last_value_is_left_out(root):
     assert flag_of("hrastnica", "filled") == (INVALID, True)
 
 
+def test_a_silent_time_that_is_known_is_left_out(root):
+    def silent(*spans):
+        (root / "places.json").write_text(json.dumps({"places": {"1": {"silent": spans}}}), "utf-8")
+        return [q for _, _, q in table(root)["hrastnica:1:water_level_cm"]]
+
+    written(root / "files" / "1" / "a.csv", 60, [1, 2, 2, 2, 2, 3, 0])  # from 10:00 UTC, 12:00 here
+    written(root / "files" / "2" / "a.csv", 60, [1, 2, 2, 2, 2, 3, 0])
+    # it begins within the step of 11:00, which stays; the step of 15:00 begins at the end and stays too
+    assert silent(["2026-07-01T13:47:09+02:00", "2026-07-01T17:00:00+02:00"]) == ["", "", *["filled"] * 3, ""]
+    assert [v for _, v, _ in table(root)["hrastnica:1:water_level_cm"]] == [1, 2, None, None, None, 3]
+    assert [v for _, v, _ in table(root)["hrastnica:2:water_level_cm"]] == [1, 2, 2, 2, 2, 3]  # of that place only
+    assert silent() == [""] * 6
+    for wrong in (["2026-07-01T13:00:00", "2026-07-01T17:00:00"], ["2026-07-01T17:00:00+02:00", "2026-07-01T13:00:00+02:00"]):
+        with pytest.raises(ValueError, match="offset"):
+            silent(wrong)
+
+
 def test_of_two_files_alike_the_later_one_counts(root):
     written(root / "files" / "1" / "a.csv", 60, [1, 1, 1, 1])
     written(root / "files" / "1" / "b.csv", 60, [2, 2, 2, 2], start=START + dt.timedelta(hours=1))

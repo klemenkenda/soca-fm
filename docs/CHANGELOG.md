@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-31: Known silent times of the gauges on the stream Hrastnica (code, D-239)
+
+- A short silence looks like a calm stream in the files. When it is known from elsewhere, it is written into `places.json` (`silent`, a list of start and end for each place), and the steps in it are left out like the long repetitions.
+- To deploy: pull, add `silent` to `<data>/raw/hrastnica/places.json`, `python -m soca_fm.ingest hrastnica`. No restart.
+
 ## 2026-12-31: Water level of the stream Hrastnica from files handed over (code, D-239)
 
 - New source `hrastnica`, with a login only: the level at three places since 15 August 2026, in means of 26 to 44 minutes. Where a gauge was silent the files repeat its last value; long repetitions are left out. Nothing is downloaded. Files that come later are put beside the first ones; where they are finer, they lead.
