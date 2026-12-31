@@ -17,6 +17,19 @@ const [W, H] = [1000, 100];
 const GAP = 3 * HOUR;
 /** A level is drawn where the curve comes near it; else it is only named, or it would flatten the curve. */
 const NEAR = 1.6;
+/** The height of a name in the plot, in hundredths of it: a line of 12 px in 92 px, see `.plot` and `.levelName`. */
+const NAME = 21;
+
+/** The names of the levels from the top down; levels too close for a name each share one, at the highest of them. */
+export function namesOf<L extends { y: number }>(levels: L[]): L[][] {
+  const groups: L[][] = [];
+  for (const l of [...levels].sort((a, b) => a.y - b.y)) {
+    const above = groups.at(-1);
+    if (above && l.y - above[0]!.y < NAME) above.push(l);
+    else groups.push([l]);
+  }
+  return groups;
+}
 
 /** Points as a path, with a new start after each gap. */
 export function pathOf(points: { x: number; y: number | null; t: number }[]): string {
@@ -100,6 +113,12 @@ function Row({ gauge, chart, span: [start, end], now, at, days, line, onPoint }:
   const ahead = newest === null && at > last;
   const then = ahead ? valueAt(coming.map((v) => v.ts), coming.map((v) => v.p50 ?? null), at) : (newest ?? valueAt(ts, value, at)); // prettier-ignore
   const place = placeName(gauge.name, t);
+  const all = new Intl.ListFormat(lang);
+  // those of one name from the lowest level up: first, second and third
+  const names = namesOf(drawn.map((l) => ({ ...l, y: y(l.value)! }))).map((of) => ({
+    y: of[0]!.y,
+    text: of.length === 1 ? of[0]!.label : t('floods.waves.levels', { which: all.format(of.map((l) => t(`floods.waves.level.${l.rule.slice(-1)}`)).reverse()) }),
+  }));
   return (
     <figure className={css.row}>
       <figcaption>
@@ -123,7 +142,7 @@ function Row({ gauge, chart, span: [start, end], now, at, days, line, onPoint }:
           <path className={css.coming} d={pathOf(middle)} />
           <path className={css.nowLine} d={`M${x(now)} 0V${H}`} />
         </svg>
-        {drawn.map((l) => <small key={l.rule} className={css.levelName} style={{ top: `${y(l.value)}%` }}>{l.label}</small>)}
+        {names.map((n) => <small key={n.y} className={css.levelName} style={{ top: `${n.y}%` }}>{n.text}</small>)}
         <i className={css.cursor} style={{ left: `${line}%` }} />
       </div>
     </figure>

@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-31: Names of high-water levels no longer cover each other (code)
+
+- On the floods board of a portal, "The wave on its way", levels that lie close together had their names on top of each other. Levels too close for a name each now share one, at the highest of them: "first, second and third high-water level". Every level keeps its own line.
+- To deploy: pull, build the web. No migration, no restart.
+
 ## 2026-12-31: A refused EUMETSAT login says why, and is not tried again (code)
 
 - EUMETSAT refused to renew the lightning login on 22 and on 31 December, 3 and 9 days after a person had logged in. Its guide gives a refresh token 30 days and says nothing about how long a login can be renewed. The two logins lasted differently long, so it is no single fixed life. By the times of the runs, every renewal came about a minute after the access token had run out; now the job renews it before that, as the guide advises. Whether this helps is not known.

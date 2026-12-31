@@ -59,6 +59,8 @@
       "of": "Pretok, {{place}}: zadnjih sedem dni in napoved",
       "scale": "merilo do {{flow}}",
       "first": "prva visokovodna vrednost {{flow}}",
+      "levels": "{{which}} visokovodna vrednost",
+      "level": { "1": "prva", "2": "druga", "3": "tretja" },
       "missing": "Nekaterih krivulj ni bilo mogoče naložiti.",
       "note": "Črtkano: naša napoved z območjem, v katerem naj bi bilo osem od desetih potekov. Upošteva vremensko napoved ECMWF in ni uradna napoved. Vsaka postaja ima svoje merilo. Opozorila izdaja ARSO."
     },

@@ -57,6 +57,8 @@
       "of": "Flow at {{place}}: the last seven days and the forecast",
       "scale": "scale to {{flow}}",
       "first": "first high-water level {{flow}}",
+      "levels": "{{which}} high-water level",
+      "level": { "1": "first", "2": "second", "3": "third" },
       "missing": "Some of the curves could not be loaded.",
       "note": "Dashed: our forecast, with the range in which eight of ten courses should lie. It takes the weather forecast of ECMWF into account and is not an official forecast. Each gauge has a scale of its own. Warnings are issued by ARSO."
     },
