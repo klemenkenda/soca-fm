@@ -20,8 +20,8 @@ import { placeName } from '../../placeName';
 import page from '../../pages/page.module.css';
 import { useOrgSensors } from '../api';
 import { useOrg } from '../context';
+import { notesOf, onlyFiles } from '../files';
 import { useFocus } from '../maps/focusOf';
-import { Unplaced } from '../Unplaced';
 import { COLOUR, inOrder, lacking, MARK, says, shortOwner, STATES, toLookAt, whatOf, type Measurement, type Sensors as Found, type State, type Station, type What } from './data';
 import css from './sensors.module.css';
 
@@ -229,9 +229,9 @@ function Places({ data }: { data: Found }) {
       [...shown].reverse().flatMap((s) =>
         s.lon == null || s.lat == null
           ? []
-          : [{ id: s.entity_id, lon: s.lon, lat: s.lat, colour: COLOUR[s.state], tip: [placeName(s.name, t), t(`orgSensors.state.${s.state}`)] }],
+          : [{ id: s.entity_id, lon: s.lon, lat: s.lat, colour: COLOUR[s.state], tip: [placeName(s.name, t), ...(onlyFiles(s) ? notesOf(s, t, lang) : [t(`orgSensors.state.${s.state}`)])] }],
       ),
-    [shown, t],
+    [shown, t, lang],
   );
   const pick = useCallback((id: number) => {
     setChosen(id);
@@ -298,23 +298,20 @@ function Places({ data }: { data: Found }) {
             )}
           </ul>
         </section>
-        <div className={css.side}>
-          <div className={css.map}>
-            <LeafletMap
-              inPage
-              base={base.data}
-              dots={dots}
-              cells={NONE}
-              cellDeg={0.05}
-              selected={chosen}
-              basemap="muted"
-              dark={theme === 'dark'}
-              onPick={pick}
-              label={t('orgSensors.mapOf')}
-              focus={focus}
-            />
-          </div>
-          <Unplaced stations={shown} />
+        <div className={css.map}>
+          <LeafletMap
+            inPage
+            base={base.data}
+            dots={dots}
+            cells={NONE}
+            cellDeg={0.05}
+            selected={chosen}
+            basemap="muted"
+            dark={theme === 'dark'}
+            onPick={pick}
+            label={t('orgSensors.mapOf')}
+            focus={focus}
+          />
         </div>
       </div>
       <p className={css.hint}>{t('orgSensors.at', { time: formatTime(data.at, lang) })}</p>

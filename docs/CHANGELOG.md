@@ -7,7 +7,7 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-31: Gauges from files on the first page of a portal (code, D-239)
 
 - Since levels from files are not told as the state of now, their gauges were missing on the first page. They are again in "Rivers and streams now", in grey, with the stream, the date and hour of the value and "from a file, not live". Old laboratory samples stay out as before.
-- Under the map of the first page and of the sensors, one line names the places whose position is not known, with links. It goes by itself once they have one.
+- Maps of a portal (first page, Map, sensors): such a gauge is a grey dot that says its level, the date and hour and "from a file, not live", and it is not among the places that are live. The board left it out; there it now has its mark and words, in grey, and the sentence about the rivers still does not use it.
 - Sensors: a gauge is found by the name of its river or stream too, and the hidden words of the icons are those of the states there.
 - API: `river` of a station and `live` of a series in `GET /org/{slug}/sensors`.
 - To deploy: pull, restart the API, build the web.

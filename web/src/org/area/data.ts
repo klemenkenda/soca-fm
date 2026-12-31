@@ -10,6 +10,7 @@ import { SEVERITY_COLOUR } from '../../components/board/official';
 import { useNow } from '../../hooks';
 import { useOrgSensors, type OrgStation } from '../api';
 import { useOrg, type Org } from '../context';
+import { fromFile, onlyFiles } from '../files';
 
 const HOUR = 3_600_000;
 /** A value older than this is not "now". */
@@ -36,6 +37,8 @@ export interface Place {
   kind: Kind;
   values: Value[];
   silent: boolean;
+  /** its values are from files: told with their date, and `silent` for all that asks how it is now */
+  file?: boolean;
   /** it lies in the municipality itself, not beside it */
   own: boolean;
   /** it lies above the municipality */
@@ -69,6 +72,10 @@ export function cornersOf(stations: OrgStation[], own: number): { bikes: number 
   };
 }
 
+/** The last values of a place that has them from files only, however old they are. */
+export const filedOf = (station: OrgStation): Value[] =>
+  station.series.flatMap((s) => (s.quantity && s.last_value != null ? [{ quantity: s.quantity, series_id: s.series_id, value: s.last_value, unit: s.unit ?? null, ts: s.last_ts, source: s.source }] : []));
+
 /** The newest value of each quantity; of several series of one, such as the two directions of a road, `join` tells what they are together. */
 export function valuesOf(station: OrgStation, now: number, bad: (value: number, unit: string | null, quantity: string) => boolean): Value[] {
   const by = new Map<string, Value[]>();
@@ -88,7 +95,7 @@ export function valuesOf(station: OrgStation, now: number, bad: (value: number, 
 
 export function kindOf(station: Pick<OrgStation, 'kind' | 'series'>): Kind {
   if (station.kind === 'groundwater') return 'ground';
-  const sent = new Set(station.series.filter((s) => s.state !== 'off').map((s) => s.quantity));
+  const sent = new Set(station.series.filter((s) => s.state !== 'off' || fromFile(s)).map((s) => s.quantity));
   return KINDS.find(([, quantities]) => quantities.some((q) => sent.has(q)))?.[0] ?? 'other';
 }
 
@@ -138,10 +145,11 @@ export function usePlaces() {
       return pairs.find((p) => known.has(p.to_gauge.entity_id)) ?? pairs[0] ?? null;
     };
     const own = all.flatMap((s): Place[] => {
-      if (s.state === 'off' || s.type in AT_CORNERS) return [];
-      const values = valuesOf(s, minute, bad);
+      const file = onlyFiles(s);
+      if ((s.state === 'off' && !file) || s.type in AT_CORNERS) return [];
+      const values = file ? filedOf(s).filter((v) => !bad(v.value, v.unit, v.quantity)) : valuesOf(s, minute, bad);
       if (s.lon == null || s.lat == null) return []; // only its municipality is known
-      return [{ id: s.entity_id, name: s.name, lon: s.lon, lat: s.lat, kind: kindOf(s), values, silent: s.state === 'silent' || values.length === 0, own: s.municipality_id === org.municipality.entity_id, above: s.municipality_id === org.municipality.entity_id ? null : pairOf(s.entity_id) }];
+      return [{ id: s.entity_id, name: s.name, lon: s.lon, lat: s.lat, kind: kindOf(s), values, silent: file || s.state === 'silent' || values.length === 0, file, own: s.municipality_id === org.municipality.entity_id, above: s.municipality_id === org.municipality.entity_id ? null : pairOf(s.entity_id) }];
     });
     const have = new Set(own.map((p) => p.id));
     const higher = where.flatMap((e): Place[] => {
@@ -168,7 +176,7 @@ export interface Water {
 /** How high the water of each gauge is by the marks that are published for it, and which way it goes. */
 export function useWaters(places: Place[]): Map<number, Water> {
   const { gauges, series } = useMemo(() => {
-    const gauges = places.filter((p) => p.kind === 'gauge');
+    const gauges = places.filter((p) => p.kind === 'gauge' && !p.file);
     return { gauges, series: gauges.flatMap((p) => p.values.filter((v) => v.quantity === 'discharge' || v.quantity === 'water_level')) };
   }, [places]);
   // one answer for all of them; no municipality with its neighbours comes near to 200

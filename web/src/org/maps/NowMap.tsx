@@ -12,6 +12,7 @@ import { lineOf, tell } from '../../eventLine';
 import { MapPage } from '../../pages/MapPage';
 import { useOrg } from '../context';
 import { eventPath } from '../eventPath';
+import { useFileNotes } from '../files';
 import { placeOf, signOf } from '../signs';
 import { useFocus } from './focusOf';
 import css from './maps.module.css';
@@ -23,9 +24,10 @@ const SIZE = 20;
 /** `pointed`: an event of the list, shown for as long as it is pointed at. */
 export function NowMap({ events, pointed }: { events: EventItem[]; pointed: EventItem | null }) {
   const focus = useFocus();
+  const files = useFileNotes();
   const [map, setMap] = useState<L.Map | null>(null);
   useEventMarks(map, events, pointed);
-  return <MapPage key={`${focus.key}-${focus.around.length}`} focus={focus} brief onMap={setMap} />;
+  return <MapPage key={`${focus.key}-${focus.around.length}`} focus={focus} brief fromFiles={files} onMap={setMap} />;
 }
 
 /** A small disc for each event, in the colour of its kind and with its sign; the sensors lie above them. */

@@ -8,7 +8,6 @@
   },
   "orgLocal": {
     "fromFile": "{{time}}, from a file, not live",
-    "unplaced": "Position not known, so not on the map:",
     "town": "Temperature, humidity and noise",
     "raw": "Values as the sensors send them, not an official assessment.",
     "restricted": "Some of them are not public.",

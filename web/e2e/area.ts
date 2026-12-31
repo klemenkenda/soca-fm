@@ -49,6 +49,7 @@ export function area(table: Record<string, Answer>, calm = false): Record<string
   const stations = [
     ...gauges,
     station('Zelenka, local sensors', -0.064, -0.034, 'hydro', [series('water_temperature', 4.9, 'Cel'), series('water_oxygen', 12.1, 'mg/L'), series('water_ph', 8.1, '1')]),
+    station('Old weir', 0.03, -0.045, 'hydro', [series('water_level', 47, 'cm', { state: 'off', reason: 'archive', live: false })], { state: 'off', river: 'Brook' }),
     station('Example, bus station', 0.002, 0.003, 'air_quality', [series('pm10', 24, 'ug/m3'), series('noise_level', 57, 'dB{A}')]),
     station('Podgozd', 0.088, 0.004, 'air_quality', [series('pm10', 17, 'ug/m3')]),
     station('Travnik', -0.02, -0.053, 'meteo', [series('air_temperature', -1.4, 'Cel'), series('wind_speed', 2.6, 'm/s')]),

@@ -8,7 +8,6 @@
   },
   "orgLocal": {
     "fromFile": "{{time}}, iz datoteke, ne v živo",
-    "unplaced": "Brez znane lege na zemljevidu:",
     "town": "Temperatura, vlaga in hrup",
     "raw": "Vrednosti so take, kot jih pošljejo senzorji, in niso uradna ocena.",
     "restricted": "Nekatere niso javne.",

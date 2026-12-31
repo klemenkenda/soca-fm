@@ -14,7 +14,6 @@ import { groupOfImportant, IMPORTANT, inWeek } from '../important';
 import { useOrg } from './context';
 import { Happening } from './Happening';
 import css from './org.module.css';
-import { UnplacedHere } from './Unplaced';
 
 const NowMap = lazy(() => import('./maps/NowMap').then((m) => ({ default: m.NowMap })));
 
@@ -56,7 +55,6 @@ export function Now() {
             <Suspense fallback={<Loading />}>
               <NowMap events={week} pointed={pointed} />
             </Suspense>
-            <UnplacedHere />
           </section>
         )}
         <div className={css.happening}>

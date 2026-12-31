@@ -25,12 +25,10 @@
 .tiles small { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); }
 
 .both { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 42%); gap: 20px; align-items: start; }
-.side { position: sticky; top: 88px; min-width: 0; }
-.map { position: relative; height: 460px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); }
+.map { position: sticky; top: 88px; height: 460px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); }
 @media (max-width: 1000px) {
   .both { grid-template-columns: minmax(0, 1fr); }
-  .side { position: relative; top: 0; order: -1; }
-  .map { height: 300px; }
+  .map { position: relative; top: 0; order: -1; height: 300px; }
 }
 .list { list-style: none; margin: 0; padding: 0; }
 .list > li { padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }

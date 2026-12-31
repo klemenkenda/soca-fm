@@ -1,6 +1,6 @@
 import type { OrgStation } from '../api';
 import { nearestFirst, riversNow } from '../Situation';
-import { valuesOf, type Place, type Water } from './data';
+import { filedOf, kindOf, valuesOf, type Place, type Water } from './data';
 import { besideSaid } from './items';
 
 const NOW = Date.parse('2026-12-30T21:00:00Z');
@@ -12,6 +12,14 @@ test('a direction without vehicles has no speed, and does not halve that of the 
   expect(said(road(60, 0))).toEqual({ traffic_flow: 36, vehicle_speed: 60 });
   expect(said(road(60, 50))).toEqual({ traffic_flow: 36, vehicle_speed: 55 });
   expect(said(road(0, 0))).toEqual({ traffic_flow: 36 });
+});
+
+test('a level from a file is a gauge with its value, but is no value of now and no river that is calm', () => {
+  const station = { series: [{ ...one(1, 'water_level', 55), state: 'off', live: false }] } as unknown as OrgStation;
+  expect(said(station)).toEqual({});
+  expect(filedOf(station).map((v) => [v.quantity, v.value, v.ts])).toEqual([['water_level', 55, '2026-12-30T20:55:00Z']]);
+  expect(kindOf(station)).toBe('gauge');
+  expect(riversNow([gauge(1, 76, { silent: true, file: true })], new Map()).state).toBe('none');
 });
 
 const gauge = (id: number, flow: number, more: object = {}) => ({ id, name: `G${id}`, kind: 'gauge', values: [{ quantity: 'discharge', series_id: 10 * id, value: flow, unit: 'm3/s', ts: '' }], silent: false, own: true, above: null, ...more }) as unknown as Place;

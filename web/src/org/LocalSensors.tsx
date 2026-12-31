@@ -12,6 +12,7 @@ import { useNow } from '../hooks';
 import { placeName } from '../placeName';
 import { useOrgSensors, type OrgSeries, type OrgStation } from './api';
 import { besideOf, useOrg } from './context';
+import { fromFile } from './files';
 import css from './org.module.css';
 import { Rows } from './Rows';
 import { Upstream } from './Upstream';
@@ -29,9 +30,6 @@ const DAILY_S = 82_800;
 const wordOf = (s: OrgSeries) => (s.variable === 'noise_den' || s.variable === 'noise_night' ? s.variable : s.quantity!);
 
 const levelOf = (s: OrgSeries) => (s.alerts.some((a) => a.level === 'alarm') ? 'alarm' : s.alerts.some((a) => a.level === 'warning') ? 'warning' : undefined);
-
-/** From a file that somebody handed over: told with its date and hour, and never as the state of now. */
-export const fromFile = (s: OrgSeries) => s.live === false;
 
 /** One series for each measurement of a place: the newest, and of two equally new the one that comes more often. What is
  * not expected to come, such as a sample of last year, says nothing about now; what comes from files is told as such. */
