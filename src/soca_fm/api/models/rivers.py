@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from .common import Credit, Model
+from .common import Credit, Mark, Model
 
 
 class GaugeValue(Model):
@@ -16,6 +16,7 @@ class GaugeValue(Model):
     value: float
     unit: str | None
     ts: dt.datetime = Field(description="UTC. May be old when the gauge is silent.")
+    marks: list[Mark] | None = Field(None, description="The levels that the owner of the gauge marks there.")
 
 
 class Gauge(Model):

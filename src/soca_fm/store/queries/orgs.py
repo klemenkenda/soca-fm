@@ -17,7 +17,7 @@ from soca_fm.auth.access import Access
 from soca_fm.store.existing import existing
 
 from .missing import _FEED, _split
-from .registry import _IS_SERIES, _POINT, RECENT, in_towns, places_in_towns, told_in_towns
+from .registry import _IS_SERIES, _POINT, RECENT, in_towns, named_in_towns, places_in_towns, told_in_towns
 
 Conn = psycopg.Connection[Any]
 Row = dict[str, Any]
@@ -105,6 +105,8 @@ def sensors(conn: Conn, access: Access, ids: list[int], since: dt.date) -> list[
               JOIN LATERAL (SELECT min(t.entity_id) AS municipality_id FROM town t WHERE ST_Intersects(t.geom, n.pt)) w ON w.municipality_id IS NOT NULL
              WHERE (GeometryType(e.geom) = 'POINT' OR {in_towns("e.geom", access)}) AND {told_in_towns("e", access)}
                AND {access.clause("e.access_class", place="e.entity_id")}
+            UNION ALL SELECT e.entity_id, NULL::geometry, e.parent_id FROM entity e
+             WHERE {named_in_towns("e")} AND {existing("e")} AND {access.clause("e.access_class", place="e.entity_id")}
         )
         SELECT s.series_id, s.entity_id, e.name AS place, e.type, e.attrs->>'kind' AS kind, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat,
                p.municipality_id,
@@ -114,7 +116,7 @@ def sensors(conn: Conn, access: Access, ids: list[int], since: dt.date) -> list[
                NULLIF(NULLIF(s.meta ->> 'name', s.variable), s.statistic) AS name, coalesce(q.unit, s.unit) AS unit,
                extract(epoch FROM s.period)::float8 AS period_s, (s.meta->>'silent_after_h')::float8 AS own_h, s.first_ts,
                l.ts AS last_ts, CASE WHEN f.masks THEN NULL ELSE l.value END AS last_value, l.flag,
-               k.usual, k.step, coalesce(k.season, false) AS season,
+               k.usual, k.step, coalesce(k.season, false) AS season, s.meta->'raw'->'marked_levels' AS marks,
                (SELECT coalesce(sum(g.due - g.came), 0)::int FROM completeness_gap g
                  WHERE g.series_id = s.series_id AND g.unit = 'day' AND g.start >= %(since)s) AS missing
           FROM inside p JOIN entity e ON e.entity_id = p.entity_id JOIN series s ON s.entity_id = e.entity_id
@@ -137,7 +139,7 @@ def measured(conn: Conn, access: Access, ids: list[int]) -> list[Row]:
                    max(l.ts) FILTER (WHERE l.ts < now() + interval '3 hours') AS last_ts
               FROM entity e JOIN series s ON s.entity_id = e.entity_id JOIN series_latest l ON l.series_id = s.series_id
               LEFT JOIN quantity q ON q.quantity_id = s.quantity_id
-             WHERE {places_in_towns("e", access)} AND {existing("e")} AND e.type <> 'municipality' AND l.ts >= {RECENT}
+             WHERE ({places_in_towns("e", access)} OR {named_in_towns("e")}) AND {existing("e")} AND e.type <> 'municipality' AND l.ts >= {RECENT}
                AND s.kind = 'measured' AND {_IS_SERIES} AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}
                AND {access.clause("e.access_class", place="e.entity_id")} GROUP BY 1, 2, 3 ORDER BY 1, 2""",
         {"towns": ids},

@@ -535,6 +535,20 @@ def apply(conn: psycopg.Connection[Any], groups: list[Cluster], whole: bool = Fa
     return {"entities": len(groups), "created": created, "updated": updated, "xrefs": xrefs, "merged": moved}
 
 
+def belong(conn: psycopg.Connection[Any]) -> int:
+    """A station without a position belongs to the municipality that its source names (``attrs.municipality``), if there is one
+    of that name and not two (D-239). Returns the number of rows changed."""
+    return conn.execute(
+        """
+        UPDATE entity e SET parent_id = m.entity_id
+          FROM (SELECT name, min(entity_id) AS entity_id FROM entity
+                 WHERE type = 'municipality' AND NOT attrs ? 'merged_into' GROUP BY name HAVING count(*) = 1) m
+         WHERE e.type = 'monitoring_station' AND e.geom IS NULL AND e.attrs->>'municipality' = m.name
+           AND e.parent_id IS DISTINCT FROM m.entity_id
+        """
+    ).rowcount
+
+
 def sync_regions(conn: psycopg.Connection[Any]) -> int:
     """Outlines of the 12 statistical regions (NUTS 3) from ``ingest/geo.py``, and their parent.
 

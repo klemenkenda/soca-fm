@@ -178,7 +178,8 @@ def how(rule: Rule, series: Series) -> str | None:
     if series.statistic in ("max", "min", "sum", "count", "median"):
         return None  # an extreme or a total of something unnamed is no mean and no reading
     if not rule.period:
-        return "direct" if series.statistic == "instant" else None  # a reading is compared with readings
+        # a reading is compared with readings; a line that opens no alert is drawn beside means too
+        return "direct" if series.statistic == "instant" or not rule.alerts else None
     if series.period is not None and series.period >= DAY:
         return "direct" if rule.period == "1d" and series.period == DAY else None
     return "direct" if rule.period == "1h" else "mean"
@@ -193,12 +194,22 @@ def threshold_of(rule: Rule, series: Series) -> float | None:
         elif kind == "series_meta":
             name, _, i = name.partition(".")
             v = series.meta[name][int(i)]
+            v = v["value"] if isinstance(v, dict) else v
         else:
             v = series.attrs[name]
         v = float(v)
     except (KeyError, IndexError, TypeError, ValueError):
         return None
     return v if math.isfinite(v) else None
+
+
+def name_of(rule: Rule, series: Series) -> str | None:
+    """What the owner of the series calls this threshold, where the list in its metadata says so."""
+    kind, _, name = rule.value_from.partition(":")
+    name, _, i = name.partition(".")
+    said = series.meta.get(name) if kind == "series_meta" else None
+    one = said[int(i)] if isinstance(said, list) and len(said) > int(i) else None
+    return one.get("name") if isinstance(one, dict) else None
 
 
 def applies(rule: Rule, series: Series) -> bool:

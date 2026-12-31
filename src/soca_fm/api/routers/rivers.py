@@ -55,7 +55,8 @@ def travel_times(request: Request, db: Database, access: Caller, municipalities:
         there = queries.gauges(db.conn, access, municipalities) if municipalities is not None else []
         ids = {i for r in rows for i in (r["from_id"], r["to_id"])} | {g["entity_id"] for g in there}
         now = queries.newest(db.conn, access, sorted(ids))
-        sources = queries.source_ids(db.conn, access)
+        told = {v.pop("source_id") for values in now.values() for v in values}
+        sources = sorted(told | set(queries.source_ids(db.conn, access)))
         items = [
             {
                 "from_gauge": {"entity_id": r["from_id"], "name": r["from_name"], "newest": now.get(r["from_id"], [])},

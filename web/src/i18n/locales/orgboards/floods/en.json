@@ -16,6 +16,10 @@
     },
     "noFlow": "no flow measured",
     "level": "level {{value}}",
+    "mark": {
+      "from": "\"{{name}}\" from {{value}}, as marked by the municipality",
+      "over": "above \"{{name}}\" ({{value}}, as marked by the municipality)"
+    },
     "trend": {
       "rising": "rising",
       "falling": "falling",

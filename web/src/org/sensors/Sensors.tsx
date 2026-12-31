@@ -45,6 +45,7 @@ function Row({ s, now }: { s: Measurement; now: number }) {
     <tr>
       <td>
         <Link to={`/series/${s.series_id}`}>{nameOf(s)}</Link>
+        {s.marks?.map((m) => <small key={m.name}>{t('orgSensors.mark', { name: m.name, value: `${formatNumber(m.value, lang)} ${formatUnit(s.unit)}`.trim() })}</small>)}
         {s.interval_s != null && <small>{t('orgSensors.usual', { every: formatSpan(s.interval_s, lang) })}</small>}
       </td>
       <td>

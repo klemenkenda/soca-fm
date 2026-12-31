@@ -13,6 +13,9 @@ from .access import Access
 from .registry import measuring_in_towns, places_in_towns
 
 SOURCES = ("arso_hydro", "arso_live")  # whose gauges they are: who may see these may see what is reckoned from them
+LEVELS = (*SOURCES, "hrastnica")  # whose flow and level are told; of the last in means of hours (D-239)
+# the archive's means of days are no newest level
+_FINE = "(s.period IS NULL OR s.period <= interval '1 hour' OR c.name = 'hrastnica')"
 
 
 def travel_times(
@@ -47,30 +50,31 @@ def gauges(conn: psycopg.Connection[Any], access: Access, municipalities: list[i
                     SELECT s.entity_id FROM series s JOIN source c USING (source_id) JOIN quantity q USING (quantity_id)
                       JOIN series_latest l USING (series_id)
                      WHERE c.name = ANY(%(sources)s) AND q.code IN ('discharge', 'water_level') AND s.kind = 'measured'
-                       AND (s.period IS NULL OR s.period <= interval '1 hour') AND l.ts > now() - interval '30 days'
+                       AND {_FINE} AND l.ts > now() - interval '30 days'
                        AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}
                 ), {measuring_in_towns("sending", access)}
                 SELECT e.entity_id, e.name, e.attrs->>'water_body' AS river FROM entity e
                  WHERE e.entity_id IN (SELECT entity_id FROM inside) AND e.type = 'monitoring_station' AND {existing("e")}
                    AND {access.clause("e.access_class", place="e.entity_id")} ORDER BY river, e.name, e.entity_id""",
-            {"sources": list(SOURCES), "towns": municipalities},
+            {"sources": list(LEVELS), "towns": municipalities},
         ).fetchall()
 
 
 def newest(conn: psycopg.Connection[Any], access: Access, gauges: list[int]) -> dict[int, list[dict[str, Any]]]:
-    """{gauge: its newest flow and level}, without values that a flag takes out."""
+    """{gauge: its newest flow and level, each with its ``source_id``}, without values that a flag takes out."""
     found: dict[int, list[dict[str, Any]]] = {}
     with conn.cursor(row_factory=dict_row) as cur:
         rows = cur.execute(
-            f"""SELECT DISTINCT ON (s.entity_id, q.code) s.entity_id, q.code AS quantity, s.series_id, l.value, s.unit, l.ts
+            f"""SELECT DISTINCT ON (s.entity_id, q.code) s.entity_id, q.code AS quantity, s.series_id, l.value, s.unit, l.ts,
+                       s.source_id, s.meta->'raw'->'marked_levels' AS marks
                   FROM series s JOIN source c USING (source_id) JOIN quantity q USING (quantity_id)
                   JOIN series_latest l USING (series_id) LEFT JOIN flag f ON f.flag_id = l.flag
                  WHERE s.entity_id = ANY(%(ids)s) AND c.name = ANY(%(sources)s) AND q.code IN ('discharge', 'water_level')
-                   AND s.kind = 'measured' AND (s.period IS NULL OR s.period <= interval '1 hour')
+                   AND s.kind = 'measured' AND {_FINE}
                    AND l.value IS NOT NULL AND f.masks IS NOT TRUE AND l.ts <= now() + interval '1 hour'
                    AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}
                  ORDER BY s.entity_id, q.code, l.ts DESC""",
-            {"ids": gauges, "sources": list(SOURCES)},
+            {"ids": gauges, "sources": list(LEVELS)},
         ).fetchall()
     for r in rows:
         found.setdefault(r.pop("entity_id"), []).append(r)

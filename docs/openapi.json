@@ -10778,6 +10778,21 @@
       "GaugeValue": {
         "additionalProperties": false,
         "properties": {
+          "marks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Mark"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The levels that the owner of the gauge marks there.",
+            "title": "Marks"
+          },
           "quantity": {
             "enum": [
               "discharge",
@@ -13972,6 +13987,28 @@
           "quantity"
         ],
         "title": "MapWidget",
+        "type": "object"
+      },
+      "Mark": {
+        "additionalProperties": false,
+        "description": "A level that the owner of a gauge marks there. ARSO's high-water levels are not among them.",
+        "properties": {
+          "name": {
+            "description": "As the owner calls it.",
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "description": "In the unit of the series.",
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "Mark",
         "type": "object"
       },
       "Me": {
@@ -21745,6 +21782,21 @@
             "description": "The age of the last value from which it is late.",
             "title": "Late After S"
           },
+          "marks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Mark"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The levels that the owner of the gauge marks there.",
+            "title": "Marks"
+          },
           "name": {
             "anyOf": [
               {
@@ -21951,12 +22003,27 @@
             "type": "string"
           },
           "lat": {
-            "title": "Lat",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
           },
           "lon": {
-            "title": "Lon",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `lat`; none: its position is not known, only its municipality.",
+            "title": "Lon"
           },
           "municipality_id": {
             "anyOf": [
@@ -22020,8 +22087,6 @@
           "entity_id",
           "name",
           "type",
-          "lon",
-          "lat",
           "state",
           "last_ts",
           "sources",

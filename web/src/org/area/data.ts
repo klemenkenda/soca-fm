@@ -140,6 +140,7 @@ export function usePlaces() {
     const own = all.flatMap((s): Place[] => {
       if (s.state === 'off' || s.type in AT_CORNERS) return [];
       const values = valuesOf(s, minute, bad);
+      if (s.lon == null || s.lat == null) return []; // only its municipality is known
       return [{ id: s.entity_id, name: s.name, lon: s.lon, lat: s.lat, kind: kindOf(s), values, silent: s.state === 'silent' || values.length === 0, own: s.municipality_id === org.municipality.entity_id, above: s.municipality_id === org.municipality.entity_id ? null : pairOf(s.entity_id) }];
     });
     const have = new Set(own.map((p) => p.id));

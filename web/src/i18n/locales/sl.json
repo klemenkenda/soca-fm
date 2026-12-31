@@ -552,6 +552,7 @@
     "posocje_ponikve": "Okvirne vrednosti amaterske postaje; to ni uradna mreža. Postaje Ponikve ne uporabljamo za analize: ne vemo, kako je postavljena, njen senzor za dež pa je take vrste, da se vsote lahko razlikujejo od običajnega dežemera. Vrednosti ostajajo na njenih straneh, ni pa jih na zemljevidih najnovejših vrednosti, v primerjavah med kraji in v učnih podatkih.",
     "posocje": "Okvirne vrednosti amaterskih postaj; to ni uradna mreža. Prvi pregled enega do dveh dni decembra 2026 je pokazal, da sta temperatura in vlažnost blizu najbližjim postajam ARSO, kolikor to dopušča razlika v višini. Veter v Tolminu se meri na gasilskem stolpu. Vlažnost tal je delež lestvice senzorja. Zračni tlak v Dolenji Trebuši se ni ujemal z drugimi postajami, zato ni prikazan. Dnevne vrednosti v Tolminu od februarja 2015 so iz mesečnih poročil postaje in veljajo od polnoči do polnoči; mesec se doda, ko se konča. Za marec 2021, februar 2026 in maj 2026 poročil ni. Lastnik postaj je decembra 2026 dovolil uporabo podatkov za Tolmin, Veternik, Dolenjo Trebušo in Vodil vrh; za druge postaje pogoji uporabe niso navedeni.",
     "sensware": "Okvirne vrednosti cenejših senzorjev, ki so jih postavili kraji; to ni uradna mreža. Dva kratka pregleda decembra 2026 sta pokazala, da so prah ter v Kranju in Idriji temperatura blizu postajam ARSO. Dušikov dioksid, ozon in druge temperature se niso ujemali, zato niso prikazani. Raven hrupa ni izmerjena po predpisih o mejnih vrednostih, zato je z njimi ne primerjajte.",
+    "hrastnica": "Nepreverjeni vodostaji lokalnih vodomerov na potoku Hrastnica; niso meritve ARSO. Prihajajo iz datotek, ki jih lastnik občasno izroči, zato niso podatki v živo. Vrednosti so povprečja po korakih, dolgih približno od 26 do 44 minut, zato so kratke konice nižje, kot so bile v resnici. Kjer je vodomer molčal, datoteke ponavljajo zadnjo vrednost; dolge ponovitve izpustimo, kratke pa so lahko ostale. Vsak vodomer ima svojo ničlo, ki je ne poznamo, zato vodostajev dveh vodomerov ne primerjajte.",
     "sora_quality": "Nepreverjene meritve lokalnih senzorjev v Poljanski Sori pri Zmincu; niso meritve ARSO in niso uradna ocena stanja reke. Kisik in redoks potencial sta podana v celih številih. Lega senzorjev je privzeta: enaka je legi vodomerne postaje ARSO.",
     "port_koper": "Surove vrednosti pristanišča. Hrup je merjen v pristanišču, ne pri hišah, in je po navedbi pristanišča informativen. Katere delce šteje vrednost prahu, ni navedeno: to ni PM10.",
     "lpt_parking": "Prosta mesta za dnevne uporabnike vsakih 10 minut, s strani podjetja LPT. Tu so samo parkirišča, ki objavijo število: ni parkirišč P+R in tistih samo za abonente.",
@@ -568,6 +569,7 @@
     "none": "licenca ni navedena",
     "perSet": "licenca pri vsakem naboru posebej",
     "ours": {
+      "hrastnica": "Lokalni vodomeri na potoku Hrastnica",
       "sora_quality": "Lokalni senzorji na Poljanski Sori pri Zmincu"
     }
   },
@@ -1904,6 +1906,7 @@
       "siwn": "Amaterske postaje, Slovenia Weather Network",
       "posocje": "Amaterske postaje v Posočju",
       "sensware": "Postaje v krajih (SensWare)",
+      "hrastnica": "Potok Hrastnica (lokalni vodomeri)",
       "sora_quality": "Voda Poljanske Sore (lokalni senzorji)",
       "port_koper": "Hrup in prah (Luka Koper)",
       "nova_gorica_traffic": "Promet v Novi Gorici po urah (Telraam)",

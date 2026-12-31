@@ -151,6 +151,7 @@ def sync(
         out["entities"] = entities.apply(c, groups, whole=True)
         out["sections"] = sections.place(c, raw)
         out["regions"] = entities.sync_regions(c)
+        out["belong"] = entities.belong(c)
         if dry_run:  # the series need the entities of this transaction
             for name in wanted:
                 out["series"][name] = series.sync(c, name, normals[name])

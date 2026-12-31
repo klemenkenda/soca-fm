@@ -337,3 +337,53 @@ def test_a_source_opened_for_the_area_is_in_the_list_of_the_portal(area):
     (one,) = [s for s in r.json()["items"] if s["name"] == "closed_a"]
     assert one["restricted"] and one["n_events"] == len(INSIDE) and one["n_places"] == one["n_places_around"] == 0
     assert "closed_b" not in r.text
+
+
+def test_a_station_without_a_position_belongs_to_the_municipality_it_names(area, app):  # noqa: F811
+    """D-239: it is among the sensors and gauges of that portal, with the marks of its owner, and of no other."""
+    from soca_fm.registry import entities, quantities
+
+    connect, who, ids, _ = area
+    gauge, sid = ids["entity", "a", "nowhere"], ids["series", "a", "nowhere"]
+
+    def seen(name="member", slug="example", town=OWN):
+        app.state.cache.clear()
+        get = who[name].get
+        sensors = get(f"{V1}/org/{slug}/sensors")
+        there = {s["entity_id"]: s for s in sensors.json()["stations"]} if sensors.status_code == 200 else {}
+        gauges = get(f"{V1}/rivers/travel-times", params={"municipality": ids[town]}).json()["gauges"]
+        return there.get(gauge), {g["entity_id"]: g for g in gauges}.get(gauge), get(f"{V1}/series/{sid}").status_code
+
+    with connect() as conn:
+        entities.sync_types(conn)
+        quantities.sync(conn)
+        conn.execute("UPDATE source SET name = 'hrastnica' WHERE name = 'closed_a'")
+        conn.execute(
+            "UPDATE series SET period = '386 min', quantity_id = (SELECT quantity_id FROM quantity WHERE code = 'water_level'), "
+            """meta = '{"raw": {"marked_levels": [{"name": "raised", "value": 40}]}}' WHERE series_id = %s""", [sid]
+        )  # fmt: skip
+        conn.execute(
+            "UPDATE entity SET type = 'monitoring_station', attrs = attrs || jsonb_build_object('municipality', %s::text) WHERE entity_id = %s",
+            [OWN, gauge],
+        )
+    assert seen() == (None, None, 404)  # named, not yet joined
+    with connect() as conn:
+        assert (entities.belong(conn), entities.belong(conn)) == (1, 0)
+    station, there, status = seen()
+    assert (station["lon"], station["lat"], station["municipality_id"], status) == (None, None, ids[OWN], 200)
+    assert station["series"][0]["marks"] == there["newest"][0]["marks"] == [{"name": "raised", "value": 40.0}]
+    assert "source_id" not in there["newest"][0]
+    assert seen("plain") == seen("other", "far", FAR) == (None, None, 404)
+    credits = who["member"].get(f"{V1}/rivers/travel-times", params={"municipality": ids[OWN]}).json()["attribution"]
+    assert "hrastnica" in {c["source"] for c in credits}
+
+    with connect() as conn:  # the portal is written anew, or a border changes: it stays
+        orgs.put(conn, SYSTEM, definition(neighbours=[], grants=["hrastnica"]))
+        conn.execute("UPDATE entity SET geom = ST_MakeEnvelope(16.0, 46.5, 16.09, 46.6, 4326) WHERE entity_id = %s", [ids[OWN]])
+    assert seen()[2] == 200
+    with connect() as conn:  # it moves to another municipality
+        conn.execute("UPDATE entity SET parent_id = %s WHERE entity_id = %s", [ids[FAR], gauge])
+    assert seen() == (None, None, 404)
+    with connect() as conn:  # and when its position is known, that decides
+        conn.execute("UPDATE entity SET geom = ST_SetSRID(ST_MakePoint(16.02, 46.52), 4326) WHERE entity_id = %s", [gauge])
+    assert seen()[2] == 200 and seen()[0]["lon"] == 16.02

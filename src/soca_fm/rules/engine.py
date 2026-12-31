@@ -135,12 +135,15 @@ def catalogue(conn: Conn, rules: list[Rule], ids: list[int] | None = None) -> di
 
 
 def hazard_marks(conn: Conn, ids: list[int]) -> dict[int, list[float]]:
-    """{series: the numbers of its hazard thresholds, the lowest first}, for many series at once."""
+    """{series: the numbers of its hazard thresholds that open alerts, the lowest first}, for many series at once."""
     if not ids:
         return {}
     rules = [r for r in table.load(conn) if r.kind == "threshold"]
     found = catalogue(conn, rules, ids)
-    return {i: sorted(r["value"] for r in _limits(rules, s, "en") if r["class"] == "hazard") for i, s in found.items()}
+    return {
+        i: sorted(r["value"] for r in _limits(rules, s, "en") if r["class"] == "hazard" and r["level"] != "info")
+        for i, s in found.items()
+    }
 
 
 def series_rules(conn: Conn, series_id: int, lang: str = "en") -> list[dict[str, Any]]:
@@ -159,6 +162,7 @@ def _limits(rules: list[Rule], series: Series, lang: str) -> list[dict[str, Any]
         value = evaluate.threshold_of(rule, series)
         if value is None or not evaluate.applies(rule, series) or evaluate.how(rule, series) is None:
             continue
+        label, own = rule.label_sl if lang == "sl" else rule.label_en, evaluate.name_of(rule, series)
         out.append(
             {
                 "rule": rule.code,
@@ -167,7 +171,7 @@ def _limits(rules: list[Rule], series: Series, lang: str) -> list[dict[str, Any]
                 "alerts": rule.alerts and evaluate.may_alert(rule, series),
                 "value": value,
                 "unit": series.quantity_unit or series.unit,
-                "label": rule.label_sl if lang == "sl" else rule.label_en,
+                "label": f"{own} ({label})" if own else label,
                 "compared": evaluate.describe(rule, lang),
                 "basis": rule.basis,
                 "basis_url": rule.basis_url or None,

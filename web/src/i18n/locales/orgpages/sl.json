@@ -75,6 +75,7 @@
       "silent": "ničesar že precej dlje kot običajno",
       "off": "zdaj ni pričakovati ničesar, zato to ni napaka"
     },
+    "mark": "»{{name}}« od {{value}}, po oznaki občine",
     "reason": {
       "season": "meri le v delu leta",
       "ended": "ničesar že vsaj 90 dni",
