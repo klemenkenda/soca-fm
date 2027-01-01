@@ -10,7 +10,15 @@ Times are local (CET) unless marked UTC.
 - The same events as on the situation board: no technical help, no help to ill people, power cuts only for those who may see them. One warning for many regions is one item, many of a kind are one item, and a band has 8 items at most and then how many more there are.
 - A band stands still when all of it has room, under the pointer, and while something in it has the focus. Where the system asks for less motion it changes item by item. New data do not send it back to its start. When nothing goes on it says so in one line.
 - The page ends above the bands and the button of the assistant stands higher, so nothing is covered. A phone has one band with the most serious of both.
-- To deploy: after #603, pull, build the web. No migration, no restart.
+- To deploy: pull, build the web. No migration, no restart.
+
+## 2027-01-02: ARSO's live weather is read every ten minutes (code, D-240)
+
+- The file of the live weather has the newest values only and is made anew every ten minutes. It was read every half hour, so two of three gusts were lost. Now it is read every ten minutes, 8 minutes after the time of the values, where it was about 12. It is the same small file, asked for with `If-None-Match` through the shared gate: 96 requests a day more, of at most 1,500. Rivers, wells and air stay at their times. After a refusal it stops as before.
+- A poller's feed can now be asked at a fixed place of the clock (`FeedSpec.at`).
+- The rain of the stations for the forecasts of rivers and groundwater counted readings to know whether a step was whole. It now counts half hours with a reading, or an hour of readings every ten minutes would have passed for six hours.
+- About three times as many weather values: some 70,000 more a day, and 2 MB more of raw files.
+- To deploy: pull, `jobs restart arso_live`, `jobs restart forecast`, `jobs restart chat`. No migration, no build of the web.
 
 ## 2027-01-02: Alerts for measured wind gusts (code, D-240)
 

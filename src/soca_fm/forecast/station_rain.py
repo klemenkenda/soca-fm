@@ -5,8 +5,9 @@ On the days that make floods both have about half of the rain that the stations 
 behind the issue time get the rain of the stations; those ahead stay ECMWF's.
 
 **The stations** are those that report live (``arso:obs:…:tp_12h_acc``, the total since 06 or 18 UTC, polled every
-half hour) and, before their feed began or where it has a hole, the same places in ARSO's archive of half hours.
-A place counts once. A step is whole with ``WHOLE`` half hours of twelve, or ``WHOLE_RUNNING`` readings of the total.
+10 minutes, until 2 January 2027 every half hour) and, before their feed began or where it has a hole, the same places in ARSO's archive of half hours.
+A place counts once. A step is whole with ``WHOLE`` half hours of twelve, or with readings of the
+total in ``WHOLE_RUNNING`` of them.
 
 **Over a catchment**: at every grid point of ``runoff.json`` the mean of the ``NEAREST`` stations that have the
 step, by the inverse square of their distance; the points then count as they do for ECMWF. A step with fewer than
@@ -40,7 +41,9 @@ STEP = pd.Timedelta(hours=_hbv.STEP_H)
 NEAREST = 4
 LEAST = 25  # stations with a step: about half of those the net was fitted with
 WHOLE = 10  # readings of the twelve half hours of a step
-WHOLE_RUNNING = 7  # of a running total: a reading that was missed loses nothing, the next one holds its rain
+WHOLE_RUNNING = (
+    7  # half hours with a running total: a reading that was missed loses nothing, the next one holds its rain
+)
 KM_LAT, KM_LON = 111.3, 111.3 * float(np.cos(np.radians(46.1)))
 SAME_KM = 1.0  # a live station and one of the archive nearer than this are one place
 
@@ -58,7 +61,8 @@ WITH x AS (
     FROM obs WHERE series_id = ANY(%(ids)s) AND ts > %(lo)s AND ts <= %(hi)s AND flag <> 4
   WINDOW o AS (PARTITION BY series_id ORDER BY ts))
 SELECT series_id, {_BIN} AS step_end, sum(CASE WHEN before_ts > run AND value >= before THEN value - before ELSE value END) AS mm
-  FROM x WHERE before_ts IS NOT NULL GROUP BY 1, 2 HAVING count(*) >= %(whole)s
+  FROM x WHERE before_ts IS NOT NULL GROUP BY 1, 2
+ HAVING count(DISTINCT date_bin('30 minutes', ts - interval '1 second', timestamptz '2000-01-01 00:00+00')) >= %(whole)s
 """
 
 
