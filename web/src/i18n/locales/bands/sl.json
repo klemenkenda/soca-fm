@@ -1,0 +1,27 @@
+{
+  "bands": {
+    "label": "Trakova s trenutnim stanjem in napovedmi",
+    "now": "Zdaj",
+    "ahead": "Kmalu",
+    "both": "Opozorila in dogodki",
+    "short": "Stanje",
+    "tag": {
+      "official": "uradno",
+      "measured": "izmerjeno",
+      "forecast": "naša napoved"
+    },
+    "over": "nad {{threshold}} ({{label}}), verjetnost {{p}} %",
+    "from": "od {{time}}",
+    "since": "od {{time}}",
+    "until": "do {{time}}",
+    "count": "{{name}} ({{n}})",
+    "more": "še {{n}}",
+    "rest": "Še {{n}} drugih",
+    "planned": "Načrtovani izklopi elektrike ({{n}})",
+    "none": "Zdaj ni opozoril in ne dogodkov.",
+    "noneGuest": "Zdaj ni opozoril. Intervencije in dogodke na cestah vidijo prijavljeni.",
+    "noneAhead": "Nobeno opozorilo ni napovedano.",
+    "noneBoth": "Ni opozoril in ne dogodkov, tudi napovedanih ne.",
+    "failed": "Dela podatkov ni bilo mogoče naložiti."
+  }
+}
