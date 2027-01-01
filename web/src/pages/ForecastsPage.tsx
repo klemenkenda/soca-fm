@@ -28,7 +28,7 @@ import { DepthPairs, inOrder, isDepth, Wells, type Order } from '../components/f
 import { SmallCurve, endOf } from '../components/status/SmallCurve';
 import { StateIcon } from '../components/status/StateIcon';
 import css from '../components/status/status.module.css';
-import { formatDuration, formatNumber, formatTime, formatUnit, plainCode, seriesLabel } from '../format';
+import { formatDuration, formatNumber, formatTime, formatUnit, formatValue, plainCode, seriesLabel, shownUnit, shownValue } from '../format';
 import { r2Text } from '../components/r2';
 import page from './page.module.css';
 
@@ -111,7 +111,7 @@ function Accuracy({ accuracy, unit }: { accuracy: ForecastSeriesItem['accuracy']
   if (accuracy?.rmse == null) return <span className={page.sub}>{t('forecasts.notTried')}</span>;
   return (
     <>
-      <span className={css.r2}>{t('forecasts.rmse', { value: `${rough(accuracy.rmse, lang)} ${formatUnit(unit)}`.trim() })}</span>
+      <span className={css.r2}>{t('forecasts.rmse', { value: `${rough(shownValue(accuracy.rmse, unit), lang)} ${formatUnit(shownUnit(unit))}`.trim() })}</span>
       {accuracy.r2 != null && <span className={page.sub}>{`R² ${r2Text(accuracy.r2, lang, t)}`}</span>}
     </>
   );
@@ -237,7 +237,7 @@ export function GroupSeries({ group, daily, municipality, beside, note, only, na
                       const end = endOf(curveOf.get(s.series_id));
                       const falls = s.measured != null && s.highest != null && end != null && s.highest <= s.measured;
                       const say = (v: number | null | undefined) =>
-                        v == null ? '–' : `${formatNumber(v, lang, Math.abs(v) < 10 ? 2 : 1)} ${formatUnit(s.unit)}`;
+                        v == null ? '–' : formatValue(v, s.unit, lang, Math.abs(v) < 10 ? 2 : 1);
                       return (
                         <tr key={s.series_id} className={again ? css.again : undefined}>
                           <td>

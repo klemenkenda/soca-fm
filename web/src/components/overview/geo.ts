@@ -91,9 +91,10 @@ function classer(edges: number[]) {
 
 /** Classes by quantiles in one hue, light to dark: a few large values do not wash out the rest. */
 export function sequential(values: number[], ramp: string[] = SEQ): Classes {
+  const round = ramp === WIND ? Math.round : nice; // the wind is said in whole km/h
   const sorted = [...values].sort((a, b) => a - b);
   const at = (q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0;
-  const edges = [...new Set([1, 2, 3, 4, 5].map((i) => nice(at(i / 6))))].filter((e) => e > (sorted[0] ?? 0));
+  const edges = [...new Set([1, 2, 3, 4, 5].map((i) => round(at(i / 6))))].filter((e) => e > (sorted[0] ?? 0));
   const n = edges.length + 1;
   const colours = Array.from({ length: n }, (_, i) => ramp[n === 1 ? 2 : Math.round((i * 5) / (n - 1))]!);
   return { edges, colours, classOf: classer(edges) };

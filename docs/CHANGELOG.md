@@ -4,6 +4,15 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2027-01-02: The wind is shown in km/h everywhere (code)
+
+- Every page, chart, map, board and dashboard shows the speed of wind and gusts in whole km/h, below 5 km/h with one decimal. Stored values, the API and files stay in m/s; the page says so beside the CSV file, and the name of that file ends in `-m-per-s`.
+- One function does it (`formatValue` and its relatives in `web/src/format.ts`), by the unit: in the registry only the wind has m/s, and a test holds it to that. The limits of our own rules are the same, said in km/h (3.6 for 1 m/s, 4.3 for 1.2 m/s). The colours of the wind rose at the buoy Vida now begin at 10, 20, 35 and 50 km/h (before: 3, 6, 10 and 15 m/s).
+- Put right with it: on the map and in the ranking of the wind, road stations (km/h) and all others (m/s) were on one scale as if they had one unit.
+- Other speeds in km/h, as of vehicles, are also in whole numbers where a page shows them with their unit.
+- Answers of the assistant still say m/s.
+- To deploy: pull, build the web, restart `api` (the name of the file). No migration.
+
 ## 2027-01-02: Alerts for measured wind gusts (code, D-240)
 
 - A gust measured at one of ARSO's live stations opens an alert when it passes a limit of the project: inland below 900 m from 70 km/h (warning) and 90 (alarm), in the south-west and on the coast 80 and 100, at Podnanos 100 and 130, and from 900 m up a limit of the station's own, reached on about 2 days a year and about once in 2 years. They are not ARSO's limits, and the alert says so. All numbers stand in `rules/gusts.csv`.

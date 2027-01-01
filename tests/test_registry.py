@@ -1124,3 +1124,13 @@ def test_the_wind_feed_of_nap_is_in_metres_per_second():
                 },
             )
             assert (n.unit, n.quantity_code) == (unit, "wind_speed")
+
+
+def test_only_the_wind_is_in_metres_per_second():
+    """The web application shows every value in m/s in km/h (``shownUnit`` in web/src/format.ts). A flow speed of a river
+    in m/s would be shown so too: give that function the quantity first."""
+    wind = {"wind_speed", "wind_component"}
+    assert {r["code"] for r in quantities.read() if r["unit"] == "m/s"} == wind
+    with semantics.TABLE.open(encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert {r["quantity_code"] for r in rows if r["unit"] == "m/s"} <= wind

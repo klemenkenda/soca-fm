@@ -7,7 +7,7 @@ import { Attribution } from '../../../components/Attribution';
 import { Link } from '../../../components/Link';
 import { Answer } from '../../../components/states';
 import status from '../../../components/status/status.module.css';
-import { dateFormat, formatNumber } from '../../../format';
+import { dateFormat, formatNumber, formatValue } from '../../../format';
 import { placeName } from '../../../placeName';
 import { useOrg } from '../../context';
 import org from '../../org.module.css';
@@ -136,7 +136,7 @@ function Today({ data, quantity, found }: { data: AirNoise; quantity: Quantity; 
               <small>
                 {dust.value != null && t('airNoise.today.hour', { value: dustOf(dust.value, lang) })}
                 {dust.value != null && dust.ts !== hour && ` (${spanOf(dust.ts)})`}
-                {place.wind?.value != null && `, ${t('airNoise.today.wind', { value: `${formatNumber(place.wind.value, lang, 1)} m/s` })}`}
+                {place.wind?.value != null && `, ${t('airNoise.today.wind', { value: formatValue(place.wind.value, 'm/s', lang) })}`}
               </small>
             </span>
           </li>

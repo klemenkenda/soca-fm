@@ -28,7 +28,7 @@ import { Curve, hasNoValue } from '../components/SeriesChart';
 import curve from '../components/SeriesChart.module.css';
 import { Answer, Failed, Forbidden, Loading, NoData } from '../components/states';
 import { Value } from '../components/Value';
-import { formatAge, formatDay, formatNumber, formatTime, formatUnit, plainCode, seriesLabel } from '../format';
+import { formatAge, formatDay, formatNumber, formatTime, formatUnit, formatValue, plainCode, seriesLabel, shownUnit, shownValues } from '../format';
 import { eventColour, quantityColour } from '../colours';
 import { Titled } from './Titled';
 import { indicatorOf, ofSeries } from './about';
@@ -366,7 +366,7 @@ function Ranking({ widget: w, quantity }: { widget: Of<'ranking'>; quantity: str
               <li key={r.series_id} style={{ '--share': `${(100 * (r.value - low)) / reach}%` } as CSSProperties}>
                 <Link to={`/series/${r.series_id}`}>{[placeName(r.name, t), ownName(r, lang)].filter(Boolean).join(', ')}</Link>
                 <span className={css.number}>
-                  {formatNumber(r.value, lang, 1)} {formatUnit(r.unit)}
+                  {formatValue(r.value, r.unit, lang, 1)}
                 </span>
                 <span className={css.age}>{formatAge(r.age_s, lang)}</span>
               </li>
@@ -568,14 +568,14 @@ function Calendar({ widget: w }: { widget: Of<'heat_calendar'> }) {
   const title = useSeriesTitle(about);
   const last = about?.last_ts ? Math.floor(Date.parse(about.last_ts) / DAY_MS) * DAY_MS : 0;
   const start = last - 364 * DAY_MS;
-  const unit = formatUnit(about?.unit);
-  const say = (v: number) => `${formatNumber(v, lang, 1)}${unit ? ` ${unit}` : ''}`;
+  const say = (v: number) => formatValue(v, shownUnit(about?.unit), lang, 1); // the cells are in the unit that is shown
   return (
     <Frame widget={w} title={t('dashboard.calendarTitle', { name: title })} quantity={about?.quantity}>
       <Answer query={chart} isEmpty={(c) => hasNoValue(c.data)}>
         {({ series, data: d }) => {
+          const shown = shownValues(d.value, series.unit);
           const cells = d.ts.flatMap((ts, i) => {
-            const v = d.value[i];
+            const v = shown[i];
             return v == null || Date.parse(ts) < start ? [] : [{ day: dayNumber(Date.parse(ts)), at: ts, v }];
           });
           const values = cells.map((c) => c.v);

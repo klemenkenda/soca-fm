@@ -7,7 +7,7 @@ import { Link } from './Link';
 import type { Schemas } from '../api/client';
 import { useQuantities } from '../api/queries';
 import { quantityColour } from '../colours';
-import { formatCount, formatDay, formatNumber, formatPeriod, formatUnit, plainCode } from '../format';
+import { formatCount, formatDay, formatNumber, formatPeriod, formatUnit, plainCode, shownUnit } from '../format';
 import flow from './catalogue/catalogue.module.css';
 import css from '../pages/page.module.css';
 import { Icon } from '../shell/icons';
@@ -70,7 +70,7 @@ export function SeriesTable({
           <tbody>
             {items.map((series) => {
               const code = series.quantity ?? series.variable ?? '';
-              const unit = formatUnit(series.unit);
+              const unit = formatUnit(shownUnit(series.unit));
               const { name, english } = listed(t, lang, series, quantities.data?.get(code)?.name, plainCode(code));
               const chosen = picked === series.series_id;
               return (
