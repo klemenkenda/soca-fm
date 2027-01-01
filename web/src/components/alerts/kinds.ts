@@ -10,7 +10,7 @@ import type { Alert } from '../../api/queries';
 import { formatDuration, formatNumber, formatTime, formatUnit } from '../../format';
 
 export type Shape = 'hazard' | 'sensor' | 'source' | 'report';
-export const HAZARDS = ['water', 'air', 'radiation', 'temperature', 'other'] as const;
+export const HAZARDS = ['water', 'air', 'radiation', 'temperature', 'wind', 'other'] as const;
 /** Nothing comes, or not everything (class `data`); what comes looks wrong (class `values`). */
 export const MISSING = ['silent', 'gap'] as const;
 export const WRONG = ['jump', 'spike', 'flatline', 'range', 'neighbour'] as const;
@@ -32,6 +32,7 @@ const OF_QUANTITY: Record<string, Glyph> = {
   dose_rate: 'radiation',
   air_temperature: 'temperature',
   water_temperature: 'temperature',
+  wind_speed: 'wind',
 };
 /** The rules on the data by the beginning of their code: stale, stale_daily; flatline, flatline_co. */
 const OF_RULE: [string, Glyph][] = [
@@ -83,14 +84,20 @@ export function lastMeasurement(a: Alert): string | null {
     : null;
 }
 
+/** The numbers of an alert as they are said: the wind in whole km/h, as in ARSO's warnings; the rest in its own unit. */
+export function measuredIn(a: Pick<Alert, 'quantity' | 'unit'>, lang: string, digits = 3): (v: number) => string {
+  if (a.quantity === 'wind_speed' && a.unit === 'm/s') return (v) => `${formatNumber(v * 3.6, lang, 0)} km/h`;
+  const unit = formatUnit(a.unit);
+  return (v) => `${formatNumber(v, lang, digits)}${unit ? ` ${unit}` : ''}`;
+}
+
 /**
  * The numbers of an alert in words, or its type where it has none to show. What `last_value` means
  * depends on the rule: a measurement for a threshold, but a count of equal values, a share or hours
  * for the rules on the data, so it is never shown as a measurement there.
  */
 export function detailOf(a: Alert, t: TFunction, lang: string, now: number): string {
-  const unit = formatUnit(a.unit);
-  const measured = (v: number) => `${formatNumber(v, lang, 3)}${unit ? ` ${unit}` : ''}`;
+  const measured = measuredIn(a, lang);
   const ev = (a.evidence ?? {}) as Record<string, unknown>;
   const glyph = glyphOf(a);
   const kind = t(`alertKind.${glyph}`);
@@ -106,6 +113,9 @@ export function detailOf(a: Alert, t: TFunction, lang: string, now: number): str
     if (a.state === 'closed' && isNumber(a.peak_value) && isNumber(a.threshold))
       return t('alertDetail.peak', { value: measured(a.peak_value), threshold: measured(a.threshold) });
     if (!isNumber(a.last_value)) return kind;
+    // the wind drops between two gusts while the alert goes on: the strongest gust is what it is about
+    if (glyph === 'wind' && isNumber(a.peak_value) && isNumber(a.threshold))
+      return t('alertDetail.gust', { value: measured(a.peak_value), threshold: measured(a.threshold), from: formatTime(a.opened_at, lang) });
     return isNumber(a.threshold)
       ? t('alertDetail.threshold', { value: measured(a.last_value), threshold: measured(a.threshold) })
       : measured(a.last_value);

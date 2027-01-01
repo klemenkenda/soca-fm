@@ -12,6 +12,7 @@ One row per rule:
   level           info | warning | alarm. A threshold of level ``info`` is a line in a chart: it
                   opens no alert
   quantity        codes of ``quantities.csv`` ("|" separates alternatives), or * for every quantity
+  variable        only series of this variable of their source; empty: all. Gusts and the mean wind are one quantity
   official_only   true: only series measured by the responsible authority raise an alert
   sources         restriction to these sources ("|"); empty: whoever measures the quantity
   statistic       threshold: what the value is compared as: ``mean`` over ``period``, or ``instant``
@@ -20,6 +21,8 @@ One row per rule:
                   jumps are the measure (jump: the same). gap: the window whose missing values are counted (empty: 1d).
                   neighbour: the period of the means compared (1h). forecast_exceedance: how far ahead
                   the forecast counts
+  value_from      threshold: constant (the column value), series_meta:<list>.<n>, entity_attr:<name>, or
+                  gusts:<area|own>.<level>, the limits for gusts of ``gusts.csv`` (see ``gusts.py``)
   value           threshold: the number, in the unit of the quantity. stale: k (periods of silence).
                   flatline: only equal values above this count (empty: any). spike, neighbour: k, in
                   robust standard deviations. gap: the share of missing values (0.25 = a quarter).
@@ -39,6 +42,11 @@ One row per rule:
                   about the source
   max_age         a value older than this says nothing about now. stale: the least time of silence
   min_coverage    threshold on a mean: share of the hours that must have a value
+  against         threshold on readings, "variable:times": a value of more than so many times that variable of the same
+                  station at the same time is a fault and is passed over, and so is one that has nothing beside it.
+                  A gust of 120 km/h in a mean wind of 15 is no gust
+  clear           threshold: how long the values must stay below before the alert ends; empty: its period, at least
+                  half an hour
   hysteresis      an alert ends only below value - hysteresis: "5%" or a number in the unit; empty: 5%
   near            neighbour: how far the neighbours may be ("25km")
   least           spike, jump, neighbour: the smallest jump or difference that counts, in the quantity's unit
@@ -72,7 +80,8 @@ TABLE = Path(__file__).with_name("rules.csv")
 log = logging.getLogger("soca_fm.rules")
 COLUMNS = (
     "code", "class", "kind", "level", "quantity", "official_only", "sources", "statistic", "period", "value",
-    "value_from", "persist", "hold", "together", "max_age", "min_coverage", "hysteresis", "near", "least", "later", "label_en", "label_sl",
+    "value_from", "persist", "hold", "together", "max_age", "min_coverage", "hysteresis", "near", "least", "later", "variable", "against", "clear",
+    "label_en", "label_sl",
     "basis", "basis_url", "note",
 )  # fmt: skip
 CLASSES = ("system", "data", "values", "hazard")
@@ -94,8 +103,9 @@ PERIODS = {"": None, "1h": dt.timedelta(hours=1), "8h": dt.timedelta(hours=8), "
 DEFAULT_HYSTERESIS = "5%"
 _SPAN = re.compile(r"^(\d+(?:\.\d+)?)(min|h|d)$")
 _UNIT = {"min": dt.timedelta(minutes=1), "h": dt.timedelta(hours=1), "d": dt.timedelta(days=1)}
-_FROM = re.compile(r"^(constant|series_meta:\w+\.\d+|entity_attr:\w+)$")
+_FROM = re.compile(r"^(constant|series_meta:\w+\.\d+|entity_attr:\w+|gusts:(area|own)\.(warning|alarm))$")
 _AMOUNT = re.compile(r"^\d+(\.\d+)?%?$")
+_AGAINST = re.compile(r"^(\w+):(\d+(?:\.\d+)?)$")
 _KM = re.compile(r"^(\d+(?:\.\d+)?)km$")
 
 
@@ -136,6 +146,9 @@ class Rule:
     near_km: float | None = None
     least: float | None = None
     later: int = 0
+    variable: str = ""
+    against: tuple[str, float] | None = None  # the variable beside it, and how many times it a value may be
+    clear: dt.timedelta | None = None
     rule_id: int | None = None
 
     @property
@@ -160,7 +173,8 @@ class Rule:
         return value - (abs(value) * float(h[:-1]) / 100 if h.endswith("%") else float(h))
 
     def selector(self) -> dict[str, Any]:
-        return {"quantity": list(self.quantities), "official_only": self.official_only, "sources": list(self.sources)}
+        return {"quantity": list(self.quantities), "official_only": self.official_only, "sources": list(self.sources),
+                **({"variable": self.variable} if self.variable else {})}  # fmt: skip
 
     def params(self) -> dict[str, Any]:
         return {
@@ -179,6 +193,8 @@ class Rule:
             **({"near_km": self.near_km} if self.near_km is not None else {}),
             **({"least": self.least} if self.least is not None else {}),
             **({"later": self.later} if self.later else {}),
+            **({"against": f"{self.against[0]}:{self.against[1]:g}"} if self.against else {}),
+            **({"clear": _written(self.clear)} if self.clear else {}),
         }
 
 
@@ -224,6 +240,10 @@ def _rule(r: dict[str, str]) -> Rule:
     )
     later = int(r["later"]) if r["later"] else 0
     need(later >= 0 and (kind == "jump" or not later), "later belongs to jumps, and is not negative")
+    against, clear = _AGAINST.match(r["against"]), span(r["clear"])
+    need(not r["against"] or against is not None, f"against {r['against']!r} (write variable:6)")
+    need(against is None or (kind == "threshold" and not r["period"]), "against belongs to thresholds on readings")
+    need(clear is None or kind == "threshold", "clear belongs to thresholds")
     if kind == "threshold":
         need(r["class"] == "hazard", "a threshold is a hazard rule")
         need(r["period"] in PERIODS, f"period {r['period']!r}")
@@ -291,6 +311,9 @@ def _rule(r: dict[str, str]) -> Rule:
         near_km=float(near.group(1)) if near else None,
         least=least,
         later=later,
+        variable=r["variable"],
+        against=(against[1], float(against[2])) if against else None,
+        clear=clear,
     )
 
 
@@ -392,5 +415,8 @@ def _loaded(
         near_km=par.get("near_km"),
         least=par.get("least"),
         later=int(par.get("later") or 0),
+        variable=sel.get("variable") or "",
+        against=(beside[1], float(beside[2])) if (beside := _AGAINST.match(par.get("against") or "")) else None,
+        clear=span(par.get("clear") or ""),
         rule_id=rule_id,
     )

@@ -2305,6 +2305,7 @@
     "air": "air pollution",
     "radiation": "radiation",
     "temperature": "temperature",
+    "wind": "measured wind gusts",
     "other": "other hazard",
     "silent": "no measurements",
     "gap": "many values missing",
@@ -2317,6 +2318,7 @@
   },
   "alertDetail": {
     "threshold": "{{value}}, threshold {{threshold}}",
+    "gust": "gusts up to {{value}}, project's own limit {{threshold}}, since {{from}}",
     "silent": "no measurement for {{duration}}",
     "gap": "{{share}}% of the values of the last day missing",
     "flatline": "the value stays at {{value}}",
@@ -2994,6 +2996,7 @@
     "none": "No cut is known of now."
   },
   "board": {
+    "gusts": "gusts up to {{value}}",
     "load": {
       "title": "112 interventions in 24 hours per 1,000 inhabitants, from 3 on",
       "count_one": "{{n}} intervention",
