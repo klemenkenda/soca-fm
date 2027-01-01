@@ -71,6 +71,14 @@ def test_the_scheduled_command_and_spec():
     assert all(s.keep == "last" for s in A.Live.feeds.values())
 
 
+def test_the_weather_is_asked_for_soon_after_each_new_file():
+    spec, at = A.Live.feeds["meteo"], lambda text: pd.Timestamp(f"2026-12-19 {text}", tz="UTC").timestamp()
+    assert spec.due(at("10:08:01")) == at("10:18") and spec.due(at("10:08:00")) == at("10:18")
+    assert spec.due(at("10:17:59")) == at("10:18")                     # a poll that came late does not move the next
+    assert spec.due(at("10:21:30")) == at("10:28")
+    assert A.Live.feeds["hydro"].due(at("10:12:20")) == at("10:42:20")  # the others: half an hour after the last
+
+
 def test_names_on_disk_stay_and_every_request_waits_its_turn(raw, caplog):
     days = {n.split(".")[0] for n in LISTED if re.fullmatch(r"[a-z_]+_\d{8}\.parquet", n)}
     assert days and {n.rsplit("_", 1)[0] for n in days} == set(A.FEEDS) - {"aq_latest", "wells"}   # new since (D-117, D-118)
@@ -104,7 +112,9 @@ def test_a_restart_does_not_ask_arso_again_before_a_feed_is_due(raw, monkeypatch
     assert one_round() == ["aq_latest", "aq", "aq_daily", "meteo", "hydro", "wells"]   # aq once at the start: what was missed
     clock["t"] += pd.Timedelta(minutes=5)
     assert one_round() == []                                   # a new process five minutes later: nothing is due
-    clock["t"] += pd.Timedelta(minutes=26)
+    clock["t"] += pd.Timedelta(minutes=3)
+    assert one_round() == ["meteo"]                            # 10:38: the weather, every ten minutes
+    clock["t"] += pd.Timedelta(minutes=23)
     assert one_round() == ["meteo", "hydro", "wells"]                   # the 30-minute feeds; air quality waits an hour
 
 
