@@ -63,12 +63,25 @@ class FeedSpec:
     time: str = "feed"  # where timestamps come from: "feed" or "fetch" (our clock)
     raw_every: int = 0  # keep the raw answer of every n-th poll (0: never, 1: always)
     parsed: bool = True  # False: only the raw answer is kept
+    at: dt.timedelta | None = (
+        None  # asked so long after every full ``every`` of the clock; None: ``every`` after the last
+    )
 
     def __post_init__(self):
         if self.keep not in ("last", "first"):
             raise ValueError(f"keep must be 'last' or 'first', not {self.keep!r}")
         if self.time not in ("feed", "fetch"):
             raise ValueError(f"time must be 'feed' or 'fetch', not {self.time!r}")
+        if self.at is not None and not dt.timedelta(0) <= self.at < self.every:
+            raise ValueError(f"at must lie within every, not {self.at}")
+
+    def due(self, last: float) -> float:
+        """When the feed is asked next, after a poll at ``last`` (seconds since 1970)."""
+        every = self.every.total_seconds()
+        if self.at is None:
+            return last + every
+        at = self.at.total_seconds()
+        return ((last - at) // every + 1) * every + at
 
 
 def _read(path: Path) -> pd.DataFrame:
@@ -213,7 +226,7 @@ class Poller:
             last, now = state["feeds"].get(feed, {}).get("last"), time.time()
             if not due_only or last is None or now < last:
                 return 0.0
-            return max(0.0, self.feeds[feed].every.total_seconds() - (now - last))
+            return max(0.0, self.feeds[feed].due(last) - now)
 
         def early(feed: str) -> float:  # how long before its time it may be asked; after a failure not at all
             failed = state["feeds"].get(feed, {}).get("failed")
@@ -296,6 +309,6 @@ class Poller:
         now, nxt = time.time(), None
         for f in feeds:
             last = state["feeds"].get(f, {}).get("last")
-            due = (last or 0) + self.feeds[f].every.total_seconds()
+            due = self.feeds[f].due(last or 0)
             nxt = due if nxt is None else min(nxt, due)
         return min(self.tick, max(1.0, (nxt or now) - now))
