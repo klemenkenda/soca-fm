@@ -247,6 +247,56 @@ def parse_data(obj: dict, dataset: str) -> pd.DataFrame:
     return df[["series_id", "timestamp", "value"]]
 
 
+NO_GUST = 999.0  # m/s: what the half-hourly archive has for a gust that was not measured
+MEAN_LIMIT = 60.0  # m/s: no mean wind of ten minutes or half an hour here comes near it
+# Times in which nobody can tell the right gusts of a station from the wrong ones: (station, from, to, why), in UTC and with
+# both ends. Only the gusts; the mean wind shows nothing odd. To undo one: take its line out and take the mark
+# "invalid" from the gusts of that time in the files (``quality_flag``) and in the store (``loader.set_flags``).
+BAD_GUSTS = [
+    ("1859", "2018-05-05 17:30", "2018-05-05 22:00", "Ptuj (Terme): up to 48.9 m/s with a mean wind of 0.3 m/s or less"),
+    ("1859", "2019-05-19 00:00", "2019-09-25 23:59", "Ptuj (Terme): up to 50 m/s in calm air, to the end of the series"),
+    ("2299", "2016-04-25 00:00", "2016-05-15 23:59", "Lendava - Terme: up to 37.1 m/s with a mean wind of 3 m/s"),
+    ("1836", "2015-08-18 00:00", "2015-09-03 23:59", "Maribor - Tabor: up to 27 m/s with a mean wind of 0.3 m/s"),
+]
+# Times in which the wind sensor was dead: gust and mean are exactly 0 all the time. Only these zeros; undone the same way.
+DEAD_WIND = [
+    ("2299", "2016-05-15 10:30", "2016-05-26 08:00", "Lendava - Terme: 0 for eleven days, then no values until 15 June"),
+]
+
+
+def mark_wind(df: pd.DataFrame) -> pd.DataFrame:
+    """Half-hourly gusts that are no measurement, marked ``invalid``: 999, and those of ``BAD_GUSTS``, and
+    the zeros of ``DEAD_WIND``, the mean too. The mean wind beside
+    a 999 is marked only where it is spoilt: above ``MEAN_LIMIT``, or three times the nearest mean within an hour
+    that has no 999 beside it (ten minutes in which one reading of many was 999 can have a mean of 14)."""
+    parts = df["series_id"].str.extract(r"^arso:meteo:halfhourly:([^:]+):(veter_max_hitrost|veter_hitrost)$")
+    station, gust, mean = parts[0], parts[1].eq("veter_max_hitrost"), parts[1].eq("veter_hitrost")
+    value, ts = pd.to_numeric(df["value"], errors="coerce"), pd.to_datetime(df["timestamp"], utc=True)
+    none = gust & value.eq(NO_GUST)
+    wrong = none.copy()
+    for sid, a, b, _ in BAD_GUSTS:
+        wrong |= gust & station.eq(sid) & value.notna() & ts.between(pd.Timestamp(a, tz="UTC"), pd.Timestamp(b, tz="UTC"))
+    for sid, a, b, _ in DEAD_WIND:
+        dead = (gust | mean) & station.eq(sid) & value.eq(0)
+        wrong |= dead & ts.between(pd.Timestamp(a, tz="UTC"), pd.Timestamp(b, tz="UTC"))
+    for sid in station[none].unique():
+        here = pd.DataFrame({"ts": ts, "value": value, "row": range(len(df))})[mean & station.eq(sid) & value.notna()]
+        beside = here["ts"].isin(ts[none & station.eq(sid)])
+        near = pd.merge_asof(
+            here[beside].sort_values("ts"),
+            here[~beside].sort_values("ts")[["ts", "value"]].rename(columns={"value": "near"}),
+            on="ts",
+            direction="nearest",
+            tolerance=pd.Timedelta("1h"),
+        )
+        spoilt = near["value"].gt(MEAN_LIMIT) | near["value"].gt(3 * near["near"].clip(lower=1.0))
+        wrong.iloc[near.loc[spoilt, "row"].to_numpy(dtype=int)] = True
+    if not wrong.any():
+        return df
+    flags = df["quality_flag"] if "quality_flag" in df else pd.Series(None, index=df.index, dtype=object)
+    return df.assign(quality_flag=flags.astype(object).mask(wrong, "invalid"))
+
+
 class Pacer:
     """Serialises requests, sleeps `pause` s after each response, and waits out outages:
     after OUTAGE_AFTER consecutive failures every worker pauses OUTAGE_PAUSE_MIN minutes,
@@ -738,6 +788,8 @@ def _run(product: str, opts: Options) -> list[str] | None:
             df = pd.concat(parts) if parts else pd.DataFrame()
             if not have.empty and not df.empty:
                 df = pd.concat([have, df]).drop_duplicates(["series_id", "timestamp"], keep="last")
+            if not df.empty:
+                df = mark_wind(df.reset_index(drop=True))
             if got is not None and (more := set(df["timestamp"].dt.year) - set(years)):
                 log.warning("station %s has values in years not asked for: %s", sid, sorted(more))
             reqs = pending_requests()  # the same requests belong to every year of the block
