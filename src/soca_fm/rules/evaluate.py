@@ -25,6 +25,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from . import gusts
 from .table import PERIODS, Rule, span
 
 HOUR = pd.Timedelta(hours=1)
@@ -45,6 +46,7 @@ class Series:
     key: str
     source: str
     quantity: str
+    variable: str = ""
     quantity_name: str = ""
     unit: str | None = None
     quantity_unit: str | None = None
@@ -195,6 +197,8 @@ def threshold_of(rule: Rule, series: Series) -> float | None:
             name, _, i = name.partition(".")
             v = series.meta[name][int(i)]
             v = v["value"] if isinstance(v, dict) else v
+        elif kind == "gusts":
+            v = gusts.limit(series.key, *name.split("."))
         else:
             v = series.attrs[name]
         v = float(v)
@@ -215,6 +219,8 @@ def name_of(rule: Rule, series: Series) -> str | None:
 def applies(rule: Rule, series: Series) -> bool:
     """Whether the rule's selection names this series (not yet whether it may raise an alert)."""
     if "*" not in rule.quantities and series.quantity not in rule.quantities:
+        return False
+    if rule.variable and series.variable != rule.variable:
         return False
     return not rule.sources or series.source in rule.sources
 
@@ -256,6 +262,13 @@ def clean(df: pd.DataFrame, series: Series, now: pd.Timestamp, ahead: pd.Timedel
     return df.drop_duplicates("ts", keep="last").sort_values("ts")
 
 
+def supported(df: pd.DataFrame, beside: pd.DataFrame, times: float) -> pd.DataFrame:
+    """The values that are at most ``times`` the value of ``beside`` at the same moment. One with nothing beside it
+    cannot be checked and is left out as well."""
+    both = df.merge(beside.drop_duplicates("ts", keep="last"), on="ts", how="inner", suffixes=("", "_beside"))
+    return both.loc[both["value"] <= times * both["value_beside"], ["ts", "value"]].reset_index(drop=True)
+
+
 def window(rule: Rule) -> pd.Timedelta:
     """How far back the values of a series are needed to judge the rule."""
     if rule.kind == "flatline":
@@ -267,8 +280,8 @@ def window(rule: Rule) -> pd.Timedelta:
         return _span(rule.period) + JUMP_BACK
     assert rule.max_age is not None
     period = PERIODS[rule.period]
-    if period is None:
-        return pd.Timedelta(rule.max_age)
+    if period is None:  # with a time to stay below: as far back as that began
+        return pd.Timedelta(rule.max_age) + pd.Timedelta(rule.clear or 0)
     return pd.Timedelta(period) * (rule.persist + 1) + (
         DAILY_MAX_AGE if rule.period == "1d" else pd.Timedelta(rule.max_age)
     )
@@ -296,7 +309,7 @@ def threshold(
     daily = h == "max" or (h == "direct" and rule.period == "1d")
     s = Samples(
         fresh_for=DAILY_MAX_AGE if daily else pd.Timedelta(rule.max_age),
-        clear_after=max(pd.Timedelta(period) if period else MIN_CLEAR, MIN_CLEAR),
+        clear_after=pd.Timedelta(rule.clear) if rule.clear else max(pd.Timedelta(period or MIN_CLEAR), MIN_CLEAR),
         evidence={"threshold": value, "how": h, "period": rule.period or "reading", "persist": rule.persist},
     )
     df = clean(df, series, now, ahead)

@@ -20,7 +20,7 @@ import {
   type MapSite,
 } from '../api/queries';
 import { AlertIcon } from '../components/alerts/AlertIcon';
-import { detailOf, glyphOf, shapeOf } from '../components/alerts/kinds';
+import { detailOf, glyphOf, measuredIn, shapeOf } from '../components/alerts/kinds';
 import { Attribution } from '../components/Attribution';
 import { eventColour, quakeColour } from '../colours';
 import { Glyph } from '../components/board/Glyph';
@@ -387,8 +387,7 @@ function AlertDetail({ alert: a, live }: { alert: Alert; live: Live }) {
   const quantities = useQuantities(lang);
   const series = useSeries(a.series_id ?? 0, a.series_id != null);
   const at = a.lon != null && a.lat != null ? { lon: a.lon, lat: a.lat } : null;
-  const unit = formatUnit(a.unit);
-  const measured = (v: number) => `${formatNumber(v, lang, 3)}${unit ? ` ${unit}` : ''}`;
+  const measured = measuredIn(a, lang);
   const name = a.quantity ? (quantities.data?.get(a.quantity)?.name ?? plainCode(a.quantity)) : '';
   return (
     <>

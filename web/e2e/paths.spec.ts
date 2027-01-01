@@ -1543,6 +1543,41 @@ test('an accident that its source has closed is not on the board, but still amon
   await expect(page.getByText('ended', { exact: true })).toBeVisible();
 });
 
+test('a measured gust above its limit is on the first page, on the board and among the situation, in km/h', async ({ page }) => {
+  const table = board(answers(OPERATOR));
+  const gust = {
+    ...ALERT,
+    alert_id: 11,
+    level: 'alarm',
+    rule: 'gust_area_alarm',
+    quantity: 'wind_speed',
+    unit: 'm/s',
+    last_value: 9,
+    threshold: 25,
+    peak_value: 30,
+    place: 'Example',
+    title: "Example: Wind gust above the project's own limit for a very strong gust in this area",
+    lon: 15.1,
+    lat: 46.3,
+  };
+  const alerts = table['GET /api/v1/alerts']!.body as { items: object[] };
+  table['GET /api/v1/alerts'] = { body: { ...alerts, items: [...alerts.items, gust] } };
+  await serveApi(page, table);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: gust.title })).toBeVisible();
+  await expect(page.getByText("gusts up to 108 km/h, project's own limit 90 km/h")).toBeVisible();
+  const mark = page.locator('svg[role="img"] g[data-alert=alarm]');
+  await expect(mark).toHaveCount(1);
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/gust-now.png' });
+  await page.goto('/board');
+  await expect(page.getByRole('main').getByText('gusts up to 108 km/h')).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/gust-board.png' });
+  await page.goto('/situation?alert=11');
+  await expect(page.getByRole('heading', { name: gust.title })).toBeVisible();
+  await expect(page.getByText('108 km/h').first()).toBeVisible();
+});
+
 test('from the board to the data: a warning, an event, a risk; radiation comes before all', async ({ page }) => {
   const table = board(answers(OPERATOR));
   const dose = {

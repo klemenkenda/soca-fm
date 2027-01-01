@@ -4,6 +4,8 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { alertSvg, levelClass } from '../alerts/AlertIcon';
+import type { Glyph } from '../alerts/kinds';
 import { useGo } from '../Link';
 import type { MapBase } from '../../api/queries';
 import { BOX, HEIGHT, inBox, pathOf, project, WIDTH } from './geo';
@@ -21,6 +23,8 @@ export interface Station {
   bar?: number;
   /** a sign on a disc instead of a dot: lines on a grid of 24 */
   glyph?: string;
+  /** an open alert: drawn with the icon that it has in the lists */
+  alert?: { glyph: Glyph; level: string };
   /** the radius of this dot, where it says something (an earthquake) */
   r?: number;
 }
@@ -28,6 +32,8 @@ export interface Station {
 /** The tallest bar, in map units (the map is 1000 wide). */
 export const BAR_MAX = 64;
 const BAR_W = 15;
+/** The size of the icon of an alert, in map units. */
+const ALERT = 36;
 
 export interface Cell {
   lon: number;
@@ -95,7 +101,14 @@ export function SloveniaMap({ base, stations = [], cells = [], cellDeg = 0.05, l
                 onClick={() => s.href && navigate(s.href)}
               >
                 <circle cx={x} cy={y} r={Math.max(14, s.r ?? 0)} className={css.hit} />
-                {s.glyph ? (
+                {s.alert ? (
+                  <g
+                    className={levelClass(s.alert.level)}
+                    data-alert={s.alert.level}
+                    transform={`translate(${x - ALERT / 2} ${y - ALERT / 2})`}
+                    dangerouslySetInnerHTML={{ __html: alertSvg('hazard', s.alert.glyph, ALERT) }}
+                  />
+                ) : s.glyph ? (
                   <>
                     <circle cx={x} cy={y} r={14} fill={s.colour} />
                     <path className={css.sign} transform={`translate(${x - 9.6} ${y - 9.6}) scale(.8)`} d={s.glyph} />

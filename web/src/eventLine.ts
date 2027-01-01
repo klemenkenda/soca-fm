@@ -142,9 +142,11 @@ function moreOf(e: EventItem, { t, lang, now }: Reader): string[] {
   } else if (e.type === 'traffic_accident') {
     if (e.severity) out.push(t(`eventLine.accident.${e.severity}`));
   } else if (e.type === 'threshold_exceedance') {
+    const gust = a.quantity === 'wind_speed' && a.unit === 'm/s'; // said in km/h, as the alert
     const unit = text(a.unit) && ` ${text(a.unit)}`;
-    if (e.magnitude != null) out.push(t('eventLine.peak', { v: `${n(e.magnitude, 2)}${unit}` }));
-    if (typeof a.threshold === 'number') out.push(t('eventLine.threshold', { v: `${n(a.threshold, 2)}${unit}` }));
+    const say = (v: number) => (gust ? `${n(v * 3.6, 0)} km/h` : `${n(v, 2)}${unit}`);
+    if (e.magnitude != null) out.push(t('eventLine.peak', { v: say(e.magnitude) }));
+    if (typeof a.threshold === 'number') out.push(t('eventLine.threshold', { v: say(a.threshold) }));
   } else if (LASTING.test(e.type) && !root('power_cut')) {
     if (e.severity) out.push(t(`eventLine.road.${e.severity}`));
     const said = lang === 'sl' ? text(a.text_sl) : text(a.text_en) || text(a.detail) || text(a.text_sl);

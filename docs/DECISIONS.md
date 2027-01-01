@@ -4078,3 +4078,20 @@ The battery alone pays back soonest; every kW of panels adds to what is left and
 **Consequences.** Migration 0046 adds triggers that keep `org_place` right for such stations. The board tells a gauge that sent something in the last 30 days, so without a new file the three leave it at the end of January 2027; among the sensors they stay for two years, as an archive.
 
 **Open.** Licence, positions and zero points; an official way to read new values.
+
+## D-240: Alerts for measured wind gusts, with limits of the project's own (2027-01-02)
+
+**Context.** ARSO warns of wind by region and a day ahead, and publishes no limits for it by region. Gusts were measured and shown, but no alert said that one was strong. Limits of other services: Hungary warns at 70, 90 and 110 km/h, Austria's yellow begins above 70, Germany calls gusts from 90 severe.
+
+**Decision.**
+
+- **Limits, warning and alarm, in km/h.** Inland below 900 m 70 and 90. South-west and coast below 900 m 80 and 100. Podnanos 100 and 130. From 900 m up the station's own: what it reached on about 2 days a year and about once in 2 years since December 2016, never below the limits inland. Kanin has no history and no limit. The numbers stand in `rules/gusts.csv`, one row for each station. Every text says that they are the project's own and not ARSO's.
+- **Only ARSO's live stations, only the gust.** Gusts and the mean wind are one quantity, so a rule can now name the `variable`.
+- **A false value opens nothing.** A gust counts when it is at most six times the mean wind of the same reading (`against`); without a mean it cannot be checked and does not count. 34.1 m/s at Portorož - letališče is a value that the station sends in error, also in calm air.
+- **An alert ends after three hours** below 90 % of the limit (`clear`). Gusts come and go: with half an hour the same storm would open many.
+- **km/h on the pages and in messages**, m/s in the data and the API.
+
+**What the past says.** Replay of set and guard over ten years of ARSO's archive at 55 of the 57 stations, one value each half hour as the live feed comes: about 88 warnings and 9 alarms a year over all stations; at most 9 warnings and 3 alarms at once; the windiest day (26 March 2026) had warnings at 15 stations. Most often Podnanos (12 warnings a year), Trojane (11) and Bovec (7).
+
+**Price.** The guard was checked on values that were looked at one by one: of 76 false ones at these stations none passes, and of 21 real ones none is lost. The false ones were mostly found by the same ratio, so this does not prove it. 57 more at these stations could not be judged, most of them at Rudno polje; the guard stops them all, and some may have been gusts of thunderstorms. The live feed gives the strongest gust of ten minutes only once in half an hour, so a short one can be missed: with every ten minutes there would be about 126 warnings and 16 alarms a year.
+
