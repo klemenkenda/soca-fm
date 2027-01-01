@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2027-01-02: Measured gusts on the boards of the portals (code, D-240)
+
+- The board of a municipality's portal lists the open alerts for measured gusts at the side: place, strongest gust in km/h, limit and since when, the municipality's own first, at most three. On the map the station has the icon of the alert, also beside the municipality when the neighbours are shown. Without such an alert nothing changes.
+- While there is one, other lists at the side are a line or two shorter, and the weather that is told is that of the station with the gust. The first page of a portal lists such alerts already.
+- To deploy: pull, build the web. No migration, no restart.
+
 ## 2027-01-02: ARSO's live weather is read every ten minutes (code, D-240)
 
 - The file of the live weather has the newest values only and is made anew every ten minutes. It was read every half hour, so two of three gusts were lost. Now it is read every ten minutes, 8 minutes after the time of the values, where it was about 12. It is the same small file, asked for with `If-None-Match` through the shared gate: 96 requests a day more, of at most 1,500. Rivers, wells and air stay at their times. After a refusal it stops as before.

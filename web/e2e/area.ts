@@ -1,5 +1,5 @@
 // A made-up municipality with its border and measuring places, to look at its board. Every name and every number is invented.
-import { officialWarning, org, type Answer } from './api';
+import { ALERT, officialWarning, org, type Answer } from './api';
 
 type P = [number, number];
 const [CX, CY] = [14.7, 45.8];
@@ -113,6 +113,10 @@ export function area(table: Record<string, Answer>, calm = false): Record<string
       return { items, next: null, attribution: [] };
     },
   };
+  // a gust above the limit at the weather station, which stands on the map already; the wind is calmer now
+  const windy = stations.find((s) => s.name === 'Travnik')!;
+  const gust = { ...ALERT, alert_id: 77, level: 'warning', rule: 'gust_area_warning', quantity: 'wind_speed', unit: 'm/s', entity_id: windy.entity_id, place: windy.name, lon: windy.lon, lat: windy.lat, title: "Travnik: Wind gust above the project's own limit for a strong gust in this area", last_value: 11, peak_value: 25.5, threshold: 70 / 3.6, opened_at: iso(-1.2) };
+  table['GET /api/v1/alerts'] = { body: { items: calm ? [] : [gust], next: null, attribution: [] } };
   if (!calm) table['official warnings'] = { body: { type: 'FeatureCollection', attribution: [], features: [officialWarning(91, 'warning_wind', 2, 20, 44)] } };
   return table;
 }
