@@ -2399,6 +2399,7 @@
     "air": "onesnažen zrak",
     "radiation": "sevanje",
     "temperature": "temperatura",
+    "wind": "izmerjeni sunki vetra",
     "other": "druga nevarnost",
     "silent": "ni meritev",
     "gap": "manjka veliko vrednosti",
@@ -2411,6 +2412,7 @@
   },
   "alertDetail": {
     "threshold": "{{value}}, prag {{threshold}}",
+    "gust": "sunki do {{value}}, lastna meja projekta {{threshold}}, od {{from}}",
     "silent": "brez meritev: {{duration}}",
     "gap": "manjka {{share}} % vrednosti zadnjega dne",
     "flatline": "vrednost ostaja {{value}}",
@@ -3104,6 +3106,7 @@
     "none": "Zdaj ni znanega izklopa."
   },
   "board": {
+    "gusts": "sunki do {{value}}",
     "load": {
       "title": "Posredovanja 112 v 24 urah na 1000 prebivalcev, od 3 naprej",
       "count_one": "{{n}} posredovanje",

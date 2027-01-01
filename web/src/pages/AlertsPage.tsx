@@ -24,11 +24,11 @@ import { AlertKey } from '../components/alerts/AlertKey';
 import { Expected } from '../components/alerts/Expected';
 import { OfficialList } from '../components/alerts/OfficialWarnings';
 import { Incidents } from '../components/alerts/Incidents';
-import { detailOf, glyphOf, lastMeasurement, shapeOf, textOfAlert, titleOfAlert } from '../components/alerts/kinds';
+import { detailOf, glyphOf, lastMeasurement, measuredIn, shapeOf, textOfAlert, titleOfAlert } from '../components/alerts/kinds';
 import { alertsOf, measurementName, placeAsAlert, placeDetail, placeTitle, sourceAsAlert, sourceDetail, sourceTitle, unseen } from '../components/alerts/missing';
 import { Attribution } from '../components/Attribution';
 import { Failed, Loading } from '../components/states';
-import { formatInstant, formatNumber, formatUnit, plainCode } from '../format';
+import { formatInstant, formatNumber, plainCode } from '../format';
 import { useNow } from '../hooks';
 import css from './AlertsPage.module.css';
 import page from './page.module.css';
@@ -453,9 +453,8 @@ export function AlertRow({
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const unit = formatUnit(a.unit);
-  const value = (v: number | null | undefined) =>
-    v == null ? '' : `${formatNumber(v, lang, 3)}${unit ? ` ${unit}` : ''}`;
+  const said = measuredIn(a, lang);
+  const value = (v: number | null | undefined) => (v == null ? '' : said(v));
   const last = lastMeasurement(a);
   const status = a.state === 'closed' ? 'closed' : a.acknowledged_at ? 'acknowledged' : 'open';
   return (

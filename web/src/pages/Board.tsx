@@ -13,7 +13,7 @@ import { useMapRoads, useMe, useReady, type Alert } from '../api/queries';
 import { LoadKey } from '../components/board/LoadKey';
 import { ClockFace } from '../components/board/ClockFace';
 import { AlertIcon } from '../components/alerts/AlertIcon';
-import { glyphOf, shapeOf } from '../components/alerts/kinds';
+import { glyphOf, measuredIn, shapeOf } from '../components/alerts/kinds';
 import css from '../components/board/board.module.css';
 import { DemoButton } from '../components/board/demo/DemoButton';
 import { Glyph } from '../components/board/Glyph';
@@ -94,10 +94,11 @@ export function BoardPicture({ data, line = null, clock, linked = false }: { dat
 
   const valueOf = useMemo(
     () => (a: Alert) => {
+      if (glyphOf(a) === 'wind' && a.peak_value != null) return t('board.gusts', { value: measuredIn(a, lang)(a.peak_value) });
       const v = a.last_value;
       return v != null ? `${formatNumber(v, lang, v < 100 ? 1 : 0)} ${formatUnit(a.unit)}`.trim() : '';
     },
-    [lang],
+    [lang, t],
   );
   const urgent = alerts.filter((a) => a.urgent).map((a) => a.alert);
   const placed = useMemo(

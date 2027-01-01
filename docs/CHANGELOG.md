@@ -4,6 +4,21 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2027-01-02: Alerts for measured wind gusts (code, D-240)
+
+- A gust measured at one of ARSO's live stations opens an alert when it passes a limit of the project: inland below 900 m from 70 km/h (warning) and 90 (alarm), in the south-west and on the coast 80 and 100, at Podnanos 100 and 130, and from 900 m up a limit of the station's own, reached on about 2 days a year and about once in 2 years. They are not ARSO's limits, and the alert says so. All numbers stand in `rules/gusts.csv`.
+- A single false value opens nothing: a gust of more than six times the mean wind of the same reading is passed over, and so is exactly 34.1 m/s at Portorož - letališče. An alert ends when the gusts have stayed below 90 % of the limit for three hours.
+- "Slovenia now" lists these alerts and marks their places on its map, on every layer; its list now has alarms first. The situation board, the map, the alerts, mails and CAP messages say the gust in km/h. The boards of the portals follow.
+- Three new columns in `rules.csv`: `variable`, `against`, `clear`.
+- To deploy: pull, `python -m soca_fm.rules sync`, restart the jobs `rules`, `notify` and `api`, build the web. No migration. Gusts of the last five hours that passed a limit open at the first pass.
+
+## 2027-01-02: Gusts of 999 m/s and false gusts of three stations are marked (code)
+
+- ARSO's half-hourly archive has a gust of 999 m/s where there was none: 5,760 values at five stations (Kredarica, Lisca, Murska Sobota, Rudno polje, Ljubljana Bežigrad), 2019 to 2023. 2,498 mean winds of the same times contain it. They are now `invalid` in every table that is fetched, and a mean only where it is spoilt.
+- All gusts are marked for the times in which a station gave false ones: Ptuj (Terme) on 5 May 2018 and from 19 May 2019, Lendava - Terme 25 April to 15 May 2016, Maribor - Tabor 18 August to 3 September 2015. At Lendava - Terme the sensor was dead from 15 to 26 May 2016: the zeros of the gust and of the mean wind are marked. The lists with the reasons are `BAD_GUSTS` and `DEAD_WIND` in `arso_meteo.py`. No value is changed or dropped.
+- To deploy: pull, then `python -m soca_fm.store.gust_marks` (must say `to_mark` 15637, `days` 352, `files` 15). Then, not beside the backup, the check of the loader or the job of the means: `python -m soca_fm.store.gust_marks --apply` (must end with `written_by_loader` 0 and `left` 0) and `python -m soca_fm.store.stale --minutes 180 --rows 1000000000` (30 months). No restart.
+- Once more after the half-hourly files fetched on the other PC are loaded: they come from older code.
+
 ## 2026-12-31: Names of high-water levels no longer cover each other (code)
 
 - On the floods board of a portal, "The wave on its way", levels that lie close together had their names on top of each other. Levels too close for a name each now share one, at the highest of them: "first, second and third high-water level". Every level keeps its own line.

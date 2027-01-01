@@ -83,7 +83,8 @@ export function useNewest(layer: string) {
 /** A neighbour's station farther than this from the border says nothing about Slovenia. One of the bands of the map. */
 const BORDER_KM = 10;
 
-export function QuantityMap({ quantity: layer }: { quantity: string }) {
+/** `above`: marks that lie on top of the stations, as open alerts. */
+export function QuantityMap({ quantity: layer, above = [] }: { quantity: string; above?: Station[] }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const base = useMapBase();
@@ -134,7 +135,7 @@ export function QuantityMap({ quantity: layer }: { quantity: string }) {
 
   return (
     <>
-      <SloveniaMap base={base.data} stations={stations} label={t('overview.mapLabel', { layer: name })} />
+      <SloveniaMap base={base.data} stations={[...stations, ...above]} label={t('overview.mapLabel', { layer: name })} />
       <div className={css.mapFoot}>
         {fresh.length > 0 &&
           (barColour ? (

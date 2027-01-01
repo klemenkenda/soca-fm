@@ -16,6 +16,7 @@ import {
   useSources,
 } from '../api/queries';
 import { AlertList } from '../components/alerts/AlertList';
+import { detailOf, glyphOf, titleOfAlert } from '../components/alerts/kinds';
 import { OfficialWarnings } from '../components/alerts/OfficialWarnings';
 import { Expected } from '../components/alerts/Expected';
 import { Attribution, CreditsBelow } from '../components/Attribution';
@@ -141,6 +142,29 @@ export function Overview() {
   const road = useRoadWeather(isEvents);
   const signs: Station[] = road.points.map((p) => ({ key: p.id, lon: p.lon, lat: p.lat, colour: eventColour('weather_condition'), glyph: ROAD_GLYPHS[p.kind], tip: <span>{p.line}</span> }));
 
+  // measured gusts above their limit: on every layer, for they are what goes on now
+  const open = useAlerts(['hazard'], lang);
+  const gusts: Station[] = (open.data?.items ?? []).flatMap((a) =>
+    glyphOf(a) !== 'wind' || a.lon == null || a.lat == null
+      ? []
+      : {
+          key: -a.alert_id, // the other marks have ids of series and events
+          lon: a.lon,
+          lat: a.lat,
+          colour: '',
+          alert: { glyph: 'wind' as const, level: a.level },
+          href: `/situation?alert=${a.alert_id}`,
+          tip: (
+            <>
+              <b>{titleOfAlert(a, t)}</b>
+              <span>
+                {t(`chart.level.${a.level}`)}, {detailOf(a, t, lang, now)}
+              </span>
+            </>
+          ),
+        },
+  );
+
   // the last day by kind
   const dayGroups = useMemo(() => {
     const by = new Map<string, number>();
@@ -196,7 +220,7 @@ export function Overview() {
               <SloveniaMap
                 base={base.data}
                 cells={cells}
-                stations={[...shocks, ...signs]}
+                stations={[...shocks, ...signs, ...gusts]}
                 cellDeg={SQUARE}
                 label={t('overview.mapLabel', { layer: quantityName(layer) })}
               />
@@ -219,7 +243,7 @@ export function Overview() {
               </div>
             </>
           ) : (
-            <QuantityMap quantity={layer} />
+            <QuantityMap quantity={layer} above={gusts} />
           )}
         </section>
 
@@ -300,7 +324,8 @@ function AlertsCard() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const alerts = useAlerts(['hazard'], lang);
-  const items = alerts.data?.items ?? [];
+  // only the first few are shown: an alarm must be among them
+  const items = [...(alerts.data?.items ?? [])].sort((a, b) => Number(b.level === 'alarm') - Number(a.level === 'alarm'));
   const alarms = items.filter((a) => a.level === 'alarm').length;
   return (
     <section className={css.card} aria-labelledby="alerts-title">

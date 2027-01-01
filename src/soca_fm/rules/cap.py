@@ -21,12 +21,14 @@ from typing import Any
 from xml.etree import ElementTree as ET
 from zoneinfo import ZoneInfo
 
+from . import gusts
+
 NS = "urn:oasis:names:tc:emergency:cap:1.2"
 MEDIA_TYPE = "application/cap+xml"
 RADIUS_KM = 5
 LOCAL = ZoneInfo("Europe/Ljubljana")
 # CAP's categories by the setting of a quantity
-CATEGORY = {"dose_rate": "CBRNE", "discharge": "Met", "water_level": "Met"}
+CATEGORY = {"dose_rate": "CBRNE", "discharge": "Met", "water_level": "Met", "wind_speed": "Met"}
 LANGUAGES = {"sl": "sl-SI", "en": "en-US"}
 _IN = {"en": "{place}, municipality of {name}", "sl": "{place}, občina {name}"}
 _EVENT = {
@@ -69,6 +71,7 @@ def message(
     alert it rose from, if the caller may see it). ``texts``: per language, the headline and the description.
     ``outline``: ``store.queries.alerts.outline`` of the alert's place.
     """
+    a = gusts.in_words(a)
     sender = sender_of(site)
     closed = a["state"] == "closed" and a.get("closed_at") is not None
     lower = (a.get("evidence") or {}).get("escalated_from")

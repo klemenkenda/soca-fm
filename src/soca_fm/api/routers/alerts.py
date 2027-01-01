@@ -19,7 +19,7 @@ from soca_fm import auth
 from soca_fm.jobs import common as settings
 from soca_fm.registry import series_names
 from soca_fm.registry.road_names import slovenian
-from soca_fm.rules import cap, engine, notify
+from soca_fm.rules import cap, engine, gusts, notify
 from soca_fm.store.queries import alerts as queries
 
 from .. import cache, models
@@ -180,7 +180,7 @@ def areas(
         items = [
             {
                 "quantity": quantity,
-                "quantity_name": (group[0]["quantity_sl"] if lang == "sl" else None) or group[0]["quantity_en"],
+                "quantity_name": (named["quantity_sl"] if lang == "sl" else None) or named["quantity_en"],
                 "area_id": area_id,
                 "area": located[group[0]["entity_id"]][1] if area_id is not None else None,
                 "level": max((r["level"] for r in group), key=queries.LEVELS.index),
@@ -189,6 +189,7 @@ def areas(
                 "alerts": [_item(r, lang) for r in group],
             }
             for (quantity, area_id), group in groups.items()
+            for named in [gusts.in_words(group[0])]
         ]
         items.sort(
             key=lambda i: (-queries.LEVELS.index(i["level"]), -i["places"], i["quantity"] or "", i["area"] or "")

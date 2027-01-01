@@ -669,7 +669,7 @@ def _alert(row: dict[str, Any]) -> dict[str, Any]:
 
 @tool("Alerts and thresholds", Alerts)
 async def alerts(api: Api, args: Alerts) -> dict[str, Any]:
-    """Where a measured value passed a threshold (high water, dust in the air, wind), what forecasts expect to pass one, and
+    """Where a measured value passed a threshold (high water, dust in the air, wind gusts), what forecasts expect to pass one, and
     the thresholds of a series with who sets them. These are made by this system from the data. Official warnings of the
     authorities are not here: ask events for the type official_warning."""
     if args.view == "thresholds":
