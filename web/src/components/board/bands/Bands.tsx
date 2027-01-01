@@ -6,10 +6,10 @@ import { useTranslation } from 'react-i18next';
 
 import { useAlerts, useBoardEvents, useExpected, useMapBase, useMe, useOfficialWarnings, type Alert, type EventItem } from '../../../api/queries';
 import { tell, whereOf } from '../../../eventLine';
-import { formatNumber, formatSoon, formatUnit } from '../../../format';
+import { formatNumber, formatSoon } from '../../../format';
 import { placeName } from '../../../placeName';
 import { AlertIcon } from '../../alerts/AlertIcon';
-import { glyphOf, shapeOf, titleOfAlert } from '../../alerts/kinds';
+import { glyphOf, measuredIn, shapeOf, titleOfAlert } from '../../alerts/kinds';
 import { CutIcon } from '../../cuts/CutIcon';
 import { useCuts } from '../../cuts/useCuts';
 import { useReader } from '../../events/EventPhases';
@@ -66,8 +66,9 @@ function useSaid() {
 
   const number = (n: number) => formatNumber(n, lang);
   const more = (n: string) => t('bands.more', { n });
-  const amount = (a: Alert, v: number) => `${formatNumber(v, lang, v < 100 ? 1 : 0)} ${formatUnit(a.unit)}`.trim();
-  const value = (a: Alert) => (a.last_value == null ? '' : amount(a, a.last_value));
+  const amount = (a: Alert, v: number) => measuredIn(a, lang, v < 100 ? 1 : 0)(v);
+  // the wind drops between two gusts while the alert goes on: the strongest gust is what it is about
+  const value = (a: Alert) => (glyphOf(a) === 'wind' && a.peak_value != null ? t('board.gusts', { value: amount(a, a.peak_value) }) : a.last_value == null ? '' : amount(a, a.last_value));
   const placeOf = (a: Alert) => (a.place ? placeName(a.place, t) : titleOfAlert(a, t));
   const levelOf = (a: Alert) => (a.level === 'alarm' ? 3 : 2);
   const first = (list: EventItem[]) => list[0]!;

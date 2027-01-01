@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2027-01-02: Running bands on the first page (code)
+
+- "Slovenija zdaj" has two bands of running text at the lower edge of the window, as with stock prices. **Zdaj**: open alerts from measurements, ARSO's warnings in force, events. **Kmalu**: ARSO's warnings that have not begun and what our own forecasts expect to pass a limit, with its time and probability. Each item says in words whether it is official, measured or our forecast. The most serious come first. A click opens the place or the event.
+- The same events as on the situation board: no technical help, no help to ill people, power cuts only for those who may see them. One warning for many regions is one item, many of a kind are one item, and a band has 8 items at most and then how many more there are.
+- A band stands still when all of it has room, under the pointer, and while something in it has the focus. Where the system asks for less motion it changes item by item. New data do not send it back to its start. When nothing goes on it says so in one line.
+- The page ends above the bands and the button of the assistant stands higher, so nothing is covered. A phone has one band with the most serious of both.
+- To deploy: after #603, pull, build the web. No migration, no restart.
+
 ## 2027-01-02: Alerts for measured wind gusts (code, D-240)
 
 - A gust measured at one of ARSO's live stations opens an alert when it passes a limit of the project: inland below 900 m from 70 km/h (warning) and 90 (alarm), in the south-west and on the coast 80 and 100, at Podnanos 100 and 130, and from 900 m up a limit of the station's own, reached on about 2 days a year and about once in 2 years. They are not ARSO's limits, and the alert says so. All numbers stand in `rules/gusts.csv`.
