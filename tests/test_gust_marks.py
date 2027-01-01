@@ -58,6 +58,13 @@ def test_a_bad_time_takes_all_gusts_and_no_mean(station, a, b, why):
     assert "quality_flag" not in arso_meteo.mark_wind(df.assign(series_id=df["series_id"].str.replace(station, "00001")))
 
 
+def test_of_a_dead_sensor_only_the_zeros_of_that_time_are_marked():
+    times = ["2016-05-16 12:00", "2016-05-20 12:00", "2016-05-26 08:00", "2016-05-26 08:30"]
+    got = arso_meteo.mark_wind(table("2299", [0.0, 1.2, 0.0, 0.0], [0.0, 0.4, 0.0, 0.0], times))
+    assert got["quality_flag"].eq("invalid").tolist() == [True, False, True, False] * 2
+    assert "quality_flag" not in arso_meteo.mark_wind(table("00001", [0.0] * 4, [0.0] * 4, times))  # a calm elsewhere
+
+
 FILES = {
     "halfhourly_00001_2021": table("00001", [3.0, 999.0, 999.0, 3.1, 2.8, 3.0], [2.0, 999.0, 2.2, 2.1, 1.9, 2.0]),
     "halfhourly_1859_2019": table("1859", [44.0, 2.0], [1.0, 1.0], ["2019-06-01 10:00", "2019-06-02 10:00"]),

@@ -7,8 +7,8 @@ Times are local (CET) unless marked UTC.
 ## 2027-01-02: Gusts of 999 m/s and false gusts of three stations are marked (code)
 
 - ARSO's half-hourly archive has a gust of 999 m/s where there was none: 5,760 values at five stations (Kredarica, Lisca, Murska Sobota, Rudno polje, Ljubljana Bežigrad), 2019 to 2023. 2,498 mean winds of the same times contain it. They are now `invalid` in every table that is fetched, and a mean only where it is spoilt.
-- All gusts are marked for the times in which a station gave false ones: Ptuj (Terme) on 5 May 2018 and from 19 May 2019, Lendava - Terme 25 April to 15 May 2016, Maribor - Tabor 18 August to 3 September 2015. The list with the reasons is `BAD_GUSTS` in `arso_meteo.py`. No value is changed or dropped.
-- To deploy: pull, then `python -m soca_fm.store.gust_marks` (must say `to_mark` 14616, `days` 341, `files` 15). Then, not beside the backup, the check of the loader or the job of the means: `python -m soca_fm.store.gust_marks --apply` (must end with `written_by_loader` 0 and `left` 0) and `python -m soca_fm.store.stale --minutes 180 --rows 1000000000` (30 months). No restart.
+- All gusts are marked for the times in which a station gave false ones: Ptuj (Terme) on 5 May 2018 and from 19 May 2019, Lendava - Terme 25 April to 15 May 2016, Maribor - Tabor 18 August to 3 September 2015. At Lendava - Terme the sensor was dead from 15 to 26 May 2016: the zeros of the gust and of the mean wind are marked. The lists with the reasons are `BAD_GUSTS` and `DEAD_WIND` in `arso_meteo.py`. No value is changed or dropped.
+- To deploy: pull, then `python -m soca_fm.store.gust_marks` (must say `to_mark` 15637, `days` 352, `files` 15). Then, not beside the backup, the check of the loader or the job of the means: `python -m soca_fm.store.gust_marks --apply` (must end with `written_by_loader` 0 and `left` 0) and `python -m soca_fm.store.stale --minutes 180 --rows 1000000000` (30 months). No restart.
 - Once more after the half-hourly files fetched on the other PC are loaded: they come from older code.
 
 ## 2026-12-31: Names of high-water levels no longer cover each other (code)

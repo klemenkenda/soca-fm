@@ -258,10 +258,15 @@ BAD_GUSTS = [
     ("2299", "2016-04-25 00:00", "2016-05-15 23:59", "Lendava - Terme: up to 37.1 m/s with a mean wind of 3 m/s"),
     ("1836", "2015-08-18 00:00", "2015-09-03 23:59", "Maribor - Tabor: up to 27 m/s with a mean wind of 0.3 m/s"),
 ]
+# Times in which the wind sensor was dead: gust and mean are exactly 0 all the time. Only these zeros; undone the same way.
+DEAD_WIND = [
+    ("2299", "2016-05-15 10:30", "2016-05-26 08:00", "Lendava - Terme: 0 for eleven days, then no values until 15 June"),
+]
 
 
 def mark_wind(df: pd.DataFrame) -> pd.DataFrame:
-    """Half-hourly gusts that are no measurement, marked ``invalid``: 999, and those of ``BAD_GUSTS``. The mean wind beside
+    """Half-hourly gusts that are no measurement, marked ``invalid``: 999, and those of ``BAD_GUSTS``, and
+    the zeros of ``DEAD_WIND``, the mean too. The mean wind beside
     a 999 is marked only where it is spoilt: above ``MEAN_LIMIT``, or three times the nearest mean within an hour
     that has no 999 beside it (ten minutes in which one reading of many was 999 can have a mean of 14)."""
     parts = df["series_id"].str.extract(r"^arso:meteo:halfhourly:([^:]+):(veter_max_hitrost|veter_hitrost)$")
@@ -271,6 +276,9 @@ def mark_wind(df: pd.DataFrame) -> pd.DataFrame:
     wrong = none.copy()
     for sid, a, b, _ in BAD_GUSTS:
         wrong |= gust & station.eq(sid) & value.notna() & ts.between(pd.Timestamp(a, tz="UTC"), pd.Timestamp(b, tz="UTC"))
+    for sid, a, b, _ in DEAD_WIND:
+        dead = (gust | mean) & station.eq(sid) & value.eq(0)
+        wrong |= dead & ts.between(pd.Timestamp(a, tz="UTC"), pd.Timestamp(b, tz="UTC"))
     for sid in station[none].unique():
         here = pd.DataFrame({"ts": ts, "value": value, "row": range(len(df))})[mean & station.eq(sid) & value.notna()]
         beside = here["ts"].isin(ts[none & station.eq(sid)])

@@ -1,7 +1,7 @@
 """Wind of ARSO's half-hourly archive that was not measured, marked ``invalid`` in the store and in the files. For one time.
 
 The archive has a gust of 999 m/s where there was none, and at some stations a mean wind that contains it; at three
-stations the gusts of some weeks are false. ``arso_meteo.mark_wind`` marks them in every table that is fetched from now on.
+stations the gusts of some weeks are false, and one had a dead sensor. ``arso_meteo.mark_wind`` marks them in every table that is fetched from now on.
 This is for those that are there already; no value is changed and none goes, and ARSO is not asked.
 
     python -m soca_fm.store.gust_marks           what would be marked; writes nothing
