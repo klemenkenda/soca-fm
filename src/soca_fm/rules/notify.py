@@ -58,6 +58,7 @@ from soca_fm.registry import series_names
 from soca_fm.registry.road_names import slovenian
 from soca_fm.store import jobs
 
+from . import gusts
 from .table import CLASSES, LEVELS
 
 QUEUE = "notify"
@@ -231,6 +232,7 @@ def coming(a: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def title(a: dict[str, Any], lang: str) -> str:
+    a = gusts.in_words(a)
     # "Fuel price" leaves open of which fuel: there the name of the series stands for that of the quantity
     own = a.get("series_name") if a.get("quantity") in series_names.SAYS_LITTLE else None
     # the stored title is English; Slovenian is put together from the place, the quantity and the label
@@ -247,6 +249,7 @@ def title(a: dict[str, Any], lang: str) -> str:
 
 def render(a: dict[str, Any], what: str, lang: str, site: str = "") -> tuple[str, str]:
     """Subject and plain text of a message about alert ``a`` (a row of ``_ALERT``)."""
+    a = gusts.in_words(a)
     w = _WORDS[lang]
     subject = f"[SOCA-DT] {w['levels'][a['level']]}: {w['what'].get(what, '')}{title(a, lang)}"
     unit = f" {a['unit']}" if a.get("unit") else ""

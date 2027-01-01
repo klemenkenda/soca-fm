@@ -1,6 +1,6 @@
 import i18n from '../../i18n';
 import type { Alert } from '../../api/queries';
-import { textOfAlert, titleOfAlert } from './kinds';
+import { detailOf, glyphOf, measuredIn, textOfAlert, titleOfAlert } from './kinds';
 
 const alert = (more: object) => ({ class: 'values', rule: 'jump_power_source', quantity: null, title: 'x: 4 of 23 series jumped at once', text: 'So many.', ...more }) as Alert;
 
@@ -11,4 +11,12 @@ test('many series of a source that jumped at once are told in the language of th
   expect(textOfAlert(crowd, sl)).toMatch(/^Toliko naenkrat/);
   const one = alert({ subject: 'series:5', evidence: { from: 1, to: 9 }, title: 'Load', text: 'From 1 to 9' });
   expect([titleOfAlert(one, sl), textOfAlert(one, sl)]).toEqual(['Load', 'From 1 to 9']);
+});
+
+test('a gust is told by its strongest value, in km/h, with the limit of the project', () => {
+  const gust = { class: 'hazard', rule: 'gust_area_alarm', quantity: 'wind_speed', unit: 'm/s', state: 'open', opened_at: '2026-12-26T21:30:00Z', last_value: 8, peak_value: 30, threshold: 25, evidence: {} } as unknown as Alert;
+  expect(glyphOf(gust)).toBe('wind');
+  expect(detailOf(gust, i18n.getFixedT('en'), 'en', Date.parse('2026-12-26T23:00:00Z'))).toMatch(/^gusts up to 108 km\/h, project's own limit 90 km\/h, since /);
+  expect(detailOf(gust, i18n.getFixedT('sl'), 'sl', Date.parse('2026-12-26T23:00:00Z'))).toMatch(/^sunki do 108 km\/h, lastna meja projekta 90 km\/h, od /);
+  expect(measuredIn({ quantity: 'discharge', unit: 'm3/s' }, 'en')(131)).toBe('131 m³/s');
 });

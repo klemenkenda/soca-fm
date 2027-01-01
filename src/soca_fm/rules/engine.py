@@ -43,7 +43,7 @@ from soca_fm.ingest import common as ingest
 from soca_fm.jobs import common as scheduler
 from soca_fm.store import flags
 
-from . import alerts, evaluate, table
+from . import alerts, evaluate, gusts, table
 from .alerts import Subject
 from .evaluate import Samples, Series
 from .table import Rule
@@ -93,7 +93,7 @@ class Stats:
 
 # ------------------------------------------------------------------ what the registry knows
 _CATALOGUE = """
-SELECT s.series_id, s.key, so.name AS source, q.code AS quantity, q.name_en AS quantity_name, s.unit,
+SELECT s.series_id, s.key, so.name AS source, s.variable, q.code AS quantity, q.name_en AS quantity_name, s.unit,
        q.unit AS quantity_unit, s.official, s.statistic, s.period, s.time_label,
        s.meta->>'statistic_detail' AS detail,
        coalesce((s.meta->>'valid_min')::float8, q.valid_min) AS valid_min,
@@ -436,6 +436,31 @@ def _todo(
     return (named if changed is None else named & changed) | waiting
 
 
+def _beside(
+    conn: Conn,
+    family: list[Rule],
+    cat: dict[int, Series],
+    todo: set[int],
+    back: pd.Timedelta,
+    now: pd.Timestamp,
+    ahead: pd.Timedelta,
+) -> dict[tuple[int, str], pd.DataFrame]:
+    """{(series, variable): values of that variable at the same station}, for the rules that check a value ``against``
+    another one of its station and source."""
+    want = {
+        (sid, r.against[0])
+        for sid in todo & cat.keys()
+        for r in family
+        if r.against is not None and evaluate.applies(r, cat[sid]) and evaluate.may_alert(r, cat[sid])
+    }
+    if not want:
+        return {}
+    at = {(s.entity_id, s.source, s.variable): i for i, s in cat.items()}
+    found = {(sid, v): at.get((cat[sid].entity_id, cat[sid].source, v)) for sid, v in want}
+    frames = values(conn, sorted({i for i in found.values() if i is not None}), back, now, ahead)
+    return {k: frames[i] for k, i in found.items() if i is not None and i in frames}
+
+
 def _thresholds(
     conn: Conn,
     family: list[Rule],
@@ -463,6 +488,7 @@ def _thresholds(
     back = max(evaluate.window(r) for r in family) + _label_lag(cat, todo)
     frames = values(conn, sorted(todo), back, now, ahead)
     stats.n["series_judged"] += len(todo)
+    beside = _beside(conn, family, cat, todo, back, now, ahead)
     judged: dict[tuple[str, int], Samples | None] = {}
     for rule in family:
         meters = crowd.get(rule.code)
@@ -493,7 +519,12 @@ def _thresholds(
                 if (rule.code, sid) in judged:
                     s = judged[(rule.code, sid)]
                 else:
-                    s = evaluate.threshold(frames.get(sid, _empty()), rule, series, now, ahead)
+                    df = frames.get(sid, _empty())
+                    if rule.against is not None:
+                        df = evaluate.supported(df, beside.get((sid, rule.against[0]), _empty()), rule.against[1])
+                    if rule.value_from.startswith("gusts:"):
+                        df = df[~df["value"].isin(gusts.false_values(series.key))]
+                    s = evaluate.threshold(df, rule, series, now, ahead)
             if s is None:  # suspect values, or the rule holds no more: nothing fresh to judge by
                 s = Samples(fresh_for=pd.Timedelta(rule.max_age or 0))
                 if doubt is not None and row is not None:
@@ -507,10 +538,13 @@ def _thresholds(
             if not alerts.worth_a_look(row, s, now):
                 continue
             value = s.evidence.get("threshold")
-            unit = series.quantity_unit or series.unit or ""
+            unit, called = series.quantity_unit or series.unit or "", series.quantity_name
+            if rule.value_from.startswith("gusts:"):
+                unit, called = "km/h", gusts.NAMES["quantity_en"]
+                value = round(value * gusts.KMH) if value is not None else None
             who = _subject(
                 series,
-                f"{series.name}: {series.quantity_name} above the {rule.label_en}",
+                f"{series.name}: {called} above the {rule.label_en}",
                 f"Above {value:g} {unit}. {rule.note}".strip() if value is not None else rule.note,
             )
             stats.add(rule, alerts.apply(conn, rule, who, s, now, by_id, notify))

@@ -322,7 +322,8 @@ WITH x AS (
   WINDOW o AS (PARTITION BY series_id ORDER BY ts))
 SELECT series_id, date_trunc('day', ts - interval '1 second', 'UTC') AS day,
        sum(CASE WHEN before_ts > run AND value >= before THEN value - before ELSE value END) AS mm
-  FROM x WHERE before_ts IS NOT NULL GROUP BY 1, 2 HAVING count(*) >= 40
+  FROM x WHERE before_ts IS NOT NULL GROUP BY 1, 2
+ HAVING count(DISTINCT date_bin('30 minutes', ts - interval '1 second', timestamptz '2000-01-01 00:00+00')) >= 40
 """
 _GRID = """
 SELECT r.series_id, r.key, r.variable FROM series r JOIN source s USING (source_id)

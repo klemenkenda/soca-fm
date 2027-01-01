@@ -8,7 +8,31 @@ Times are local (CET) unless marked UTC.
 
 - At ten stations of ARSO's half-hourly archive single gusts of 20 to 49.5 m/s stand in calm air, with nothing like it in the readings beside them or at the neighbours: Rudno polje 29, Portorož - letališče 20 (17 of them exactly 34.1), Murska Sobota 14, Podčetrtek 6, Sotinski breg 6, Ilirska Bistrica - Koseze 3, Koper Kapitanija 2, Maribor - letališče, Kum and Podnanos 1 each. They are `invalid` now; no value is changed or dropped.
 - It is a list with a reason for each (`ingest/assets/arso_gusts.csv`) and no rule, because the gust of a thunderstorm can look much like them. 40 more at Rudno polje are unclear and stay as they are.
-- To deploy, with the entry below in one go: pull, `python -m soca_fm.store.gust_marks` (must say `to_mark` 15720, `days` 422, `files` 41, and under `listed` `to_mark` 83 and nothing in `not_found`), `--apply`, then `store.stale` once (65 months). If the entry below was applied before: `to_mark` 83.
+- To deploy, with the entry "Gusts of 999 m/s" in one go: pull, `python -m soca_fm.store.gust_marks` (must say `to_mark` 15720, `days` 422, `files` 41, and under `listed` `to_mark` 83 and nothing in `not_found`), `--apply`, then `store.stale` once (65 months). If that entry was applied before: `to_mark` 83.
+
+## 2027-01-02: Running bands on the first page (code)
+
+- "Slovenija zdaj" has two bands of running text at the lower edge of the window, as with stock prices. **Zdaj**: open alerts from measurements, ARSO's warnings in force, events. **Kmalu**: ARSO's warnings that have not begun and what our own forecasts expect to pass a limit, with its time and probability. Each item says in words whether it is official, measured or our forecast. The most serious come first. A click opens the place or the event.
+- The same events as on the situation board: no technical help, no help to ill people, power cuts only for those who may see them. One warning for many regions is one item, many of a kind are one item, and a band has 8 items at most and then how many more there are.
+- A band stands still when all of it has room, under the pointer, and while something in it has the focus. Where the system asks for less motion it changes item by item. New data do not send it back to its start. When nothing goes on it says so in one line.
+- The page ends above the bands and the button of the assistant stands higher, so nothing is covered. A phone has one band with the most serious of both.
+- To deploy: pull, build the web. No migration, no restart.
+
+## 2027-01-02: ARSO's live weather is read every ten minutes (code, D-240)
+
+- The file of the live weather has the newest values only and is made anew every ten minutes. It was read every half hour, so two of three gusts were lost. Now it is read every ten minutes, 8 minutes after the time of the values, where it was about 12. It is the same small file, asked for with `If-None-Match` through the shared gate: 96 requests a day more, of at most 1,500. Rivers, wells and air stay at their times. After a refusal it stops as before.
+- A poller's feed can now be asked at a fixed place of the clock (`FeedSpec.at`).
+- The rain of the stations for the forecasts of rivers and groundwater counted readings to know whether a step was whole. It now counts half hours with a reading, or an hour of readings every ten minutes would have passed for six hours.
+- About three times as many weather values: some 70,000 more a day, and 2 MB more of raw files.
+- To deploy: pull, `jobs restart arso_live`, `jobs restart forecast`, `jobs restart chat`. No migration, no build of the web.
+
+## 2027-01-02: Alerts for measured wind gusts (code, D-240)
+
+- A gust measured at one of ARSO's live stations opens an alert when it passes a limit of the project: inland below 900 m from 70 km/h (warning) and 90 (alarm), in the south-west and on the coast 80 and 100, at Podnanos 100 and 130, and from 900 m up a limit of the station's own, reached on about 2 days a year and about once in 2 years. They are not ARSO's limits, and the alert says so. All numbers stand in `rules/gusts.csv`.
+- A single false value opens nothing: a gust of more than six times the mean wind of the same reading is passed over, and so is exactly 34.1 m/s at Portorož - letališče. An alert ends when the gusts have stayed below 90 % of the limit for three hours.
+- "Slovenia now" lists these alerts and marks their places on its map, on every layer; its list now has alarms first. The situation board, the map, the alerts, mails and CAP messages say the gust in km/h. The boards of the portals follow.
+- Three new columns in `rules.csv`: `variable`, `against`, `clear`.
+- To deploy: pull, `python -m soca_fm.rules sync`, restart the jobs `rules`, `notify` and `api`, build the web. No migration. Gusts of the last five hours that passed a limit open at the first pass.
 
 ## 2027-01-02: Gusts of 999 m/s and false gusts of three stations are marked (code)
 

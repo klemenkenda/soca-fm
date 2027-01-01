@@ -1,7 +1,7 @@
 // The first page: what the twin knows now. A row of counts, a map with one layer at a time (stations
 // by their newest value, or where events happened), the last day's events, and a week of events by
 // hour. Each layer names its source; every colour has a legend and a hover that says the number.
-import { useMemo, type CSSProperties } from 'react';
+import { lazy, Suspense, useMemo, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
@@ -16,6 +16,7 @@ import {
   useSources,
 } from '../api/queries';
 import { AlertList } from '../components/alerts/AlertList';
+import { detailOf, glyphOf, titleOfAlert } from '../components/alerts/kinds';
 import { OfficialWarnings } from '../components/alerts/OfficialWarnings';
 import { Expected } from '../components/alerts/Expected';
 import { Attribution, CreditsBelow } from '../components/Attribution';
@@ -33,8 +34,11 @@ import { useRoadWeather } from '../components/roadWeather/useRoadWeather';
 import { StoreStrip } from '../components/overview/StoreStrip';
 import { eventColour, quakeColour, shade } from '../colours';
 import { formatNumber, formatTime } from '../format';
-import { useNow, useWidth } from '../hooks';
+import { useNarrow, useNow, useWidth } from '../hooks';
 import { groupOfImportant, IMPORTANT, inWeek, isImportant, LEAST } from '../important';
+import { Foot } from '../shell/Foot';
+
+const Bands = lazy(() => import('../components/board/bands/Bands').then((m) => ({ default: m.Bands })));
 
 /** The layers of the map: quantities measured at stations, and where events happened. */
 const LAYERS = [
@@ -73,6 +77,7 @@ export function Overview() {
   const dashboards = useDashboards(lang); // the full list is not open to everybody
   const graded = useEventsBetween(GRADED, week.data?.start, until);
   const [activityBox, activityWidth] = useWidth();
+  const narrow = useNarrow();
 
   const { nameOf } = useEventNames(lang);
   const nothing = useNothing();
@@ -137,6 +142,29 @@ export function Overview() {
   const road = useRoadWeather(isEvents);
   const signs: Station[] = road.points.map((p) => ({ key: p.id, lon: p.lon, lat: p.lat, colour: eventColour('weather_condition'), glyph: ROAD_GLYPHS[p.kind], tip: <span>{p.line}</span> }));
 
+  // measured gusts above their limit: on every layer, for they are what goes on now
+  const open = useAlerts(['hazard'], lang);
+  const gusts: Station[] = (open.data?.items ?? []).flatMap((a) =>
+    glyphOf(a) !== 'wind' || a.lon == null || a.lat == null
+      ? []
+      : {
+          key: -a.alert_id, // the other marks have ids of series and events
+          lon: a.lon,
+          lat: a.lat,
+          colour: '',
+          alert: { glyph: 'wind' as const, level: a.level },
+          href: `/situation?alert=${a.alert_id}`,
+          tip: (
+            <>
+              <b>{titleOfAlert(a, t)}</b>
+              <span>
+                {t(`chart.level.${a.level}`)}, {detailOf(a, t, lang, now)}
+              </span>
+            </>
+          ),
+        },
+  );
+
   // the last day by kind
   const dayGroups = useMemo(() => {
     const by = new Map<string, number>();
@@ -192,7 +220,7 @@ export function Overview() {
               <SloveniaMap
                 base={base.data}
                 cells={cells}
-                stations={[...shocks, ...signs]}
+                stations={[...shocks, ...signs, ...gusts]}
                 cellDeg={SQUARE}
                 label={t('overview.mapLabel', { layer: quantityName(layer) })}
               />
@@ -215,7 +243,7 @@ export function Overview() {
               </div>
             </>
           ) : (
-            <QuantityMap quantity={layer} />
+            <QuantityMap quantity={layer} above={gusts} />
           )}
         </section>
 
@@ -282,6 +310,11 @@ export function Overview() {
       <p className={css.links}>
         <Link to="/licences">{t('licences.title')}</Link>
       </p>
+      <Foot>
+        <Suspense>
+          <Bands one={narrow} />
+        </Suspense>
+      </Foot>
     </CreditsBelow>
   );
 }
@@ -291,7 +324,8 @@ function AlertsCard() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const alerts = useAlerts(['hazard'], lang);
-  const items = alerts.data?.items ?? [];
+  // only the first few are shown: an alarm must be among them
+  const items = [...(alerts.data?.items ?? [])].sort((a, b) => Number(b.level === 'alarm') - Number(a.level === 'alarm'));
   const alarms = items.filter((a) => a.level === 'alarm').length;
   return (
     <section className={css.card} aria-labelledby="alerts-title">

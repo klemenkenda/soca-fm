@@ -13,7 +13,9 @@ sub-daily data for the recent period (and going forward):
                                            previous day: PM10/PM2.5/SO2 daily means, max hourly
                                            NO2/O3/SO2, max 8-h O3/CO, ~24 stations → daily
   meteo  observationAms_si_latest.xml      ~92 automatic stations, latest obs
-                                           → every 30 min (arso_meteo archive lags ~1 day)
+                                           → every 10 min, 8 min after the time of the values: the file is made anew
+                                           every 10 min and has only the newest, so a gust between two polls is
+                                           lost (D-240). arso_meteo archive lags ~1 day
   hydro  hidro_podatki_zadnji.xml          ~193 river/sea gauges, latest value
                                            → every 30 min (what it misses: arso_hydro --mode rivers)
   wells  podzem_vode_amp/podt_30.html      ~70 wells, latest depth to the water and temperature, from the
@@ -22,7 +24,7 @@ sub-daily data for the recent period (and going forward):
 
 Raw XML snapshots are kept under raw/arso_live/files/ and parsed to tidy frames.
   python -m soca_fm.ingest arso_live             keep running: every feed at its own interval
-                                                 (EVERY_MIN: aq_latest 1 h, aq_daily 6 h; meteo, hydro 30 min)
+                                                 (EVERY_MIN: aq_latest 1 h, aq_daily 6 h; meteo 10 min; hydro, wells 30 min)
 Every request says which version it has (``If-None-Match``): an answer that has not changed is not
 downloaded again (304), and nothing is parsed or stored for it.
   python -m soca_fm.ingest arso_live --once      every feed once
@@ -98,9 +100,12 @@ AQ_DAILY_VARS = [
 ]
 DAILY_STAT = {"dnevna": "mean", "max_urna": "max1h", "max_8urna": "max8h"}
 # aq is looked at every hour too, but asked for only when aq_latest missed an hour (``Live.fetch``)
-EVERY_MIN = {"aq_latest": 60, "aq": 60, "aq_daily": 360, "meteo": 30, "hydro": 30, "wells": 30}
+EVERY_MIN = {"aq_latest": 60, "aq": 60, "aq_daily": 360, "meteo": 10, "hydro": 30, "wells": 30}
+# The file of the weather says of itself "suggested_pickup: 5 minutes after valid", every 10 minutes. Its last stations
+# are written up to 7 minutes after the time of their values (seen on 31 Dec 2026 and 1 Jan 2027).
+AT_MIN = {"meteo": 8}
 HOUR = pd.Timedelta(hours=1)
-# rr_val is the rain of the station's own interval, mostly 10 min: polled every 30 min it misses the rest.
+# rr_val is the rain of the station's own interval, 10 or 30 min: a poll that is missed misses its rain.
 # tp_12h_acc runs on from 06 or 18 UTC, so differences of it miss nothing between two polls.
 METEO_VARS = [
     "t",
@@ -360,7 +365,12 @@ SPEC = Connector(
 
 class Live(Poller):
     source = NAME
-    feeds = {f: FeedSpec(every=dt.timedelta(minutes=m), raw_every=1) for f, m in EVERY_MIN.items()}  # latest wins
+    feeds = {  # latest wins
+        f: FeedSpec(
+            every=dt.timedelta(minutes=m), raw_every=1, at=dt.timedelta(minutes=AT_MIN[f]) if f in AT_MIN else None
+        )
+        for f, m in EVERY_MIN.items()
+    }
     stamp = "%Y%m%dT%H%M"  # the names the staged snapshots always had: <feed>_<day>T<HHMM>
     log_feeds = True  # the dashboard reads the times of the feeds from these lines
 

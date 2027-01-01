@@ -30,6 +30,7 @@ const GLYPHS: Record<Glyph, { line?: string; solid?: string }> = {
       'M7 3.34a10 10 0 0 1 10 0l-3 5.2a4 4 0 0 0-4 0ZM22 12a10 10 0 0 1-5 8.66l-3-5.2A4 4 0 0 0 16 12ZM7 20.66A10 10 0 0 1 2 12h6a4 4 0 0 0 2 3.46ZM12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z',
   },
   temperature: { line: 'M9 13.5V5a3 3 0 0 1 6 0v8.5a5 5 0 1 1-6 0ZM12 9v8' },
+  wind: { line: 'M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7a2 2 0 1 1-2 2' },
   other: { line: 'M12 3.5v11M12 20v.2' },
   silent: { line: 'M4 11.5a11.5 11.5 0 0 1 16 0M8 15.8a5.8 5.8 0 0 1 8 0M12 20v.1M4 3.5l16 17' },
   gap: { line: 'M1.5 16 5 8l3 5M16 13l3-6 3.5 9M11 18.5h.1M13.5 18.5h.1' },

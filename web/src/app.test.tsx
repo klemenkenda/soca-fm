@@ -157,7 +157,7 @@ test('the overview maps the stations measured lately, counts the last day and li
   expect(within(day).getByRole('link', { name: /^All events/ })).toHaveAttribute('href', '/dashboards/events');
   expect((await within(day).findAllByText('Fire')).find((x) => x.tagName === 'B')!.parentElement).toHaveTextContent('Fire: Celje');
   expect(within(day).getAllByText(/12 units/)[0]).toBeInTheDocument();
-  const asked = calls.map((c) => new URL(c.url).searchParams).filter((q) => q.get('phase'));
+  const asked = calls.map((c) => new URL(c.url).searchParams).filter((q) => q.get('phase') && q.get('type') !== 'weather_condition'); // those are asked by the band
   expect(asked.map((q) => q.get('phase')).sort()).toEqual(['coming', 'now', 'over']);
   expect(asked.every((q) => q.getAll('type').includes('intervention_fire') && !q.getAll('type').some((x) => /assistance|medical|false_alarm|lightning|roadworks/.test(x)))).toBe(true);
   // the events layer draws the grid

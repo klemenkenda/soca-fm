@@ -543,7 +543,7 @@ class Store:
             c.execute("INSERT INTO source (name, title, domain) VALUES (%s, %s, 'x')", [name, name])
         for q in quantities.read():
             if q["code"] in ("pm2_5", "dose_rate", "discharge", "water_level", "air_temperature", "fuel_price",
-                             "electric_load", "electric_power"):  # fmt: skip
+                             "electric_load", "electric_power", "wind_speed"):  # fmt: skip
                 c.execute(
                     "INSERT INTO quantity (code, name_en, unit, valid_min, valid_max) VALUES (%s, %s, %s, %s, %s)",
                     [q["code"], q["name_en"], q["unit"], float(q["valid_min"]), float(q["valid_max"])],

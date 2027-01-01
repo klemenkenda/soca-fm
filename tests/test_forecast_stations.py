@@ -143,6 +143,13 @@ def test_half_hours_and_the_running_total_give_the_same_steps(db, monkeypatch):
     again = station_rain.loaded([(46.5, 14.5)], db, first, last)
     assert np.allclose(again.points[0, 1:], want.to_numpy()[1:])
 
+    # read every ten minutes, an hour and a half of readings is not a whole step
+    db.execute("DELETE FROM obs WHERE series_id = %s AND ts > '2026-12-03 12:00+00' AND ts <= '2026-12-03 18:00+00'", [live])
+    few = pd.date_range("2026-12-03 12:10", "2026-12-03 13:30", freq="10min", tz="UTC")
+    with db.cursor() as cur:
+        cur.executemany("INSERT INTO obs (series_id, ts, value) VALUES (%s, %s, 1)", [(live, t) for t in few])
+    assert pd.Timestamp("2026-12-03 18:00", tz="UTC") not in station_rain.loaded([(46.5, 14.5)], db, first, last).ends
+
 
 # ------------------------------------------------------------------ on trial
 class OneMore:
