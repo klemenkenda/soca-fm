@@ -65,6 +65,18 @@ test('where many warnings stand close, a name is cut to its first line or given 
     }
 });
 
+test('a name that has to lie somewhere stays within the map, also where the edge would be the emptiest side', () => {
+  // an alarm at the right edge, with warnings on its three other sides
+  const near = (id: string, x: number, y: number): Mark => ({ id, x, y, r: 16, rank: 'alert', lines: ['Ob robu'] });
+  const around = [near('l', 935, 300), near('u', 975, 265), near('d', 975, 335)];
+  const side = (x: number, y: number, others: Mark[]) => place([{ ...near('a', x, y), must: true }, ...others], 1000, 650)[0]!.side;
+  expect(side(985, 300, around)).toBe('left'); // above and below it would be cut off too
+  expect(side(15, 300, around.map((m) => ({ ...m, x: 1000 - m.x })))).toBe('right');
+  // in a corner that is narrower than the name on every side: the side that loses least
+  const tight = place([{ ...near('a', 15, 20), must: true, lines: ['x'.repeat(40)] }, near('b', 60, 20)], 200, 300)[0]!;
+  expect(tight.side).toBe('right');
+});
+
 test('a place in an area, and the middle of the area', () => {
   const both = { type: 'MultiPolygon', coordinates: [square(14, 46, 0.1).coordinates, square(15, 46, 0.4).coordinates] };
   expect(within(15.2, 46.2, both)).toBe(true);
