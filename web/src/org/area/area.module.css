@@ -12,12 +12,15 @@
 .card[data-off] { visibility: hidden; left: 0; top: 0; }
 
 .dot { display: block; box-sizing: border-box; width: 0.95em; height: 0.95em; border: 0.14em solid var(--panel-solid); border-radius: 50%; background: var(--tone, var(--dim)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 35%, transparent); }
-a.dot:focus-visible, .sign a:focus-visible, .value:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+a.dot:focus-visible, .gust:focus-visible, .sign a:focus-visible, .value:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .dot[data-small] { width: 0.72em; height: 0.72em; }
 .arrow { display: block; width: 2em; height: 2em; }
 .arrow path { fill: var(--field-water); stroke: var(--panel-solid); stroke-width: 1.4; }
 .sign { display: block; width: 1.7em; height: 1.7em; }
 .sign > *, .sign a > svg { display: block; width: 100%; height: 100%; }
+.gust { display: block; width: 1.9em; height: 1.9em; }
+.gust > span, .gust svg { display: block; width: 100%; height: 100%; }
+.named .gust { flex: none; width: 1.45em; height: 1.45em; }
 .sign [data-of] { box-shadow: 0 0 0 0.12em var(--panel-solid); }
 
 .value { display: block; padding: 0.22em 0.55em 0.28em; color: var(--fg); background: color-mix(in srgb, var(--panel-solid) 93%, transparent); border: 1px solid var(--line-strong); border-left: 0.28em solid var(--tone, var(--dim)); border-radius: 0.4em; box-shadow: 0 1px 4px rgb(0 0 0 / 0.16); line-height: 1.22; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -53,6 +56,7 @@ a.event:hover { text-decoration: none; border-color: var(--fg); }
 .full { display: grid; place-items: center; width: 2.4em; height: 2.4em; padding: 0; font: inherit; font-size: 0.86em; color: var(--fg); background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius-s); cursor: pointer; }
 .full svg { width: 1.3em; height: 1.3em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .board:fullscreen .full, .board:fullscreen .arrowBack { display: none; }
+.coming { min-width: 0; }
 .side { display: flex; flex-direction: column; gap: 0.7em; font-size: 0.87em; min-height: 0; overflow: hidden auto; scrollbar-width: thin; }
 .part { padding: 0.6em 0.95em 0.7em; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .part:last-child { flex: 1 0 auto; }
@@ -82,6 +86,10 @@ a.event:hover { text-decoration: none; border-color: var(--fg); }
   .part { padding: 0.45em 0.95em 0.5em; }
   .rows { gap: 0.35em; }
   .week li:nth-child(n + 3) { display: none; }
+}
+/* gusts above a limit need room at the side: what is less urgent gives a line */
+@container (min-width: 761px) {
+  .side[data-gusts] .week li:nth-child(n + 2), .side[data-gusts] .coming li:nth-child(n + 3) { display: none; }
 }
 /* a phone: one below the other, and the page moves */
 @container (max-width: 760px) {

@@ -3,10 +3,12 @@
 import { useMemo, useRef, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useEventsBetween, useForecastSeries, type EventItem } from '../api/queries';
+import { useEventsBetween, useForecastSeries, type Alert, type EventItem } from '../api/queries';
 import { Link } from '../components/Link';
 import { SEVERITY_COLOUR, type Official } from '../components/board/official';
 import { OfficialIcon } from '../components/board/OfficialIcon';
+import { AlertIcon } from '../components/alerts/AlertIcon';
+import { glyphOf, measuredIn } from '../components/alerts/kinds';
 import { gather } from '../components/alerts/useOfficial';
 import { useLive, type BoardData } from '../components/board/live';
 import { centreOf, within } from '../components/board/marks';
@@ -19,7 +21,7 @@ import { AreaMap } from './area/AreaMap';
 import css from './area/area.module.css';
 import { usePlaces, useWaters, waterColour, type Place, type Water } from './area/data';
 import { Besides, Sign, useItems } from './area/items';
-import { areaAt, nearby, useOrg, type Org } from './context';
+import { areaAt, besideOf, nearby, useOrg, type Area, type Org } from './context';
 import { searchPath } from './eventPath';
 import { useCutsGap } from './useCutsGap';
 import './words';
@@ -53,6 +55,10 @@ export function worstOf(official: Official[]): Official[] {
   }
   return [...by.values()].slice(0, 3);
 }
+
+/** The open alerts for measured gusts: those in the municipality first, then the neighbours', each in the order it came. */
+export const gustsOf = (alerts: { alert: Alert }[], org: Org): { item: Alert; area: Area }[] =>
+  nearby(org, alerts.map((a) => a.alert).filter((a) => glyphOf(a) === 'wind'));
 
 /** From this share of its first high-water mark on, rising water is news. */
 const NEAR = 0.5;
@@ -103,7 +109,8 @@ export function OrgSituation() {
   );
   // a cut that is planned for next week is not the state of now
   const cuts = useMemo(() => shown.cuts.filter(({ e }) => Date.parse(e.t_start) <= hour + DAY), [shown.cuts, hour]);
-  const items = useItems({ places, waters, events: day, cuts });
+  const gusts = useMemo(() => gustsOf(shown.alerts, org), [shown.alerts, org]);
+  const items = useItems({ places, waters, events: day, cuts, gusts });
   const clock = formatClock(now, lang);
   const failed = live.failed || sensors.isError || week.isError;
   const missing = failed || travel.isError;
@@ -134,10 +141,11 @@ export function OrgSituation() {
             )}
           </div>
           <AreaMap items={items} label={t('org.board.map', { name: org.name })} />
-          <div className={css.side}>
+          <div className={css.side} data-gusts={gusts.length > 0 || undefined}>
             {missing && <p role="alert">{t('org.overview.partMissing')}</p>}
+            {gusts.length > 0 && <Gusts list={gusts} />}
             <Ahead waters={waters} expected={nearby(org, shown.expected.map((e) => ({ ...e, lon: e.alert.lon, lat: e.alert.lat }))).map(({ item: e }) => ({ id: e.alert.alert_id, title: e.alert.title, from: e.alert.expected!.from }))} />
-            <Besides places={places} stations={sensors.data?.stations ?? []} own={org.municipality.entity_id} />
+            <Besides places={places} stations={sensors.data?.stations ?? []} own={org.municipality.entity_id} gusts={gusts} />
             <LastDays since={new Date(hour + HOUR - WEEK).toISOString()} events={past} pending={week.isPending} failed={week.isError} />
             <Working stations={(sensors.data?.stations ?? []).filter((s) => s.state !== 'off')} pending={sensors.isPending} />
           </div>
@@ -180,6 +188,48 @@ function Warning({ o }: { o: Official }) {
   );
 }
 
+/** Gusts that were measured above a limit of the project. ARSO's warning, which is for a region and ahead, stands at the top. */
+function Gusts({ list }: { list: { item: Alert; area: Area }[] }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const org = useOrg();
+  const more = list.length - MOST;
+  return (
+    <section className={css.part} aria-label={t('org.board.gusts')}>
+      <h2>
+        {t('org.board.gusts')}{' '}
+        {more > 0 && (
+          <small>
+            <Link to="/alerts">{t('org.board.moreGusts', { n: more })}</Link>
+          </small>
+        )}
+      </h2>
+      <ul className={css.rows}>
+        {list.slice(0, MOST).map(({ item: a, area }) => {
+          const say = measuredIn(a, lang);
+          const name = placeName(a.place ?? a.title, t);
+          const beside = besideOf(org, area, name);
+          return (
+            <li key={a.alert_id} data-level={a.level}>
+              <span className={css.named}>
+                <span className={css.gust}>
+                  <AlertIcon shape="hazard" glyph="wind" level={a.level} />
+                </span>
+                {a.entity_id != null ? <Link to={`/entities/${a.entity_id}`}>{name}</Link> : name}
+                {beside && <small>{beside}</small>}
+              </span>
+              <span>
+                {a.peak_value != null && <b>{t('board.gusts', { value: say(a.peak_value) })}</b>}{' '}
+                <small>{t('org.board.gustLimit', { value: a.threshold != null ? say(a.threshold) : '', from: formatSoon(a.opened_at, lang) })}</small>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 /** Those that come nearest to their first mark of high water come first, for there is room for a few; then those without a mark, the most water first. */
 export function nearestFirst<T extends { series_id: number; highest?: number | null }>(items: T[], marks: Map<number, number>): T[] {
   const share = (s: T) => (marks.has(s.series_id) ? (s.highest ?? 0) / marks.get(s.series_id)! : -1);
@@ -207,7 +257,7 @@ function Ahead({ waters, expected }: { waters: Map<number, Water>; expected: { i
           </small>
         )}
       </h2>
-      <ul className={css.rows}>
+      <ul className={`${css.rows} ${css.coming}`}>
         {expected.map((e) => (
           <li key={e.id}>
             <span>{e.title}</span> <b>{formatSoon(e.from, lang)}</b>

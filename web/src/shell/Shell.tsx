@@ -15,6 +15,7 @@ import { useNarrow, useTheme } from '../hooks';
 import { LANGUAGE_NAMES, LANGUAGES, switchLanguage } from '../i18n';
 import type { Page } from '../pages';
 import { HelperButton, HelperPanel } from '../components/chat/Helper';
+import { FootPlace } from './Foot';
 import { Icon } from './icons';
 import { BarNews, NewsCount, NewsList, useUnread } from './News';
 import css from './Shell.module.css';
@@ -307,6 +308,7 @@ export function Frame({ home, mark = <Mark />, tagline, barName, items, foot, he
           <Waiting />
           {children}
         </main>
+        <FootPlace className={css.foot} />
       </div>
       {!narrow && <HelperButton on={chat} open={asking} setOpen={setAsking} />}
       <HelperPanel on={chat} open={asking} setOpen={setAsking} />

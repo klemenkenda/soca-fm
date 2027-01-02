@@ -38,7 +38,8 @@ CLOCK_URLS = ("https://www.cloudflare.com", "https://www.google.com", "https://w
 CLOCK_EVERY_S = 3600
 CLOCK_WARN_S, CLOCK_CRIT_S = 30, 120
 LAG_EVERY_S, LAG_MIN = 60, 15  # notices that wait for the loader longer than 15 min are a problem
-TAKE_OVER = 1.5  # atena collects a feed sentinel has no values of for this many periods (D-116)
+TAKE_OVER = 1.5  # atena collects a feed sentinel has no values of for this many periods (D-116),
+TAKE_OVER_S = 45 * 60  # and for no less than this: one late file of a quick feed must not make both machines ask
 BLIND = 4  # asked so often (~8 minutes) without learning what sentinel has: all feeds
 COUNT_EVERY_S = 3600
 COUNT_WARN, COUNT_CRIT = 0.7, 0.9  # how much of the numbers a column has room for are given out
@@ -264,7 +265,8 @@ def silent_feeds(ages: dict, paused: list) -> dict[str, list[str]] | None:
         have = ages.get(s.name)
         if not isinstance(have, dict):
             return None
-        silent = [f for f in s.feeds if have.get(f) is None or have[f] > TAKE_OVER * period(f"{s.name}/_polls/{f}")]
+        limit = {f: max(TAKE_OVER_S, TAKE_OVER * period(f"{s.name}/_polls/{f}")) for f in s.feeds}
+        silent = [f for f in s.feeds if have.get(f) is None or have[f] > limit[f]]
         if silent:
             out[s.name] = silent
     return out

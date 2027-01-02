@@ -1,6 +1,6 @@
 """How much rain fell, from ARSO's running total (D-209).
 
-``tp_12h_acc`` is the rain since 06 or 18 UTC, read about every half hour; the reading at 06 or 18 UTC closes its twelve
+``tp_12h_acc`` is the rain since 06 or 18 UTC, read every 10 minutes (until 2 January 2027 every half hour); the reading at 06 or 18 UTC closes its twelve
 hours, and the next one begins at 0. So the rain between two readings of the same twelve hours is their difference, and a
 reading that is missing between them loses nothing. What fell between the last reading and the restart is not known when
 the reading at the restart is missing: then the amount is "at least", and the parts that are known are named.

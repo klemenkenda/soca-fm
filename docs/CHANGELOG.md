@@ -4,6 +4,35 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2027-01-02: The means can be refreshed in the first days of January too (code)
+
+- `python -m soca_fm.store.maintenance aggregates` refreshes year by year up to one day ago. On 2 January the new year has no whole hour or day before that, TimescaleDB refuses such a window ("refresh window too small"), and the run stopped; so did the database tests of every pull request. A year without a whole bucket (of UTC) is now passed over and left to the views' own refresh.
+- Nothing else is refreshed less. The number it reports counts the years that were really refreshed.
+- To deploy: pull. No migration, no restart.
+
+## 2027-01-02: Measured gusts on the boards of the portals (code, D-240)
+
+- The board of a municipality's portal lists the open alerts for measured gusts at the side: place, strongest gust in km/h, limit and since when, the municipality's own first, at most three. On the map the station has the icon of the alert, also beside the municipality when the neighbours are shown. Without such an alert nothing changes.
+- While there is one, other lists at the side are a line or two shorter, and the weather that is told is that of the station with the gust. The first page of a portal lists such alerts already.
+- To deploy: pull, build the web. No migration, no restart.
+
+## 2027-01-02: Running bands on the first page (code)
+
+- "Slovenija zdaj" has two bands of running text at the lower edge of the window, as with stock prices. **Zdaj**: open alerts from measurements, ARSO's warnings in force, events. **Kmalu**: ARSO's warnings that have not begun and what our own forecasts expect to pass a limit, with its time and probability. Each item says in words whether it is official, measured or our forecast. The most serious come first. A click opens the place or the event.
+- The same events as on the situation board: no technical help, no help to ill people, power cuts only for those who may see them. One warning for many regions is one item, many of a kind are one item, and a band has 8 items at most and then how many more there are.
+- A band stands still when all of it has room, under the pointer, and while something in it has the focus. Where the system asks for less motion it changes item by item. New data do not send it back to its start. When nothing goes on it says so in one line.
+- The page ends above the bands and the button of the assistant stands higher, so nothing is covered. A phone has one band with the most serious of both.
+- To deploy: pull, build the web. No migration, no restart.
+
+## 2027-01-02: ARSO's live weather is read every ten minutes (code, D-240)
+
+- The file of the live weather has the newest values only and is made anew every ten minutes. It was read every half hour, so two of three gusts were lost. Now it is read every ten minutes, 8 minutes after the time of the values, where it was about 12. It is the same small file, asked for with `If-None-Match` through the shared gate: 96 requests a day more, of at most 1,500. Rivers, wells and air stay at their times. After a refusal it stops as before.
+- atena steps in for a feed after 1.5 of its periods, which would have been 15 minutes here: one late file, and both machines had asked ARSO. It now waits 45 minutes at least, as before for the weather (`TAKE_OVER_S`).
+- A poller's feed can now be asked at a fixed place of the clock (`FeedSpec.at`).
+- The rain of the stations for the forecasts of rivers and groundwater counted readings to know whether a step was whole. It now counts half hours with a reading, or an hour of readings every ten minutes would have passed for six hours.
+- About three times as many weather values: some 70,000 more a day, and 2 MB more of raw files.
+- To deploy: pull, `jobs restart arso_live`, `jobs restart forecast`, `jobs restart chat`. No migration, no build of the web.
+
 ## 2027-01-02: Alerts for measured wind gusts (code, D-240)
 
 - A gust measured at one of ARSO's live stations opens an alert when it passes a limit of the project: inland below 900 m from 70 km/h (warning) and 90 (alarm), in the south-west and on the coast 80 and 100, at Podnanos 100 and 130, and from 900 m up a limit of the station's own, reached on about 2 days a year and about once in 2 years. They are not ARSO's limits, and the alert says so. All numbers stand in `rules/gusts.csv`.
