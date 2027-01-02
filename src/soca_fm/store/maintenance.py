@@ -25,7 +25,8 @@ from soca_fm import config
 
 log = logging.getLogger("soca_fm.store.maintenance")
 COMPRESS_AFTER = "45 days"
-AGGREGATES = ("obs_1h", "obs_1d")
+AGGREGATES = {"obs_1h": dt.timedelta(hours=1), "obs_1d": dt.timedelta(days=1)}  # the view: the width of its buckets
+_EPOCH = dt.datetime(1970, 1, 1, tzinfo=dt.UTC)
 
 
 def _connect(url: str | None) -> psycopg.Connection[Any]:
@@ -103,6 +104,13 @@ def compress(
             own.close()
 
 
+def holds_a_bucket(start: dt.datetime, end: dt.datetime, width: dt.timedelta) -> bool:
+    """Whether a whole bucket lies between the two; TimescaleDB refuses to refresh less. The buckets of the views begin
+    at whole hours and days of UTC (``time_bucket`` without a zone), also where summer time begins or ends."""
+    first = _EPOCH + -((_EPOCH - start) // width) * width  # the first bucket that begins at start or later
+    return first + width <= end
+
+
 def aggregates(
     first_year: int | None = None,
     pause_s: float = 2.0,
@@ -110,34 +118,38 @@ def aggregates(
     conn: psycopg.Connection[Any] | None = None,
     first_day: dt.date | None = None,
     last_day: dt.date | None = None,
+    now: dt.datetime | None = None,
 ) -> dict[str, int]:
     """Fill the continuous aggregates from the first year of obs to now, a year at a time. ``first_day``: only from
-    that day on (values that came later than the views look back by themselves), ``last_day``: up to and with it."""
+    that day on (values that came later than the views look back by themselves), ``last_day``: up to and with it.
+    The answer: how many years of each view were refreshed. In the first days of January the new year has no whole
+    bucket yet: it is left to the views' own refresh. ``now``: for the tests."""
     own = conn or _connect(url)
     try:
         row = own.execute("SELECT min(ts) FROM obs").fetchone()
         if not row or row[0] is None:
             return {}
-        now = dt.datetime.now(dt.UTC)
+        now = now or dt.datetime.now(dt.UTC)
         since = dt.datetime.combine(first_day, dt.time(), dt.UTC) if first_day else None
         until = now - dt.timedelta(days=1)
         if last_day:
             until = min(until, dt.datetime.combine(last_day + dt.timedelta(days=1), dt.time(), dt.UTC))
         years = range(max(since.year if since else first_year or row[0].year, row[0].year), until.year + 1)
-        out = {}
-        for view in AGGREGATES:
+        out: dict[str, int] = {}
+        for view, width in AGGREGATES.items():
             name = _regclass(own, view)
+            out[view] = 0
             for year in years:
                 t0 = time.monotonic()
                 start = dt.datetime(year, 1, 1, tzinfo=dt.UTC)
                 start = max(start, since) if since else start
                 end = min(dt.datetime(year + 1, 1, 1, tzinfo=dt.UTC), until)
-                if end <= start:
+                if not holds_a_bucket(start, end, width):
                     continue
                 own.execute("CALL refresh_continuous_aggregate(%s::regclass, %s, %s)", [name, start, end])
                 log.info("%s: %d refreshed in %.0f s", view, year, time.monotonic() - t0)
+                out[view] += 1
                 time.sleep(pause_s)
-            out[view] = len(years)
         return out
     finally:
         if conn is None:

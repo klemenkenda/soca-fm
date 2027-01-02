@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2027-01-02: The means can be refreshed in the first days of January too (code)
+
+- `python -m soca_fm.store.maintenance aggregates` refreshes year by year up to one day ago. On 2 January the new year has no whole hour or day before that, TimescaleDB refuses such a window ("refresh window too small"), and the run stopped; so did the database tests of every pull request. A year without a whole bucket (of UTC) is now passed over and left to the views' own refresh.
+- Nothing else is refreshed less. The number it reports counts the years that were really refreshed.
+- To deploy: pull. No migration, no restart.
+
 ## 2027-01-02: Measured gusts on the boards of the portals (code, D-240)
 
 - The board of a municipality's portal lists the open alerts for measured gusts at the side: place, strongest gust in km/h, limit and since when, the municipality's own first, at most three. On the map the station has the icon of the alert, also beside the municipality when the neighbours are shown. Without such an alert nothing changes.
