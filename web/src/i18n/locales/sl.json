@@ -554,6 +554,7 @@
     "sensware": "Okvirne vrednosti cenejših senzorjev, ki so jih postavili kraji; to ni uradna mreža. Dva kratka pregleda decembra 2026 sta pokazala, da so prah ter v Kranju in Idriji temperatura blizu postajam ARSO. Dušikov dioksid, ozon in druge temperature se niso ujemali, zato niso prikazani. Raven hrupa ni izmerjena po predpisih o mejnih vrednostih, zato je z njimi ne primerjajte.",
     "hrastnica": "Nepreverjeni vodostaji lokalnih vodomerov na potoku Hrastnica; niso meritve ARSO. Prihajajo iz datotek, ki jih lastnik občasno izroči, zato niso podatki v živo. Vrednosti so povprečja po korakih, dolgih približno od 26 do 44 minut, zato so kratke konice nižje, kot so bile v resnici. Kjer je vodomer molčal, datoteke ponavljajo zadnjo vrednost; dolge ponovitve izpustimo, kratke pa so lahko ostale. Vsak vodomer ima svojo ničlo, ki je ne poznamo, zato vodostajev dveh vodomerov ne primerjajte.",
     "sora_quality": "Nepreverjene meritve lokalnih senzorjev v Poljanski Sori pri Zmincu; niso meritve ARSO in niso uradna ocena stanja reke. Kisik in redoks potencial sta podana v celih številih. Lega senzorjev je privzeta: enaka je legi vodomerne postaje ARSO.",
+    "tes_emissions": "Dnevna povprečja, ki jih objavlja termoelektrarna sama, izmerjena v dimnikih blokov 5 in 6. To ni zrak, ki ga dihamo: primerjajte jih z mejno vrednostjo ob njih, ne s kakovostjo zraka. 0 pomeni, da blok ni obratoval. Ali so vrednosti potrjene, ni navedeno.",
     "port_koper": "Surove vrednosti pristanišča. Hrup je merjen v pristanišču, ne pri hišah, in je po navedbi pristanišča informativen. Katere delce šteje vrednost prahu, ni navedeno: to ni PM10.",
     "lpt_parking": "Prosta mesta za dnevne uporabnike vsakih 10 minut, s strani podjetja LPT. Tu so samo parkirišča, ki objavijo število: ni parkirišč P+R in tistih samo za abonente.",
     "ehyd": "Surove meritve postaj v Avstriji, ki jih izdajatelj ni preveril. Pride približno ena vrednost na uro, običajno stara od 45 do 90 minut. Vsako jezero meri gladino od svoje ničle, zato gladin dveh jezer ni mogoče primerjati. Pretok Drave, Möll in Mure uravnavajo elektrarne. Slovenske visokovodne vrednosti za te postaje ne veljajo, zato opozoril iz njih ni.",
@@ -569,6 +570,7 @@
     "none": "licenca ni navedena",
     "perSet": "licenca pri vsakem naboru posebej",
     "ours": {
+      "tes_emissions": "Termoelektrarna Šoštanj (te-sostanj.si)",
       "hrastnica": "Lokalni vodomeri na potoku Hrastnica",
       "sora_quality": "Lokalni senzorji na Poljanski Sori pri Zmincu"
     }
@@ -845,6 +847,7 @@
     "land surface": "Na tleh",
     "road surface": "Na cesti",
     "atmosphere column": "Višje v ozračju",
+    "flue gas": "V dimnih plinih",
     "traffic": "Promet",
     "power grid": "Elektrika",
     "gas grid": "Plin",
@@ -1909,6 +1912,7 @@
       "sensware": "Postaje v krajih (SensWare)",
       "hrastnica": "Potok Hrastnica (lokalni vodomeri)",
       "sora_quality": "Voda Poljanske Sore (lokalni senzorji)",
+      "tes_emissions": "Izpusti termoelektrarne Šoštanj",
       "port_koper": "Hrup in prah (Luka Koper)",
       "nova_gorica_traffic": "Promet v Novi Gorici po urah (Telraam)",
       "lpt_parking": "Parkirišča v Ljubljani (LPT)",

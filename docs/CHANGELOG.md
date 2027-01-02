@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2027-01-02: Emissions of the Šoštanj power plant (code)
+
+- New source `tes_emissions`, with a login only: carbon monoxide, nitrogen oxides, sulphur dioxide and dust in the flue gas of units 5 and 6, a mean for each day, from the plant's own page. Asked once a day at 19:40 UTC; the page shows 7 days, so the next day fills a missed one. After a refusal nothing is asked for 24 hours.
+- The eight series stand at the plant that the map already has (TE Šoštanj). Their chart shows the limit that the plant gives as a line; nothing opens an alert.
+- Four new quantities in a setting of their own, "flue gas", so that they never mix with the air outside.
+- To deploy: pull; restart loader and API; start the job `tes_emissions`; `python -m soca_fm.registry sync`; `python -m soca_fm.rules sync`, if the restart does not do it; build the web. No migration.
+
 ## 2027-01-02: Running bands on the boards of the portals (code)
 
 - The board of a municipality's portal has the two running bands under its map: what goes on in the municipality and in the neighbours it shows, and what lies ahead. ARSO's warnings are those of its own region only, as at the top of the board. The side keeps its height; on a phone one band stays at the lower edge. Every item leads to a page of the portal.

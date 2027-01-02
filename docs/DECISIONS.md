@@ -4096,3 +4096,21 @@ The battery alone pays back soonest; every kW of panels adds to what is left and
 **Price.** The guard was checked on values that were looked at one by one: of 76 false ones at these stations none passes, and of 21 real ones none is lost. The false ones were mostly found by the same ratio, so this does not prove it. 57 more at these stations could not be judged, most of them at Rudno polje; the guard stops them all, and some may have been gusts of thunderstorms. 
 
 **The live weather is read every ten minutes.** ARSO makes the file anew every ten minutes, with the strongest gust of those ten minutes only, and says in it that it is meant to be fetched so. Read every half hour, two of three gusts were lost. Now it is asked for 13 minutes after the time of the values (`AT_MIN` in `ingest/arso_live.py`). The first choice, 8 minutes, was wrong: the file fills slowly, and a station that is not in it yet is lost. Of 662 files that we kept, those fetched after 7 to 10 minutes often lacked stations, those after 12 to 16 never; the other feeds stay at their times. atena still steps in only after 45 minutes without values. With every ten minutes the same replay gives about 126 warnings and 16 alarms a year, at most 14 warnings and 5 alarms at once; the limits stay. No file that we read has the strongest gust of an hour.
+
+## D-241: Emissions of the Šoštanj power plant, at the plant and with a login only (2027-01-02)
+
+**Context.** The plant shows on its page what the chimneys of units 5 and 6 give off: CO, NOx, SO2 and dust, a mean for each of the last 7 days, with the limit value and marks for faults and start-ups. No other source here has emissions; EIMV and ARSO measure the air round the plant.
+
+**Decision.**
+
+- **Only the emissions.** The electricity of the same page is left out: ENTSO-E has it for both units.
+- **At the plant that is here already.** A key holds the EIC code of the unit, and the series finds its plant by it, as the generation of ENTSO-E does (D-175). No second place is made, and the plant itself stays public.
+- **Quantities of their own** (`stack_co`, `stack_nox`, `stack_so2`, `stack_dust`; setting "flue gas"). Under the quantities of the air they would stand in its maps, comparisons and alerts.
+- **The limit is a line, not an alert.** It comes from the page with every round (`legal_limits` in the metadata, rule `stack_limit` of level info). A limit for a daily mean has exceptions in the permit, for start-ups among others, which we do not know.
+- **Zero stays zero.** The page writes 0 for a unit that stands still. A day without a number has no value, and today is left out.
+- **One request a day,** in the evening, for the last 7 days. What is silent for longer than a week is lost: the page has no history.
+- **With a login only:** no licence is stated.
+
+**Not known.** What the marks look like (all were empty), the reference conditions of the values, and whether they are validated.
+
+**Also.** A rule that only draws a line is now found for quantities that no other rule names (`rules.engine.catalogue`).

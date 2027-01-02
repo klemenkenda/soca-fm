@@ -2,7 +2,7 @@
 const FIELDS: [RegExp, string][] = [
   [/^dose_rate/, 'radioactivity'],
   [/^(discharge|water_|groundwater|sea_|wave_|salinity|turbidity|dissolved_oxygen|sediment|inflow|channel)/, 'field-water'],
-  [/^(pm\d|no2|nox|o3|so2|co$|co_|nh3|benzene|dust|pollen|aerosol|hcho)/, 'field-air'],
+  [/^(pm\d|no2|nox|o3|so2|co$|co_|stack_|nh3|benzene|dust|pollen|aerosol|hcho)/, 'field-air'],
   [/^(electric|energy|gas_|power|reactive|voltage|renewable|installed|unavailable|transfer|reserve|congestion|lamp|dimming|fuel|solar_irradiation)/, 'field-energy'],
   [/^(traffic|vehicle|travel|road_acc|road_occ|parking|parked|vacant|bicycle|bikes|docks|daily_traffic|active_traffic|charging)/, 'field-traffic'],
   [/^(emergency|intervention|injured|earthquake|lightning)/, 'field-safety'],

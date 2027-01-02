@@ -157,6 +157,10 @@ GAS = {
     "Gas injection into storage": "Polnjenje skladišč plina", "Gas withdrawal from storage": "Praznjenje skladišč plina",
     "LNG inventory": "Zaloga utekočinjenega plina", "LNG send-out into the grid": "Oddaja utekočinjenega plina v omrežje",
 }  # fmt: skip
+STACK = {
+    "Carbon monoxide": "Ogljikov monoksid", "Nitrogen oxides": "Dušikovi oksidi", "Sulphur dioxide": "Žveplov dioksid",
+    "Dust": "Prah",
+}  # fmt: skip
 TOWARDS = {"East": "vzhodu", "North": "severu"}
 WAY = {"entry": "vstop", "exit": "izstop"}
 
@@ -225,6 +229,7 @@ def _border(what: str) -> Callable[[re.Match[str]], str]:
 
 # Names built from parts. A part that is in none of the tables leaves the name as it is
 _BUILT: tuple[tuple[str, Callable[[re.Match[str]], str]], ...] = (
+    (r"(.+) in the flue gas, (TE Šoštanj \d)", lambda m: f"{STACK[m[1]]} v dimnih plinih, {m[2]}"),
     (
         r"Fuel price, (.+), (with|without) taxes \(EU Oil Bulletin\)",
         lambda m: f"{_price(m[1])} {_TAXES[m[2]]} (naftni bilten EU)",

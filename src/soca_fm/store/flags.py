@@ -45,6 +45,7 @@ _BY_SOURCE: dict[str, dict[str, int]] = {
     "drinking_water": {"below_detection": BELOW_DETECTION, "above_range": ABOVE_RANGE, "fewer_than": FEWER_THAN},
     "airport_reports": {"above_range": ABOVE_RANGE},  # visibility "9999" and CAVOK: 10 km or more
     "hrastnica": {"replaced": INVALID, "filled": INVALID},  # shorter steps are there now; the gauge was silent
+    "tes_emissions": {"fault": SUSPECT, "start_up": OTHER},  # marks of the plant beside a day
     "river_quality": {"below_detection": BELOW_DETECTION},
     "port_koper": {"below_detection": BELOW_DETECTION},
     "arso_river_quality": {"below_detection": BELOW_DETECTION},

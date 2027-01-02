@@ -562,6 +562,10 @@ sora_quality,oxygen_saturation,Saturation of the Poljanska Sora with oxygen,wate
 sora_quality,water_temp_c,Water temperature of the Poljanska Sora,water temperature,water_temperature,°C,surface water,yes,measured,-1,35,unchecked values of local sensors; not ARSO's gauge
 sora_quality,ph,pH of the Poljanska Sora,water quality,water_ph,1,surface water,yes,measured,0,14,unchecked values of local sensors
 sora_quality,redox_mv,Redox potential of the Poljanska Sora,water quality,water_redox,mV,surface water,yes,measured,-1000,1200,unchecked values of local sensors; against which electrode is not said
+tes_emissions,stack_co,"Carbon monoxide in the flue gas, {unit_name}",emission concentration,stack_co,mg/m3,flue gas,,measured,0,20000,"the plant's own values in the chimney, not in the air outside; 0 is what the page says for a unit that stands still"
+tes_emissions,stack_nox,"Nitrogen oxides in the flue gas, {unit_name}",emission concentration,stack_nox,mg/m3,flue gas,,measured,0,10000,"the plant's own values in the chimney, not in the air outside; 0 is what the page says for a unit that stands still"
+tes_emissions,stack_so2,"Sulphur dioxide in the flue gas, {unit_name}",emission concentration,stack_so2,mg/m3,flue gas,,measured,0,20000,"the plant's own values in the chimney, not in the air outside; 0 is what the page says for a unit that stands still"
+tes_emissions,stack_dust,"Dust in the flue gas, {unit_name}",emission concentration,stack_dust,mg/m3,flue gas,,measured,0,5000,"the plant's own values in the chimney, not in the air outside; 0 is what the page says for a unit that stands still"
 airport_reports,air_temp_c,Air temperature,air temperature,air_temperature,°C,air,yes,measured,-50,50,whole degrees in the reports
 airport_reports,dew_point_c,Dew point,dew point,dew_point,°C,air,yes,measured,-60,35,whole degrees in the reports
 airport_reports,wind_speed_ms,Mean wind speed (10 min),wind speed,wind_speed,m/s,air,yes,measured,0,75,reported in whole knots

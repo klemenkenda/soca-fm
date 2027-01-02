@@ -542,6 +542,7 @@
     "sensware": "Indicative values of low-cost sensors that towns have put up; not the official network. Two short looks in December 2026 found dust and, in Kranj and Idrija, temperature close to ARSO's stations. Nitrogen dioxide, ozone and the other temperatures did not agree and are not shown. The noise level is not measured by the rules on limit values, so do not compare it with them.",
     "hrastnica": "Unchecked water levels of local gauges on the stream Hrastnica, not ARSO's. They come from files that the owner hands over now and then, so they are not live. The values are means over steps of about 26 to 44 minutes, so short peaks are lower than they were. Where a gauge was silent the files repeat its last value; we leave out the long repetitions, but short ones may remain. Each gauge has a zero point of its own, and we do not know it: do not compare the levels of two gauges.",
     "sora_quality": "Unchecked values of local sensors in the Poljanska Sora at Zminec; not ARSO's and no official assessment of the state of the river. Oxygen and redox potential come in whole numbers. The place of the sensors is assumed: that of ARSO's gauge.",
+    "tes_emissions": "The power plant's own daily means, measured in the chimneys of units 5 and 6. This is not the air that people breathe: compare it with the limit beside it, not with air quality. 0 stands for a unit that was not running. Whether the values are validated is not stated.",
     "port_koper": "The port's own raw values. The noise is measured inside the port, not at the houses, and the port calls it informative. Which particles the dust value counts is not stated: it is not PM10.",
     "lpt_parking": "Free spaces for visitors every 10 minutes, from the page of the city's company LPT. Only car parks that give a number are here: not the P+R sites, nor those for tenants only.",
     "ehyd": "Raw readings of gauges in Austria that the publisher has not checked. About one value an hour arrives, normally 45 to 90 minutes old. Each lake counts its level from its own zero, so levels of two lakes cannot be compared. Power plants regulate the Drava, the Möll and the Mura. No Slovenian high-water levels hold for these gauges, so they raise no warnings.",
@@ -557,6 +558,7 @@
     "none": "no licence stated",
     "perSet": "licence stated for each data set",
     "ours": {
+      "tes_emissions": "Termoelektrarna Šoštanj (te-sostanj.si)",
       "hrastnica": "Local gauges on the stream Hrastnica",
       "sora_quality": "Local sensors on the Poljanska Sora at Zminec"
     }
@@ -819,6 +821,7 @@
     "land surface": "On the ground",
     "road surface": "On the road",
     "atmosphere column": "High in the air",
+    "flue gas": "In flue gas",
     "traffic": "Traffic",
     "power grid": "Electricity",
     "gas grid": "Gas",
@@ -1839,6 +1842,7 @@
       "sensware": "Stations of towns (SensWare)",
       "hrastnica": "Stream Hrastnica (local gauges)",
       "sora_quality": "Water of the Poljanska Sora (local sensors)",
+      "tes_emissions": "Emissions of the Šoštanj power plant",
       "port_koper": "Noise and dust (Port of Koper)",
       "nova_gorica_traffic": "Traffic in Nova Gorica by the hour (Telraam)",
       "lpt_parking": "Car parks of Ljubljana (LPT)",
