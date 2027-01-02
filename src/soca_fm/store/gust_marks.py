@@ -1,7 +1,8 @@
 """Wind of ARSO's half-hourly archive that was not measured, marked ``invalid`` in the store and in the files. For one time.
 
 The archive has a gust of 999 m/s where there was none, and at some stations a mean wind that contains it; at three
-stations the gusts of some weeks are false, and one had a dead sensor. ``arso_meteo.mark_wind`` marks them in every table that is fetched from now on.
+stations the gusts of some weeks are false, one had a dead sensor, and single gusts are false (``listed``, counted by
+themselves). ``arso_meteo.mark_wind`` marks them in every table that is fetched from now on.
 This is for those that are there already; no value is changed and none goes, and ARSO is not asked.
 
     python -m soca_fm.store.gust_marks           what would be marked; writes nothing
@@ -88,6 +89,20 @@ def _stored(conn: Conn, wrong: pd.DataFrame) -> Days:
     return days
 
 
+def _listed(wrong: pd.DataFrame, days: Days, conn: Conn) -> dict[str, Any]:
+    """Of the list of single false gusts: how many are there, how many lack the mark, and which are not there as listed."""
+    single = arso_meteo.single_gusts()
+    there = set(zip(wrong["series_id"], pd.to_datetime(wrong["timestamp"], utc=True), strict=True))
+    found = conn.execute("SELECT key, series_id FROM series WHERE key = ANY(%s)", [sorted(set(single["series_id"]))])
+    ids = {key: int(i) for key, i in found}
+    bare = {(i, ts) for part in days.values() for i, ts, _ in part}
+    return {
+        "values": len(single),
+        "to_mark": sum((ids.get(g.series_id), g.timestamp.to_pydatetime()) in bare for g in single.itertuples()),
+        "not_found": [f"{g.station} {g.time}" for g in single.itertuples() if (g.series_id, g.timestamp) not in there],
+    }
+
+
 def run(apply: bool = False, conn: Conn | None = None) -> dict[str, Any]:
     files, wrong = _tables()
     with db.use(conn) as c:
@@ -101,6 +116,7 @@ def run(apply: bool = False, conn: Conn | None = None) -> dict[str, Any]:
             "days": len(days),
             "months": len({(d.year, d.month) for d in days}),
             "files": len(files),
+            "listed": _listed(wrong, days, c),
         }
         if not apply:
             return out

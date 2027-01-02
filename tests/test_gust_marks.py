@@ -65,9 +65,25 @@ def test_of_a_dead_sensor_only_the_zeros_of_that_time_are_marked():
     assert "quality_flag" not in arso_meteo.mark_wind(table("00001", [0.0] * 4, [0.0] * 4, times))  # a calm elsewhere
 
 
+def test_the_list_of_single_gusts_is_sound():
+    t = arso_meteo.single_gusts()
+    assert len(t) == 83 and not t.duplicated(["station", "time"]).any()
+    assert t["value"].between(20, 50).all() and t["reason"].str.startswith(("mean wind", "the same 34.1")).all()
+
+
+def test_a_listed_gust_is_marked_by_station_time_and_value_and_nothing_else():
+    times = ["2016-01-02 04:00", "2016-01-02 04:30", "2016-01-02 05:00"]
+    gusts, means = [1.0, 49.4, 1.2], [0.8, 0.8, 0.9]
+    assert wrong(table("2250", gusts, means, times)) == [("max", 30)]
+    assert wrong(table("2250", [1.0, 9.4, 1.2], means, times)) == []  # ARSO has corrected it
+    assert wrong(table("2250", [49.4, 1.0, 1.2], means, times)) == []
+    assert wrong(table("2251", gusts, means, times)) == []
+
+
 FILES = {
     "halfhourly_00001_2021": table("00001", [3.0, 999.0, 999.0, 3.1, 2.8, 3.0], [2.0, 999.0, 2.2, 2.1, 1.9, 2.0]),
     "halfhourly_1859_2019": table("1859", [44.0, 2.0], [1.0, 1.0], ["2019-06-01 10:00", "2019-06-02 10:00"]),
+    "halfhourly_2250_2016": table("2250", [1.0, 49.4], [0.8, 0.8], ["2016-01-02 04:00", "2016-01-02 04:30"]),
     "halfhourly_00003_2021": table("00003", [3.0] * 6, [2.0] * 6),
 }
 
@@ -89,20 +105,22 @@ def stored(store):  # noqa: F811
 def right(store, before):  # noqa: F811
     got = rows(store)
     assert [r[:3] for r in got] == [r[:3] for r in before]  # no value changed, none gone
-    assert sorted(r[2] for r in got if r[3] == 4) == [2.0, 44.0, 999.0, 999.0, 999.0] and {r[3] for r in got} == {0, 4}
+    assert sorted(r[2] for r in got if r[3] == 4) == [2.0, 44.0, 49.4, 999.0, 999.0, 999.0] and {r[3] for r in got} == {0, 4}
 
 
 def test_the_stored_ones_are_marked(stored):
     before = rows(stored)
     said = marks.run()
-    assert said == {"applied": False, "values": 5, "by_station": {"00001:veter_hitrost": 1, "00001:veter_max_hitrost": 2, "1859:veter_max_hitrost": 2},
-                    "to_mark": 5, "days": 3, "months": 2, "files": 2}
-    assert rows(stored) == before and marks.run() == said  # nothing written
+    listed = said.pop("listed")
+    assert said == {"applied": False, "values": 6, "by_station": {"00001:veter_hitrost": 1, "00001:veter_max_hitrost": 2, "1859:veter_max_hitrost": 2, "2250:veter_max_hitrost": 1},
+                    "to_mark": 6, "days": 4, "months": 3, "files": 3}
+    assert (listed["values"], listed["to_mark"], len(listed["not_found"])) == (83, 1, 82) and "2250 2016-01-02 04:30" not in listed["not_found"]
+    assert rows(stored) == before and marks.run() == said | {"listed": listed}  # nothing written
     done = marks.run(apply=True)
-    assert (done["to_mark"], done["written_by_loader"], done["left"]) == (5, 0, 0)
+    assert (done["to_mark"], done["written_by_loader"], done["left"]) == (6, 0, 0)
     right(stored, before)
     again = marks.run()
-    assert (again["values"], again["to_mark"], again["files"]) == (5, 0, 0)
+    assert (again["values"], again["to_mark"], again["files"], again["listed"]["to_mark"]) == (6, 0, 0, 0)
     assert [f for f in loader.missing(arso_meteo.NAME)[0] if f.bytes] == []  # the loader has nothing to do
 
 
@@ -127,5 +145,5 @@ def test_another_value_in_the_store_is_refused(stored, capsys):
     with stored.connect() as c:
         c.execute("UPDATE obs SET value = 9 WHERE value = 44")
     before = rows(stored)
-    assert marks.main(["--apply"]) == 2 and "1 of 5" in capsys.readouterr().err
+    assert marks.main(["--apply"]) == 2 and "1 of 6" in capsys.readouterr().err
     assert rows(stored) == before

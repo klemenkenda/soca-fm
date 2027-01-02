@@ -1562,8 +1562,10 @@ test('a measured gust above its limit is on the first page, on the board and amo
     lon: 15.1,
     lat: 46.3,
   };
+  // the warning below the alarm is open too: it must not lie over the alarm, nor be told beside it
+  const below = { ...gust, alert_id: 10, level: 'warning', rule: 'gust_area_warning', threshold: 20, title: 'Example: the warning below' };
   const alerts = table['GET /api/v1/alerts']!.body as { items: object[] };
-  table['GET /api/v1/alerts'] = { body: { ...alerts, items: [...alerts.items, gust] } };
+  table['GET /api/v1/alerts'] = { body: { ...alerts, items: [...alerts.items, gust, below] } };
   await serveApi(page, table);
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('/');
@@ -1571,11 +1573,13 @@ test('a measured gust above its limit is on the first page, on the board and amo
   await expect(page.getByText("gusts up to 108 km/h, project's own limit 90 km/h")).toBeVisible();
   const mark = page.locator('svg[role="img"] g[data-alert=alarm]');
   await expect(mark).toHaveCount(1);
+  await expect(page.locator('svg[role="img"] g[data-alert]')).toHaveCount(1);
+  await expect(page.getByText(below.title)).toHaveCount(0);
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/gust-now.png' });
   await page.goto('/board');
   await expect(page.getByRole('main').getByText('gusts up to 108 km/h')).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/gust-board.png' });
-  await page.goto('/situation?alert=11');
+  await page.goto('/situation?alert=10'); // a link to the warning opens the alarm
   await expect(page.getByRole('heading', { name: gust.title })).toBeVisible();
   await expect(page.getByText('108 km/h').first()).toBeVisible();
 });
@@ -2476,7 +2480,7 @@ test('Slovenia now on a busy evening: the column stays as short as the map besid
   table['GET /api/v1/events/summary'] = { body: { start: new Date(hour - 168 * 3_600_000).toISOString(), end: new Date(hour).toISOString(), cell_deg: 0.05, by_hour: [], cells: [], attribution: [] } };
   const credit = (i: number) => ({ source: `s${i}`, title: `Source ${i}`, publisher: `Publisher ${'of long names '.repeat(5)}${i}`, attribution: null, licence: 'CC BY 4.0', licence_url: null });
   const attribution = many(12, credit);
-  table['GET /api/v1/alerts'] = { body: { items: many(25, (i) => ({ ...ALERT, alert_id: i, title: `${ALERT.title} ${'and again '.repeat(i)}` })), next: null, attribution } };
+  table['GET /api/v1/alerts'] = { body: { items: many(25, (i) => ({ ...ALERT, alert_id: i, subject: `series:${i}`, title: `${ALERT.title} ${'and again '.repeat(i)}` })), next: null, attribution } };
   await serveApi(page, table);
   await page.route(/\/api\/v1\/events\?(?!.*format=geojson)/, (route) => {
     const q = new URL(route.request().url()).searchParams;

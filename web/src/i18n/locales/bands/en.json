@@ -11,6 +11,21 @@
       "forecast": "our forecast"
     },
     "over": "over {{threshold}} ({{label}}), probability {{p}}%",
+    "ownLimit": "above the project's own limit",
+    "gusts": {
+      "warning": "Strong gusts of wind",
+      "alarm": "Very strong gusts of wind"
+    },
+    "above": {
+      "first high-water level": "Above the first high-water level",
+      "second high-water level": "Above the second high-water level",
+      "third high-water level": "Above the third high-water level",
+      "information threshold": "Above the information threshold",
+      "alert threshold": "Above the alert threshold",
+      "warning level": "Above the warning level",
+      "alarm level": "Above the alarm level"
+    },
+    "aboveLimit": "Above the limit: {{label}}",
     "from": "from {{time}}",
     "since": "since {{time}}",
     "until": "until {{time}}",

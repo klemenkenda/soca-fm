@@ -9,6 +9,20 @@ Times are local (CET) unless marked UTC.
 - The board of a municipality's portal has the two running bands under its map: what goes on in the municipality and in the neighbours it shows, and what lies ahead. ARSO's warnings are those of its own region only, as at the top of the board. The side keeps its height; on a phone one band stays at the lower edge. Every item leads to a page of the portal.
 - To deploy: pull, build the web. No migration, no restart.
 
+## 2027-01-02: A place with an alarm is no longer told again with its warning (code)
+
+- A gust above the limit of an alarm is above that of a warning too, and both alerts are open. On the map of "Slovenija zdaj" the warning lay over the alarm, which could not be seen; the list, the number at the menu, the situation board and the running bands told the place twice. Now of the open alerts for the same series and kind only the most serious is shown and counted, for rivers above their second mark too. The page of alerts goes on showing all.
+- A link to the warning opens the alarm that followed it. On the map of "Slovenija zdaj" an alarm is drawn above the warnings beside it.
+- On the situation board a warning among events keeps its name alone where its numbers would cover the icon of one.
+- In the bands a group says what happens: "Močni sunki vetra (3)", "Nad prvo visokovodno vrednostjo (5)".
+- To deploy: pull, build the web. No migration, no restart.
+
+## 2027-01-02: 83 single false gusts are marked (code)
+
+- At ten stations of ARSO's half-hourly archive single gusts of 20 to 49.5 m/s stand in calm air, with nothing like it in the readings beside them or at the neighbours: Rudno polje 29, Portorož - letališče 20 (17 of them exactly 34.1), Murska Sobota 14, Podčetrtek 6, Sotinski breg 6, Ilirska Bistrica - Koseze 3, Koper Kapitanija 2, Maribor - letališče, Kum and Podnanos 1 each. They are `invalid` now; no value is changed or dropped.
+- It is a list with a reason for each (`ingest/assets/arso_gusts.csv`) and no rule, because the gust of a thunderstorm can look much like them. 40 more at Rudno polje are unclear and stay as they are.
+- To deploy, with the entry "Gusts of 999 m/s" in one go: pull, `python -m soca_fm.store.gust_marks` (must say `to_mark` 15720, `days` 422, `files` 41, and under `listed` `to_mark` 83 and nothing in `not_found`), `--apply`, then `store.stale` once (65 months). If that entry was applied before: `to_mark` 83.
+
 ## 2027-01-02: Running bands under the situation board (code)
 
 - The two bands of "Slovenija zdaj" stand under the situation board too, above the lower edge of the screen. The board takes the height that is left and still fits without scrolling; on a phone there is one band. The day of August 2023 has no bands, for they tell what goes on now.
@@ -37,7 +51,7 @@ Times are local (CET) unless marked UTC.
 
 ## 2027-01-02: ARSO's live weather is read every ten minutes (code, D-240)
 
-- The file of the live weather has the newest values only and is made anew every ten minutes. It was read every half hour, so two of three gusts were lost. Now it is read every ten minutes, 8 minutes after the time of the values, where it was about 12. It is the same small file, asked for with `If-None-Match` through the shared gate: 96 requests a day more, of at most 1,500. Rivers, wells and air stay at their times. After a refusal it stops as before.
+- The file of the live weather has the newest values only and is made anew every ten minutes. It was read every half hour, so two of three gusts were lost. Now it is read every ten minutes, 13 minutes after the time of the values, at the minutes that end in 3 (`AT_MIN`). From 01:26 to the deploy of this correction it was asked for after 8 minutes, which was too early: the file fills slowly, the poll of 01:28 had new values of 52 stations where the one before had 85, and what is missing then is lost. Of 662 files that we kept, those fetched after 7 to 10 minutes often lacked stations, those after 12 to 16 never; from 17 on the next file begins. It is the same small file, asked for with `If-None-Match` through the shared gate: 96 requests a day more, of at most 1,500. Rivers, wells and air stay at their times. After a refusal it stops as before.
 - atena steps in for a feed after 1.5 of its periods, which would have been 15 minutes here: one late file, and both machines had asked ARSO. It now waits 45 minutes at least, as before for the weather (`TAKE_OVER_S`).
 - A poller's feed can now be asked at a fixed place of the clock (`FeedSpec.at`).
 - The rain of the stations for the forecasts of rivers and groundwater counted readings to know whether a step was whole. It now counts half hours with a reading, or an hour of readings every ten minutes would have passed for six hours.
