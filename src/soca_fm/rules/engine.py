@@ -111,7 +111,8 @@ SELECT s.series_id, s.key, so.name AS source, s.variable, q.code AS quantity, q.
 def catalogue(conn: Conn, rules: list[Rule], ids: list[int] | None = None) -> dict[int, Series]:
     """The series of the quantities that threshold and flatline rules name. ``ids``: only these
     (their stations' other series are read too, for what a station says once for all of them)."""
-    named = [r for r in rules if r.kind in ("threshold", "flatline", "spike", "jump") and r.alerts]
+    # a rule that only draws a line opens nothing: its quantities are read where somebody asks for single series
+    named = [r for r in rules if r.kind in ("threshold", "flatline", "spike", "jump") and (r.alerts or ids is not None)]
     quantities = sorted({q for r in named for q in r.quantities if q != "*"})
     want = {kind: sorted({q for r in named if r.value_from.startswith(kind) for q in r.quantities})
             for kind in ("series_meta", "entity_attr")}  # fmt: skip
