@@ -3126,6 +3126,14 @@ for (const [name, width, height, calm] of [['laptop', 1512, 812, false], ['low',
     await expect(gusts).toHaveCount(calm ? 0 : 1);
     if (!calm) await expect(gusts).toContainText(/Travnik.*gusts up to 92 km\/h.*limit 70 km\/h, since/);
     await expect(list.getByRole('link', { name: 'Travnik, gusts up to 92 km/h' })).toHaveCount(calm ? 0 : 1);
+    // the running bands, with pages of the portal behind them, under the map and over nothing
+    const bands = page.locator('[data-bands]');
+    await expect(bands.getByRole('region')).toHaveCount(name === 'phone' ? 1 : 2);
+    if (!calm) await expect(bands.getByRole('link', { name: /Travnik.*gusts up to 92 km\/h/ }).first()).toHaveAttribute('href', /^\/org\/example\/(entities\/\d+|alerts)$/);
+    expect(await bands.getByRole('link').evaluateAll((all) => all.filter((x) => !x.getAttribute('href')!.startsWith('/org/example/')).length)).toBe(0);
+    const [under, ground] = [(await bands.boundingBox())!, (await page.locator('.leaflet-container').boundingBox())!];
+    if (name !== 'phone') expect(under.y).toBeGreaterThanOrEqual(ground.y + ground.height);
+    expect(under.y + under.height).toBeLessThanOrEqual(height + 1);
     // bicycles, parking and fuel are one line and no marks
     await expect(page.getByRole('region', { name: 'In the municipality now' })).toContainText('free bicycles: 22 · free parking: 140 · diesel: €1.68/l');
     await expect(list.getByRole('link', { name: /Bicycles 1|Garage|Pumps/ })).toHaveCount(0);
