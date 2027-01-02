@@ -20,3 +20,8 @@ a.item:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 .tag { padding: 0.08em 0.5em; font-size: 0.8em; font-weight: 600; color: var(--fg); border: 1px solid var(--line-strong); border-radius: 0.4em; }
 .tag[data-of='official'] { color: var(--panel-solid); background: var(--fg); border-color: var(--fg); }
 .tag[data-of='forecast'] { border-style: dashed; border-color: var(--muted); }
+/* Under the situation board, which takes what is left of the height. */
+.under { --letters: clamp(14px, 1vw, 34px); --bands: calc(var(--letters) * 4.6 + 2px); --screen-h: calc((100vh - var(--bands)) / 100); }
+.single { --bands: calc(var(--letters) * 2.3 + 1px); }
+.edge { position: fixed; z-index: 2001; inset: auto 0 0; font-size: var(--letters); }
+.edge .band { box-sizing: border-box; }

@@ -14,6 +14,8 @@ import { LoadKey } from '../components/board/LoadKey';
 import { ClockFace } from '../components/board/ClockFace';
 import { AlertIcon } from '../components/alerts/AlertIcon';
 import { glyphOf, measuredIn, shapeOf } from '../components/alerts/kinds';
+import { Bands } from '../components/board/bands/Bands';
+import bands from '../components/board/bands/bands.module.css';
 import css from '../components/board/board.module.css';
 import { DemoButton } from '../components/board/demo/DemoButton';
 import { Glyph } from '../components/board/Glyph';
@@ -28,7 +30,7 @@ import { HEIGHT, inBox, pathOf, project, unproject, WIDTH } from '../components/
 import { RoadIcon } from '../components/roadWeather/RoadIcon';
 import type { RoadPoint } from '../components/roadWeather/useRoadWeather';
 import { dateFormat, formatClock, formatNumber, formatSoon, formatTime, formatUnit } from '../format';
-import { useNow } from '../hooks';
+import { useNarrow, useNow } from '../hooks';
 import { Mark as Logo } from '../shell/Shell';
 import { useWatch } from '../shell/Wall';
 import { placeName } from '../placeName';
@@ -70,7 +72,15 @@ export function LiveBoard({ problem = null }: { problem?: string | null }) {
   const live = useLive(i18n.language);
   const line =
     problem ?? (live.failed || roads.isError ? t('board.incomplete') : me.data?.anonymous ? t('board.loggedOut') : null);
-  return <BoardPicture data={live} line={line} clock={<Clock />} linked />;
+  const narrow = useNarrow();
+  return (
+    <div className={`${bands.under} ${narrow ? bands.single : ''}`}>
+      <BoardPicture data={live} line={line} clock={<Clock />} linked />
+      <div className={bands.edge}>
+        <Bands one={narrow} />
+      </div>
+    </div>
+  );
 }
 
 /** What the board draws of `data`, the present or a day of the past. `line`: what is wrong with the board itself.

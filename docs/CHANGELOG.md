@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2027-01-02: Running bands under the situation board (code)
+
+- The two bands of "Slovenija zdaj" stand under the situation board too, above the lower edge of the screen. The board takes the height that is left and still fits without scrolling; on a phone there is one band. The day of August 2023 has no bands, for they tell what goes on now.
+- Names of warnings lay on each other where many stand close, more so since the gusts. Where there is no room, a warning now keeps only its name without the numbers, and one that is no alarm gives up the name too. The numbers are in the band and behind the mark.
+- To deploy: pull, build the web. No migration, no restart.
+
 ## 2027-01-02: The means can be refreshed in the first days of January too (code)
 
 - `python -m soca_fm.store.maintenance aggregates` refreshes year by year up to one day ago. On 2 January the new year has no whole hour or day before that, TimescaleDB refuses such a window ("refresh window too small"), and the run stopped; so did the database tests of every pull request. A year without a whole bucket (of UTC) is now passed over and left to the views' own refresh.

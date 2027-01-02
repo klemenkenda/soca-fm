@@ -4,7 +4,7 @@
   --vw: var(--screen-w, 1vw); --vh: var(--screen-h, 1vh); /* a board that is not the whole screen gives its own size */
   --w: min(calc(var(--vw) * 100), calc(calc(var(--vh) * 100) * var(--ratio))); --u: calc(var(--w) / 1000);
   --risk-flood: var(--field-water); --risk-landslide: #96622c; --risk-wildfire: #c9541a;
-  position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; overflow: hidden; background: var(--bg); color: var(--fg);
+  position: fixed; inset: 0 0 var(--bands, 0px); z-index: 2000; display: grid; place-items: center; overflow: hidden; background: var(--bg); color: var(--fg);
 }
 :global([data-theme='dark']) .board { --risk-landslide: #c99559; --risk-wildfire: #f08a4b; }
 .map { position: relative; isolation: isolate; width: var(--w); height: calc(var(--w) / var(--ratio)); }

@@ -109,6 +109,7 @@ test('it is the board itself with the data of that day, says so all the time, an
   expect(screen.getByText('250 m³/s')).toBeInTheDocument();
   expect(screen.getByText('mean of the day')).toBeInTheDocument();
   expect(screen.queryByText('Zdaj')).not.toBeInTheDocument(); // nothing of the present among it
+  expect(document.querySelector('[data-bands]')).toBeNull(); // the bands tell of the present only
   expect(screen.queryByText('Potok')).not.toBeInTheDocument();
   to(600);
   expect(screen.getByText('our model: on Sat')).toBeInTheDocument();
@@ -117,7 +118,7 @@ test('it is the board itself with the data of that day, says so all the time, an
   expect(screen.queryByRole('link', { name: /Reka/ })).not.toBeInTheDocument(); // no mark leads to the data of the present
   await userEvent.click(screen.getByRole('button', { name: 'Back to live' }));
   await gone();
-  expect(await screen.findByText('Zdaj')).toBeInTheDocument();
+  expect((await screen.findAllByText('Zdaj')).length).toBeGreaterThan(0); // on the map and in the band
   expect(calls.every((c) => c.method === 'GET')).toBe(true);
 });
 
