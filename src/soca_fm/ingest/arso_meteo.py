@@ -46,7 +46,7 @@ import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from functools import partial
+from functools import lru_cache, partial
 from pathlib import Path
 
 import pandas as pd
@@ -264,21 +264,34 @@ DEAD_WIND = [
 ]
 
 
+@lru_cache
+def single_gusts() -> pd.DataFrame:
+    """Single false gusts (``assets/arso_gusts.csv``: station, time in UTC, value, reason), with their series. A list and no
+    rule: the gust of a thunderstorm can look much like them. One whose value ARSO has corrected since is left alone."""
+    with (Path(__file__).parent / "assets" / "arso_gusts.csv").open(encoding="utf-8", newline="") as f:
+        t = pd.read_csv(f, dtype={"station": str})
+    key = "arso:meteo:halfhourly:" + t["station"] + ":veter_max_hitrost"
+    return t.assign(series_id=key, timestamp=pd.to_datetime(t["time"], utc=True))
+
+
 def mark_wind(df: pd.DataFrame) -> pd.DataFrame:
     """Half-hourly gusts that are no measurement, marked ``invalid``: 999, and those of ``BAD_GUSTS``, and
-    the zeros of ``DEAD_WIND``, the mean too. The mean wind beside
+    the zeros of ``DEAD_WIND``, the mean too, and the ``single_gusts``. The mean wind beside
     a 999 is marked only where it is spoilt: above ``MEAN_LIMIT``, or three times the nearest mean within an hour
     that has no 999 beside it (ten minutes in which one reading of many was 999 can have a mean of 14)."""
     parts = df["series_id"].str.extract(r"^arso:meteo:halfhourly:([^:]+):(veter_max_hitrost|veter_hitrost)$")
     station, gust, mean = parts[0], parts[1].eq("veter_max_hitrost"), parts[1].eq("veter_hitrost")
     value, ts = pd.to_numeric(df["value"], errors="coerce"), pd.to_datetime(df["timestamp"], utc=True)
     none = gust & value.eq(NO_GUST)
-    wrong = none.copy()
+    wrong, here_too = none.copy(), set(station[gust].unique())
     for sid, a, b, _ in BAD_GUSTS:
         wrong |= gust & station.eq(sid) & value.notna() & ts.between(pd.Timestamp(a, tz="UTC"), pd.Timestamp(b, tz="UTC"))
     for sid, a, b, _ in DEAD_WIND:
         dead = (gust | mean) & station.eq(sid) & value.eq(0)
         wrong |= dead & ts.between(pd.Timestamp(a, tz="UTC"), pd.Timestamp(b, tz="UTC"))
+    for g in single_gusts().itertuples():
+        if g.station in here_too:
+            wrong |= gust & station.eq(g.station) & ts.eq(g.timestamp) & value.eq(g.value)
     for sid in station[none].unique():
         here = pd.DataFrame({"ts": ts, "value": value, "row": range(len(df))})[mean & station.eq(sid) & value.notna()]
         beside = here["ts"].isin(ts[none & station.eq(sid)])

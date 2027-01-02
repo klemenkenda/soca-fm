@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2027-01-02: 83 single false gusts are marked (code)
+
+- At ten stations of ARSO's half-hourly archive single gusts of 20 to 49.5 m/s stand in calm air, with nothing like it in the readings beside them or at the neighbours: Rudno polje 29, Portorož - letališče 20 (17 of them exactly 34.1), Murska Sobota 14, Podčetrtek 6, Sotinski breg 6, Ilirska Bistrica - Koseze 3, Koper Kapitanija 2, Maribor - letališče, Kum and Podnanos 1 each. They are `invalid` now; no value is changed or dropped.
+- It is a list with a reason for each (`ingest/assets/arso_gusts.csv`) and no rule, because the gust of a thunderstorm can look much like them. 40 more at Rudno polje are unclear and stay as they are.
+- To deploy, with the entry "Gusts of 999 m/s" in one go: pull, `python -m soca_fm.store.gust_marks` (must say `to_mark` 15720, `days` 422, `files` 41, and under `listed` `to_mark` 83 and nothing in `not_found`), `--apply`, then `store.stale` once (65 months). If that entry was applied before: `to_mark` 83.
+
 ## 2027-01-02: Running bands under the situation board (code)
 
 - The two bands of "Slovenija zdaj" stand under the situation board too, above the lower edge of the screen. The board takes the height that is left and still fits without scrolling; on a phone there is one band. The day of August 2023 has no bands, for they tell what goes on now.
