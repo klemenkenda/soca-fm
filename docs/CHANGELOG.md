@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2027-01-02: Running bands under the situation board (code)
+
+- The two bands of "Slovenija zdaj" stand under the situation board too, above the lower edge of the screen. The board takes the height that is left and still fits without scrolling; on a phone there is one band. The day of August 2023 has no bands, for they tell what goes on now.
+- Names of warnings lay on each other where many stand close, more so since the gusts. Where there is no room, a warning now keeps only its name without the numbers, and one that is no alarm gives up the name too. The numbers are in the band and behind the mark.
+- To deploy: pull, build the web. No migration, no restart.
+
 ## 2027-01-02: Running bands on the first page (code)
 
 - "Slovenija zdaj" has two bands of running text at the lower edge of the window, as with stock prices. **Zdaj**: open alerts from measurements, ARSO's warnings in force, events. **Kmalu**: ARSO's warnings that have not begun and what our own forecasts expect to pass a limit, with its time and probability. Each item says in words whether it is official, measured or our forecast. The most serious come first. A click opens the place or the event.

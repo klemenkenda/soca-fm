@@ -1365,7 +1365,7 @@ test('the board: the map, the risks and the way to the licences, and nothing els
     { ...told.items[2]!, event_id: 6, t_start: hoursAgo(7), first_seen: hoursAgo(7), type: 'intervention_hazmat' } as never,
   );
   await page.goto('/board');
-  await expect(page.locator('a[href="/situation?event=5"]')).toBeAttached();
+  await expect(page.locator('li[data-rank] a[href="/situation?event=5"]')).toBeAttached();
   await expect(page.locator('a[href="/situation?event=6"]')).toHaveCount(0); // the 112's stay for six hours
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   const marks = page.getByRole('list').locator('li > a > span > span'); // the names: an item itself has no size
@@ -1536,7 +1536,7 @@ test('an accident that its source has closed is not on the board, but still amon
   };
   await serveApi(page, table);
   await page.goto('/board');
-  await expect(page.locator('a[href*="event=21"]')).toHaveCount(1);
+  await expect(page.locator('li[data-rank] a[href*="event=21"]')).toHaveCount(1);
   await expect(page.locator('a[href*="event=22"]')).toHaveCount(0);
   await page.goto('/situation?event=22');
   await expect(page.getByRole('heading', { name: /^Events 2/ })).toBeVisible();
@@ -2598,7 +2598,7 @@ test('the board has power cuts and fog as calm marks, and says what is missing w
   for (const [width, height] of [[1920, 1080], [1280, 720], [390, 844]] as const) {
     await page.setViewportSize({ width, height });
     await page.goto('/board');
-    await expect(page.locator('a[href="/situation?event=61"]')).toContainText('power failure');
+    await expect(page.locator('li[data-rank] a[href="/situation?event=61"]')).toContainText('power failure');
     await expect(page.locator('li[data-rank=calm] [data-road=fog]')).toHaveCount(1);
     await expect(page.locator('li[data-rank=calm] [data-cut=planned]').first()).toBeAttached();
     const line = page.locator('main div').filter({ hasText: /^Power cuts: 25 now, 0 more today\s*without Elektro Ljubljana and Elektro Celje$/ });

@@ -45,6 +45,26 @@ test('a name takes the side that is free; a risk gives way to what is live, a wa
   expect(many.filter((m) => m.side).length).toBeLessThan(30);
 });
 
+test('where many warnings stand close, a name is cut to its first line or given up before it lies on another', () => {
+  const two = (id: string, x: number, y: number, more: Partial<Mark> = {}): Mark => ({ id, x, y, r: 16, rank: 'alert', lines: ['Spodnji Mlin', 'gusts up to 82 km/h'], ...more });
+  const placed = place([two('o', 500, 300, { rank: 'official' }), two('a', 455, 290, { must: true }), two('b', 545, 290), two('c', 500, 345), two('d', 500, 255), two('e', 455, 330)], 1000, 650);
+  const box = (m: (typeof placed)[number]) => {
+    const [w, h] = [(m.short ? 12 : 19) * 7, (m.short ? 1 : 2) * 14];
+    const x = m.side === 'right' ? m.x + 20 : m.side === 'left' ? m.x - 20 - w : m.x - w / 2;
+    const y = m.side === 'below' ? m.y + 20 : m.side === 'above' ? m.y - 20 - h : m.y - h / 2;
+    return [x, y, x + w, y + h] as const;
+  };
+  const named = placed.filter((m) => m.side);
+  expect(named.map((m) => m.id)).toEqual(expect.arrayContaining(['o', 'a']));
+  expect(placed.some((m) => m.short)).toBe(true);
+  for (const a of named)
+    for (const b of named) {
+      const [p, q] = [box(a), box(b)];
+      // ARSO's name has to lie somewhere; all others keep off each other
+      if (a.id < b.id && a.id !== 'o' && b.id !== 'o') expect(p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3], `${a.id} on ${b.id}`).toBe(false);
+    }
+});
+
 test('a place in an area, and the middle of the area', () => {
   const both = { type: 'MultiPolygon', coordinates: [square(14, 46, 0.1).coordinates, square(15, 46, 0.4).coordinates] };
   expect(within(15.2, 46.2, both)).toBe(true);
