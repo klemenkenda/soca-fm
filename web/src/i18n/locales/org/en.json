@@ -86,6 +86,9 @@
   "board": {
     "full": "Full screen",
     "map": "Map of the situation: {{name}}",
+    "gusts": "Measured gusts above the project's own limit",
+    "gustLimit": "limit {{value}}, since {{from}}",
+    "moreGusts": "{{n}} more",
     "ahead": "What is coming",
     "more": "{{n}} more in the forecasts",
     "here": "In the municipality now",

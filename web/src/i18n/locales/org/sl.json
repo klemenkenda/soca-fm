@@ -92,6 +92,9 @@
   "board": {
     "full": "Čez ves zaslon",
     "map": "Zemljevid stanja: {{name}}",
+    "gusts": "Izmerjeni sunki nad lastno mejo projekta",
+    "gustLimit": "meja {{value}}, od {{from}}",
+    "moreGusts": "še {{n}}",
     "ahead": "Kaj prihaja",
     "more": "še {{n}} v napovedih",
     "here": "V občini zdaj",

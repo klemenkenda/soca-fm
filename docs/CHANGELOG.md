@@ -8,6 +8,11 @@ Times are local (CET) unless marked UTC.
 
 - The two bands of "Slovenija zdaj" stand under the situation board too, above the lower edge of the screen. The board takes the height that is left and still fits without scrolling; on a phone there is one band. The day of August 2023 has no bands, for they tell what goes on now.
 - Names of warnings lay on each other where many stand close, more so since the gusts. Where there is no room, a warning now keeps only its name without the numbers, and one that is no alarm gives up the name too. The numbers are in the band and behind the mark.
+
+## 2027-01-02: Measured gusts on the boards of the portals (code, D-240)
+
+- The board of a municipality's portal lists the open alerts for measured gusts at the side: place, strongest gust in km/h, limit and since when, the municipality's own first, at most three. On the map the station has the icon of the alert, also beside the municipality when the neighbours are shown. Without such an alert nothing changes.
+- While there is one, other lists at the side are a line or two shorter, and the weather that is told is that of the station with the gust. The first page of a portal lists such alerts already.
 - To deploy: pull, build the web. No migration, no restart.
 
 ## 2027-01-02: Running bands on the first page (code)
