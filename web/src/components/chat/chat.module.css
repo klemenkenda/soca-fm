@@ -1,7 +1,7 @@
 /* The button in the corner. On a map it stands above the switch of the background (28 px + its height), and over the
    map's own layers, which reach to 1000; under the menu of the person (1100). */
 .open {
-  position: fixed; z-index: 850; right: 20px; bottom: 20px; display: grid; place-items: center; width: 48px; height: 48px; color: var(--on-accent);
+  position: fixed; z-index: 850; right: 20px; bottom: calc(20px + var(--foot, 0px)); display: grid; place-items: center; width: 48px; height: 48px; color: var(--on-accent);
   background: var(--accent); border: 0; border-radius: 50%; box-shadow: var(--shadow-pop); cursor: pointer;
 }
 .open:hover { background: var(--accent-strong); }

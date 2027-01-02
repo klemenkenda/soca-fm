@@ -10,6 +10,7 @@ import { useGo } from '../components/Link';
 import { useMe, useReady } from '../api/queries';
 import { hasRole } from '../auth';
 import { formatAge } from '../format';
+import { FootPlace } from './Foot';
 import css from './Wall.module.css';
 
 /** The pages a wall shows in turn, by name; `cycle=` in the address chooses others, `cycle=none` none. */
@@ -135,6 +136,7 @@ export function Wall({ children }: { children: ReactNode }) {
         </p>
       )}
       <main className={css.content}>{children}</main>
+      <FootPlace className={css.foot} />
     </div>
   );
 }

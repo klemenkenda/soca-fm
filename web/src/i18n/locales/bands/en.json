@@ -1,0 +1,27 @@
+{
+  "bands": {
+    "label": "Bands with what goes on and what is expected",
+    "now": "Now",
+    "ahead": "Ahead",
+    "both": "Warnings and events",
+    "short": "Status",
+    "tag": {
+      "official": "official",
+      "measured": "measured",
+      "forecast": "our forecast"
+    },
+    "over": "over {{threshold}} ({{label}}), probability {{p}}%",
+    "from": "from {{time}}",
+    "since": "since {{time}}",
+    "until": "until {{time}}",
+    "count": "{{name}} ({{n}})",
+    "more": "{{n}} more",
+    "rest": "{{n}} others",
+    "planned": "Planned power cuts ({{n}})",
+    "none": "No warnings and no events now.",
+    "noneGuest": "No warnings now. Interventions and road events are shown after logging in.",
+    "noneAhead": "No warning is expected.",
+    "noneBoth": "No warnings and no events, and none expected.",
+    "failed": "Some of the data could not be loaded."
+  }
+}
