@@ -4,7 +4,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useAlerts, useBoardEvents, useExpected, useMapBase, useMe, useOfficialWarnings, type Alert, type EventItem } from '../../../api/queries';
+import { useAlerts, useBoardEvents, useExpected, useMapBase, useMe, useOfficialWarnings, type Alert, type EventItem, type Within } from '../../../api/queries';
 import { tell, whereOf } from '../../../eventLine';
 import { formatNumber, formatSoon } from '../../../format';
 import { placeName } from '../../../placeName';
@@ -39,6 +39,17 @@ interface Said extends BandItem {
   when?: string;
 }
 
+/** A part of the country: what of it is told, and the pages behind the items. What is given keeps its identity. */
+export interface Part {
+  municipalities: Within;
+  here: (at: { lon?: number | null; lat?: number | null }) => boolean;
+  /** whether a warning for a region is one for here */
+  region: (o: Official) => boolean;
+  alertPage: (a: Alert) => string;
+  warningPage: string;
+  eventPage: (events: EventItem[]) => string;
+}
+
 /** The pages behind the items: those of the situation by the kind of thing and its numbers. */
 const pageOf = (kind: 'alert' | 'warning' | 'event', ids: number[]) => `/situation?${kind}=${ids.join(',')}`;
 const LIST = '/alerts';
@@ -49,21 +60,24 @@ const sum = (names: string[], more: (n: string) => string, lang: string): string
 };
 
 /** What the two bands say. */
-function useSaid() {
+function useSaid(part?: Part) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const reader = useReader();
   const now = Math.floor(reader.now / 60_000) * 60_000;
   const quarter = Math.floor(now / (HOUR / 4)) * (HOUR / 4);
   const base = useMapBase();
-  const alerts = useAlerts(['hazard'], lang);
-  const expected = useExpected(lang);
-  const areas = useOfficialWarnings(new Date(quarter).toISOString());
-  const events = useBoardEvents(SHOWN_TYPES, new Date(quarter - 24 * HOUR).toISOString());
+  const alerts = useAlerts(['hazard'], lang, true, part?.municipalities);
+  const expected = useExpected(lang, part?.municipalities);
+  const areas = useOfficialWarnings(new Date(quarter).toISOString(), part?.municipalities);
+  const events = useBoardEvents(SHOWN_TYPES, new Date(quarter - 24 * HOUR).toISOString(), part?.municipalities);
   const centres = useMemo(() => new Map((base.data?.municipalities ?? []).map((m) => [m.entity_id, centreOf(m.geometry)])), [base.data]);
-  const power = useCuts({ centres });
-  const road = useRoadWeather();
+  const power = useCuts({ centres, municipality: part?.municipalities });
+  const road = useRoadWeather(true, part?.municipalities);
 
+  const here = (at: { lon?: number | null; lat?: number | null }) => at.lon != null && at.lat != null && inBox(at.lon, at.lat) && (!part || part.here(at));
+  const alertPage = part?.alertPage ?? ((a: Alert) => pageOf('alert', [a.alert_id]));
+  const eventPage = part?.eventPage ?? ((list: EventItem[]) => pageOf('event', list.map((e) => e.event_id)));
   const number = (n: number) => formatNumber(n, lang);
   const more = (n: string) => t('bands.more', { n });
   const amount = (a: Alert, v: number) => measuredIn(a, lang, v < 100 ? 1 : 0)(v);
@@ -82,7 +96,7 @@ function useSaid() {
         key: `${next ? 'x' : 'a'}${many ? `|${glyphOf(a)}|${a.level}|${a.label}` : a.alert_id}`,
         level: levelOf(a),
         at: Date.parse(next ? next.from : a.opened_at),
-        to: many ? LIST : pageOf('alert', [a.alert_id]),
+        to: many ? LIST : alertPage(a),
         icon: <AlertIcon shape={shapeOf(a)} glyph={glyphOf(a)} level={a.level} expected={!!next} />,
         tag: next ? 'forecast' : 'measured',
         head: many ? t('bands.count', { name: a.label ?? t(`alertKind.${glyphOf(a)}`), n: number(group.length) }) : placeOf(a),
@@ -100,7 +114,7 @@ function useSaid() {
       key: `o${o.hazard}|${o.severity}|${o.announced}`,
       level: o.severity,
       at: Date.parse(start),
-      to: pageOf('warning', all.map((x) => x.id)),
+      to: part?.warningPage ?? pageOf('warning', all.map((x) => x.id)),
       icon: <OfficialIcon {...o} />,
       tag: 'official',
       head: t('arso.by', { what: t(`arso.kind.${o.hazard}`) }),
@@ -118,7 +132,7 @@ function useSaid() {
         key: many ? `e${kind}` : `e${e.event_id}`,
         level: kind === 'quake' && magnitude >= 4 ? 2 : 1,
         at: Date.parse(e.t_start),
-        to: pageOf('event', group.map((x) => x.e.event_id)),
+        to: eventPage(group.map((x) => x.e)),
         icon: <Glyph of={kind} magnitude={magnitude} />,
         head: many ? t('bands.count', { name: reader.nameOf(e.type), n: number(group.length) }) : told.name,
         rest: many ? sum(group.map((x) => whereOf(x.e, reader)), more, lang) : told.where,
@@ -134,7 +148,7 @@ function useSaid() {
         key: planned ? 'planned' : 'unplanned',
         level: planned ? 0 : 1,
         at: Math.max(...list.map((e) => Date.parse(e.t_start))),
-        to: pageOf('event', list.map((e) => e.event_id)),
+        to: eventPage(list),
         icon: <CutIcon state={planned ? 'planned' : 'unplanned'} />,
         head: planned ? t('bands.planned', { n: number(list.length) }) : list.length > 1 ? t('bands.count', { name: reader.nameOf(first(list).type), n: number(list.length) }) : reader.nameOf(first(list).type),
         rest: towns,
@@ -143,23 +157,23 @@ function useSaid() {
     ];
   };
 
-  const official = officialOf(areas.data, now);
+  const official = officialOf(areas.data, now).filter((o) => !part || part.region(o));
   // as on the board: an accident or a closure that is over and an intervention of more than six hours ago are gone
   const shown = (events.data?.items ?? []).flatMap((e) => {
     const kind = kindOf(e);
     const at = e.lon != null && e.lat != null ? [e.lon, e.lat] : centres.get(e.entity_id ?? 0);
-    if (!kind || !at || !inBox(at[0]!, at[1]!) || isPastIntervention(e, now)) return [];
+    if (!kind || !at || !here({ lon: at[0], lat: at[1] }) || isPastIntervention(e, now)) return [];
     const over = e.attrs.open === false || (e.t_end != null && Date.parse(e.t_end) < now);
     return over && (kind === 'crash' || kind === 'closure') ? [] : [{ e, kind }];
   });
-  const cuts = (planned: boolean) => power.cuts.filter((c) => c.state === (planned ? 'planned' : 'unplanned') && inBox(c.lon, c.lat)).map((c) => c.e);
-  const roads = grouped(road.points.filter((p) => inBox(p.lon, p.lat)), () => 'road').map((group): Said => {
+  const cuts = (planned: boolean) => power.cuts.filter((c) => c.state === (planned ? 'planned' : 'unplanned') && here(c)).map((c) => c.e);
+  const roads = grouped(road.points.filter(here), () => 'road').map((group): Said => {
     const told = tell(group[0]!.e, reader);
     return {
       key: group.length > 1 ? 'road' : `w${group[0]!.id}`,
       level: 0,
       at: Date.parse(group[0]!.e.t_start),
-      to: pageOf('event', group.map((p) => p.id)),
+      to: eventPage(group.map((p) => p.e)),
       icon: <RoadIcon kind={group[0]!.kind} />,
       head: group.length > 1 ? t('bands.count', { name: reader.nameOf('weather_condition'), n: number(group.length) }) : told.name,
       rest: sum(group.map((p) => whereOf(p.e, reader)), more, lang),
@@ -170,14 +184,14 @@ function useSaid() {
   const queries = [alerts, expected, areas, events];
   return {
     now: [
-      ...ofAlerts((alerts.data?.items ?? []).filter((a) => a.level !== 'info')),
+      ...ofAlerts((alerts.data?.items ?? []).filter((a) => a.level !== 'info' && (!part || here(a)))),
       ...ofOfficial(official.filter((o) => !o.announced)),
       ...ofEvents(shown),
       ...ofCuts(cuts(false), false),
       ...ofCuts(cuts(true), true),
       ...roads,
     ].sort(nowFirst),
-    ahead: [...ofOfficial(official.filter((o) => o.announced)), ...ofAlerts((expected.data?.items ?? []).filter((a) => a.expected))].sort(soonFirst),
+    ahead: [...ofOfficial(official.filter((o) => o.announced)), ...ofAlerts((expected.data?.items ?? []).filter((a) => a.expected && (!part || here(a))))].sort(soonFirst),
     loading: queries.some((q) => q.isPending),
     failed: queries.some((q) => q.isError),
   };
@@ -201,10 +215,10 @@ const drawn = ({ key, to, icon, tag, head, rest, when }: Said, tagWord: string |
 });
 
 /** `one`: a narrow screen has room for a single band, with the most serious of both. */
-export function Bands({ one = false }: { one?: boolean }) {
+export function Bands({ one = false, part }: { one?: boolean; part?: Part }) {
   const { t, i18n } = useTranslation();
   const guest = useMe().data?.anonymous;
-  const { now, ahead, loading, failed } = useSaid();
+  const { now, ahead, loading, failed } = useSaid(part);
   const few = (list: Said[]): Running[] => [
     ...list.slice(0, MOST).map((x) => drawn(x, x.tag && t(`bands.tag.${x.tag}`))),
     ...(list.length > MOST
