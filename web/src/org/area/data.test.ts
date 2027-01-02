@@ -1,5 +1,7 @@
 import type { OrgStation } from '../api';
-import { nearestFirst, riversNow } from '../Situation';
+import type { Alert } from '../../api/queries';
+import type { Org } from '../context';
+import { gustsOf, nearestFirst, riversNow } from '../Situation';
 import { filedOf, kindOf, valuesOf, type Place, type Water } from './data';
 import { besideSaid } from './items';
 
@@ -43,4 +45,12 @@ test('of the gauges beside the municipality three have words: high water first, 
 test('what comes nearest to its first mark of high water is told first, and what has no mark last', () => {
   const items = [{ series_id: 1, highest: 0.7 }, { series_id: 2, highest: 900 }, { series_id: 3, highest: 32 }, { series_id: 4, highest: 578 }];
   expect(nearestFirst(items, new Map([[1, 20], [3, 80], [4, 930]])).map((s) => s.series_id)).toEqual([4, 3, 1, 2]);
+});
+
+test('the board lists the gusts of the municipality before those of its neighbours, and no other alert', () => {
+  const square = (x: number) => ({ type: 'Polygon', coordinates: [[[x, 46], [x + 0.2, 46], [x + 0.2, 46.2], [x, 46.2], [x, 46]]] });
+  const org = { municipality: { entity_id: 1, name: 'Example', geometry: square(14) }, neighbours: [{ entity_id: 2, name: 'Next', geometry: square(14.2) }] } as unknown as Org;
+  const alert = (alert_id: number, quantity: string, lon: number) => ({ alert: { alert_id, class: 'hazard', rule: 'x', subject: 'series:1', quantity, lon, lat: 46.1 } as unknown as Alert });
+  const all = [alert(1, 'wind_speed', 14.3), alert(2, 'wind_speed', 14.1), alert(3, 'discharge', 14.1), alert(4, 'wind_speed', 15.5)];
+  expect(gustsOf(all, org).map((g) => [g.item.alert_id, g.area.name])).toEqual([[2, 'Example'], [1, 'Next']]);
 });

@@ -1,7 +1,7 @@
 // The first page: what the twin knows now. A row of counts, a map with one layer at a time (stations
 // by their newest value, or where events happened), the last day's events, and a week of events by
 // hour. Each layer names its source; every colour has a legend and a hover that says the number.
-import { useMemo, type CSSProperties } from 'react';
+import { lazy, Suspense, useMemo, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
@@ -34,8 +34,11 @@ import { useRoadWeather } from '../components/roadWeather/useRoadWeather';
 import { StoreStrip } from '../components/overview/StoreStrip';
 import { eventColour, quakeColour, shade } from '../colours';
 import { formatNumber, formatTime } from '../format';
-import { useNow, useWidth } from '../hooks';
+import { useNarrow, useNow, useWidth } from '../hooks';
 import { groupOfImportant, IMPORTANT, inWeek, isImportant, LEAST } from '../important';
+import { Foot } from '../shell/Foot';
+
+const Bands = lazy(() => import('../components/board/bands/Bands').then((m) => ({ default: m.Bands })));
 
 /** The layers of the map: quantities measured at stations, and where events happened. */
 const LAYERS = [
@@ -74,6 +77,7 @@ export function Overview() {
   const dashboards = useDashboards(lang); // the full list is not open to everybody
   const graded = useEventsBetween(GRADED, week.data?.start, until);
   const [activityBox, activityWidth] = useWidth();
+  const narrow = useNarrow();
 
   const { nameOf } = useEventNames(lang);
   const nothing = useNothing();
@@ -306,6 +310,11 @@ export function Overview() {
       <p className={css.links}>
         <Link to="/licences">{t('licences.title')}</Link>
       </p>
+      <Foot>
+        <Suspense>
+          <Bands one={narrow} />
+        </Suspense>
+      </Foot>
     </CreditsBelow>
   );
 }
