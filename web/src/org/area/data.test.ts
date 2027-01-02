@@ -1,7 +1,8 @@
 import type { OrgStation } from '../api';
-import type { Alert } from '../../api/queries';
+import type { Alert, EventItem } from '../../api/queries';
+import type { Official } from '../../components/board/official';
 import type { Org } from '../context';
-import { gustsOf, nearestFirst, riversNow } from '../Situation';
+import { gustsOf, nearestFirst, partOf, riversNow } from '../Situation';
 import { filedOf, kindOf, valuesOf, type Place, type Water } from './data';
 import { besideSaid } from './items';
 
@@ -53,4 +54,16 @@ test('the board lists the gusts of the municipality before those of its neighbou
   const alert = (alert_id: number, quantity: string, lon: number) => ({ alert: { alert_id, class: 'hazard', rule: 'x', subject: 'series:1', quantity, lon, lat: 46.1 } as unknown as Alert });
   const all = [alert(1, 'wind_speed', 14.3), alert(2, 'wind_speed', 14.1), alert(3, 'discharge', 14.1), alert(4, 'wind_speed', 15.5)];
   expect(gustsOf(all, org).map((g) => [g.item.alert_id, g.area.name])).toEqual([[2, 'Example'], [1, 'Next']]);
+});
+
+test('the running bands of a portal: here and beside, the warnings of its own region only, and pages of the portal', () => {
+  const square = (x: number, d = 0.2) => ({ type: 'Polygon', coordinates: [[[x, 46], [x + d, 46], [x + d, 46.2], [x, 46.2], [x, 46]]] });
+  const org = { ids: [1, 2], municipality: { entity_id: 1, name: 'Example', geometry: square(14) }, neighbours: [{ entity_id: 2, name: 'Next', geometry: square(14.2) }] } as unknown as Org;
+  const part = partOf(org);
+  expect([14.1, 14.3, 15].map((lon) => part.here({ lon, lat: 46.1 }))).toEqual([true, true, false]);
+  expect([square(13.9, 0.3), square(14.2, 0.3)].map((geometry) => part.region({ geometry } as unknown as Official))).toEqual([true, false]);
+  expect([part.alertPage({ entity_id: 7 } as Alert), part.alertPage({ entity_id: null } as Alert)]).toEqual(['/entities/7', '/alerts']);
+  const event = (event_id: number) => ({ event_id, type: 'closure', t_start: '2026-12-30T12:00:00Z' }) as EventItem;
+  expect(part.eventPage([event(5)])).toBe('/events/5');
+  expect(part.eventPage([event(5), event(6)])).toBe('/events?type=closure&from=2026-12-30&to=2026-12-30&around=1');
 });

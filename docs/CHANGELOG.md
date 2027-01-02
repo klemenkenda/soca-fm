@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2027-01-02: Running bands on the boards of the portals (code)
+
+- The board of a municipality's portal has the two running bands under its map: what goes on in the municipality and in the neighbours it shows, and what lies ahead. ARSO's warnings are those of its own region only, as at the top of the board. The side keeps its height; on a phone one band stays at the lower edge. Every item leads to a page of the portal.
+- To deploy: pull, build the web. No migration, no restart.
+
 ## 2027-01-02: Running bands under the situation board (code)
 
 - The two bands of "Slovenija zdaj" stand under the situation board too, above the lower edge of the screen. The board takes the height that is left and still fits without scrolling; on a phone there is one band. The day of August 2023 has no bands, for they tell what goes on now.
