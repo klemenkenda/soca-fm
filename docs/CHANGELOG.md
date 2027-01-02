@@ -15,6 +15,7 @@ Times are local (CET) unless marked UTC.
 ## 2027-01-02: ARSO's live weather is read every ten minutes (code, D-240)
 
 - The file of the live weather has the newest values only and is made anew every ten minutes. It was read every half hour, so two of three gusts were lost. Now it is read every ten minutes, 8 minutes after the time of the values, where it was about 12. It is the same small file, asked for with `If-None-Match` through the shared gate: 96 requests a day more, of at most 1,500. Rivers, wells and air stay at their times. After a refusal it stops as before.
+- atena steps in for a feed after 1.5 of its periods, which would have been 15 minutes here: one late file, and both machines had asked ARSO. It now waits 45 minutes at least, as before for the weather (`TAKE_OVER_S`).
 - A poller's feed can now be asked at a fixed place of the clock (`FeedSpec.at`).
 - The rain of the stations for the forecasts of rivers and groundwater counted readings to know whether a step was whole. It now counts half hours with a reading, or an hour of readings every ten minutes would have passed for six hours.
 - About three times as many weather values: some 70,000 more a day, and 2 MB more of raw files.

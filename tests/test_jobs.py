@@ -582,6 +582,7 @@ def test_atena_takes_over_when_sentinel_is_silent(jobdir, monkeypatch):
 def test_atena_judges_by_the_age_of_sentinels_data():
     good = {"wells": 60, "aq_latest": 50 * 60, "aq_daily": 5 * H, "meteo": 35 * 60, "hydro": 60}
     assert S.silent_feeds({"arso_live": good}, []) == {}                # a poll that is a little late is none
+    assert S.silent_feeds({"arso_live": {**good, "meteo": 20 * 60}}, []) == {}        # asked every 10 min: one without news is none
     assert S.silent_feeds({"arso_live": {**good, "meteo": 46 * 60}}, []) == {"arso_live": ["meteo"]}
     assert S.silent_feeds({"arso_live": {**good, "aq_latest": None}}, []) == {"arso_live": ["aq_latest"]}          # never got it
     assert S.silent_feeds({"arso_live": {"meteo": 60}}, []) == {"arso_live": ["aq_latest", "aq_daily", "hydro", "wells"]}
