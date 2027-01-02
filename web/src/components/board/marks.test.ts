@@ -65,6 +65,14 @@ test('where many warnings stand close, a name is cut to its first line or given 
     }
 });
 
+test('a warning among events keeps its name alone rather than cover the icon of one', () => {
+  const river: Mark = { id: 'a', x: 500, y: 300, r: 16, rank: 'alert', lines: ['Mlin', 'over 173 m³/s, probability 62 %'] };
+  const fire = (id: string, x: number, y: number): Mark => ({ id, x, y, r: 11, rank: 'event', lines: ['fire'] });
+  // the long line meets a fire on every side; beside the icon there is room for the name
+  const placed = place([river, fire('e1', 600, 300), fire('e2', 400, 300), fire('e3', 530, 345), fire('e4', 470, 262)], 1000, 650)[0]!;
+  expect([placed.side, placed.short]).toEqual(['right', true]);
+});
+
 test('a name that has to lie somewhere stays within the map, also where the edge would be the emptiest side', () => {
   // an alarm at the right edge, with warnings on its three other sides
   const near = (id: string, x: number, y: number): Mark => ({ id, x, y, r: 16, rank: 'alert', lines: ['Ob robu'] });

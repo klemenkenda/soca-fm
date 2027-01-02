@@ -21,6 +21,7 @@ import {
 } from '../api/queries';
 import { AlertIcon } from '../components/alerts/AlertIcon';
 import { detailOf, glyphOf, measuredIn, shapeOf } from '../components/alerts/kinds';
+import { standsFor } from '../components/alerts/worst';
 import { Attribution } from '../components/Attribution';
 import { eventColour, quakeColour } from '../colours';
 import { Glyph } from '../components/board/Glyph';
@@ -65,7 +66,7 @@ export function SituationPage() {
   const [shown, setShown] = useState<Shown>('all');
   const nothing = useNothing();
 
-  const alertId = Number(params.get('alert')) || null;
+  const askedId = Number(params.get('alert')) || null;
   const eventIds = useMemo(() => idsIn(params.get('event')), [params]);
   const warningIds = useMemo(() => idsIn(params.get('warning')), [params]);
   const risk = RISKS.find((r) => r === params.get('risk')) ?? null;
@@ -73,7 +74,8 @@ export function SituationPage() {
   const choose = (next: Record<string, string>) => setParams(next, { replace: true });
 
   const ours = useMemo(() => [...live.alerts, ...live.expected], [live.alerts, live.expected]);
-  const alert = ours.find((a) => a.alert.alert_id === alertId)?.alert;
+  const alert = ours.find((a) => standsFor(a.alert, askedId))?.alert;
+  const alertId = alert?.alert_id ?? askedId; // a link may be to a warning that an alarm has followed
   const events = live.events.filter((e) => eventIds.includes(e.event.event_id));
   const { power, road } = live;
   const onRoads = road.filter((w) => eventIds.includes(w.id));

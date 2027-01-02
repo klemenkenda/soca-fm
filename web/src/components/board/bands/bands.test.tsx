@@ -45,7 +45,7 @@ test('an empty band says so in a line; one that has room for all stands still an
 const HOUR = 3_600_000;
 const iso = (hours: number) => new Date(Date.now() + hours * HOUR).toISOString();
 const alert = (alert_id: number, place: string, more: object = {}) => ({
-  alert_id, class: 'hazard', level: 'warning', state: 'open', rule: 'high_water_1', subject: 's', title: `${place}: high`, opened_at: iso(-3), last_value: 131, threshold: 128, unit: 'm3/s', place, lon: 14.5, lat: 46.1,
+  alert_id, class: 'hazard', level: 'warning', state: 'open', rule: 'high_water_1', subject: `series:${alert_id}`, title: `${place}: high`, opened_at: iso(-3), last_value: 131, threshold: 128, unit: 'm3/s', place, lon: 14.5, lat: 46.1,
   label: 'first high-water level', quantity: 'discharge', evidence: {}, closed_at: null, ...more,
 }); // prettier-ignore
 const event = (event_id: number, type: string, place: string, more: object = {}) => ({
@@ -89,4 +89,33 @@ test('now and ahead: official and our own told apart in words, nothing that the 
   expect(within(ahead).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/situation?alert=3', '/situation?warning=12']);
   expect(ahead).toHaveTextContent(/our forecast\s*Weir\s*over 128 m³\/s \(first high-water level\), probability 62%/);
   expect(ahead).toHaveTextContent(/official\s*ARSO: snow/);
+});
+
+test('a group says what happens, and a place with an alarm is not told again with its warning', async () => {
+  await i18n.changeLanguage('sl');
+  const list = (items: object[]) => ({ body: { items, next: null, attribution: [] } });
+  const gust = (id: number, place: string, level: string, peak_value: number, more: object = {}) => alert(id, place, { subject: `series:${place}`, rule: `gust_area_${level}`, level, quantity: 'wind_speed', unit: 'm/s', peak_value, threshold: 20, label: 'lastna meja projekta', ...more });
+  const ahead = (id: number, place: string) => alert(id, place, { subject: `series:${place}`, label: 'prva visokovodna vrednost', expected: { from: iso(5), peak: 200, peak_ts: iso(6), probability: 0.7, issued: iso(-1), model: 'm', group: 'rivers' } });
+  stubApi({
+    'GET /api/v1/auth/me': { body: person('reader') },
+    'GET /api/v1/sources': { body: { items: [], total: {} } },
+    'GET /api/v1/map/base': { body: { country: null, municipalities: [], rivers: [] } },
+    'GET /api/v1/events/types': { body: { items: [] } },
+    'GET /api/v1/alerts': list([gust(1, 'Vrh', 'alarm', 30, { threshold: 25 }), gust(2, 'Vrh', 'warning', 30), gust(3, 'Dol', 'warning', 21), gust(4, 'Log', 'warning', 22, { rule: 'gust_own_warning', label: 'meja kraja' }), gust(5, 'Gaj', 'warning', 23)]),
+    'GET /api/v1/forecasts/warnings': list([ahead(6, 'Mlin'), ahead(7, 'Most'), ahead(8, 'Jez')]),
+    'GET /api/v1/events': { body: (request: Request) => (new URL(request.url).searchParams.get('format') === 'geojson' ? { type: 'FeatureCollection', attribution: [], features: [] } : { items: [], next: null, attribution: [] }) },
+  }); // prettier-ignore
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>
+        <Bands />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  const now = await screen.findByRole('region', { name: 'Zdaj' });
+  expect(await within(now).findByText('Močni sunki vetra (3)')).toBeVisible();
+  expect(now).toHaveTextContent(/nad lastno mejo projekta: .*Gaj 83 km\/h/);
+  expect(within(now).getAllByText(/Vrh/)).toHaveLength(1);
+  expect(within(now).getAllByRole('link')).toHaveLength(2);
+  expect(await screen.findByText('Nad prvo visokovodno vrednostjo (3)')).toBeVisible();
 });

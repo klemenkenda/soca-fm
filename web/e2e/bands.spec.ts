@@ -9,7 +9,7 @@ const hours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
 /** A day on which much goes on. All names are made up. */
 function busy() {
   const table = board(answers({ ...OPERATOR, chat: true }));
-  const more = (id: number, place: string, last_value: number, level: string) => ({ ...ALERT, alert_id: id, entity_id: 2000 + id, series_id: 3000 + id, place, title: `${place}: high`, last_value, level, opened_at: hours(-id / 10) });
+  const more = (id: number, place: string, last_value: number, level: string) => ({ ...ALERT, alert_id: id, entity_id: 2000 + id, series_id: 3000 + id, subject: `series:${3000 + id}`, place, title: `${place}: high`, last_value, level, opened_at: hours(-id / 10) });
   const gauges = [more(20, 'Zgornji Mlin', 212, 'alarm'), more(21, 'Spodnji Mlin', 88.4, 'warning')];
   table['GET /api/v1/alerts'] = { body: { items: gauges, next: null, attribution: [] } };
   const ahead = (id: number, place: string, from: number, probability: number) => ({ ...EXPECTED, alert_id: id, entity_id: 4000 + id, series_id: 5000 + id, place, title: `${place}: expected`, expected: { ...EXPECTED.expected, from: hours(from), probability } });
@@ -80,7 +80,7 @@ test('a band runs, stops under the pointer and with the focus, and does not jump
   const second = () => band.locator('ul').first().getByRole('link', { name: /ARSO: wind/ }).evaluate((e) => e.getBoundingClientRect().left);
   const at = await second();
   const alerts = table['GET /api/v1/alerts']!.body as { items: object[] };
-  alerts.items.unshift({ ...alerts.items[0]!, alert_id: 29, place: 'Nova vas', opened_at: hours(0) });
+  alerts.items.unshift({ ...alerts.items[0]!, alert_id: 29, subject: 'series:3029', place: 'Nova vas', opened_at: hours(0) });
   await page.clock.runFor(61_000);
   await expect(band.getByRole('link', { name: /Nova vas/ })).toBeAttached();
   await page.waitForTimeout(300);

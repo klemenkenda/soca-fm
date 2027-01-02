@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2027-01-02: A place with an alarm is no longer told again with its warning (code)
+
+- A gust above the limit of an alarm is above that of a warning too, and both alerts are open. On the map of "Slovenija zdaj" the warning lay over the alarm, which could not be seen; the list, the number at the menu, the situation board and the running bands told the place twice. Now of the open alerts for the same series and kind only the most serious is shown and counted, for rivers above their second mark too. The page of alerts goes on showing all.
+- A link to the warning opens the alarm that followed it. On the map of "Slovenija zdaj" an alarm is drawn above the warnings beside it.
+- On the situation board a warning among events keeps its name alone where its numbers would cover the icon of one.
+- In the bands a group says what happens: "Močni sunki vetra (3)", "Nad prvo visokovodno vrednostjo (5)".
+- To deploy: pull, build the web. No migration, no restart.
+
 ## 2027-01-02: 83 single false gusts are marked (code)
 
 - At ten stations of ARSO's half-hourly archive single gusts of 20 to 49.5 m/s stand in calm air, with nothing like it in the readings beside them or at the neighbours: Rudno polje 29, Portorož - letališče 20 (17 of them exactly 34.1), Murska Sobota 14, Podčetrtek 6, Sotinski breg 6, Ilirska Bistrica - Koseze 3, Koper Kapitanija 2, Maribor - letališče, Kum and Podnanos 1 each. They are `invalid` now; no value is changed or dropped.

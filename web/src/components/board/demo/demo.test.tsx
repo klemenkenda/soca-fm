@@ -127,11 +127,11 @@ const red = {
   properties: { type: 'warning_flood', severity: 3, t_start: '2026-01-01T00:00:00Z', t_end: null, first_seen: '2026-01-01T00:00:00Z', lon: 14.5, lat: 46, attrs: { office: 'arso', area: 'Osrednja', area_en: 'Central' } },
 };
 test.each([
-  ['an alarm that opens', alarms({ ...ALARM, alert_id: 4 }, { ...ALARM, title: 'New alarm' }), /^New alarm/],
-  ['radiation that is raised', alarms({ ...ALARM, alert_id: 4 }, { ...ALARM, quantity: 'dose_rate', level: 'warning' }), /RADIATION/],
-  ['a red warning of ARSO', { ...alarms({ ...ALARM, alert_id: 4 }), 'GET /api/v1/events': { body: { ...empty.body, features: [red] } } }, /^ARSO/],
+  ['an alarm that opens', alarms({ ...ALARM, alert_id: 4, subject: 'series:4' }, { ...ALARM, title: 'New alarm' }), /^New alarm/],
+  ['radiation that is raised', alarms({ ...ALARM, alert_id: 4, subject: 'series:4' }, { ...ALARM, quantity: 'dose_rate', level: 'warning' }), /RADIATION/],
+  ['a red warning of ARSO', { ...alarms({ ...ALARM, alert_id: 4, subject: 'series:4' }), 'GET /api/v1/events': { body: { ...empty.body, features: [red] } } }, /^ARSO/],
 ])('%s ends it at once and stands on the live board', async (_, news, words) => {
-  const { client } = await start(api(alarms({ ...ALARM, alert_id: 4 })));
+  const { client } = await start(api(alarms({ ...ALARM, alert_id: 4, subject: 'series:4' })));
   await act(() => client.refetchQueries());
   expect(screen.getByText(/^DEMO/)).toBeInTheDocument(); // the alarm that was open before does not end it
   stubApi(api(news));

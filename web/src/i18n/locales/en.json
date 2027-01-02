@@ -2242,8 +2242,10 @@
     "since": "opened {{age}}",
     "count_one": "{{n}} open",
     "count_other": "{{n}} open",
-    "countAlarms_one": "{{n}} open, {{alarms}} alarms",
-    "countAlarms_other": "{{n}} open, {{alarms}} alarms",
+    "countAlarms_one": "{{n}} open, {{alarms}}",
+    "countAlarms_other": "{{n}} open, {{alarms}}",
+    "alarms_one": "{{n}} alarm",
+    "alarms_other": "{{n}} alarms",
     "all": "All {{n}} on the map"
   },
   "alertsPage": {
