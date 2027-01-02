@@ -2,7 +2,7 @@
 import { useTranslation } from 'react-i18next';
 
 import type { MapField } from '../../api/queries';
-import { formatNumber, formatTime, formatUnit } from '../../format';
+import { formatNumber, formatTime, formatValue } from '../../format';
 import { Attribution, creditOf } from '../Attribution';
 import { coloursOf } from './fields';
 import css from './map.module.css';
@@ -10,9 +10,8 @@ import css from './map.module.css';
 export function FieldLegend({ field }: { field: MapField }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const unit = formatUnit(field.unit);
   const digits = field.unit === 'mm' ? 0 : 1;
-  const say = (v: number) => `${formatNumber(v, lang, digits)} ${unit}`;
+  const say = (v: number) => formatValue(v, field.unit, lang, digits);
   const middle = (field.min + field.max) / 2;
   return (
     <section className={css.fieldLegend} aria-label={t('map.legend')}>

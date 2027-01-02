@@ -14,7 +14,7 @@
   "noLid": "Brez obrata:",
   "warmer": "na Krvavcu je {{v}} °C topleje kot v mestu.",
   "colder": "na Krvavcu je {{v}} °C hladneje kot v mestu.",
-  "weather": "Topol (692 m) {{hill}}, veter v mestu {{wind}} m/s, padavine {{rain}} mm v uri.",
+  "weather": "Topol (692 m) {{hill}}, veter v mestu {{wind}} km/h, padavine {{rain}} mm v uri.",
   "dayWith": "V povprečju dneva je bilo topleje na Krvavcu.",
   "dayWithout": "V povprečju dneva je bilo topleje v mestu.",
   "krvavec": "Krvavec, 1742 m",
@@ -47,7 +47,7 @@
   "row": {
     "temperatures": "Temperatura, °C",
     "dust": "Prah PM10, µg/m³",
-    "wind": "Veter v mestu, m/s",
+    "wind": "Veter v mestu, km/h",
     "rain": "Padavine, mm v uri"
   },
   "noDays": "ni dni",
@@ -61,7 +61,7 @@
     "calm": "suho, skoraj brez vetra",
     "wind": "suho in vetrovno",
     "rain": "padavine",
-    "limits": "Povprečja dni od novembra do februarja; v oklepaju je število dni. Skoraj brez vetra: povprečje dneva pod {{calm}} m/s. Suho: manj kot {{dry}} mm padavin. Bledi stolpci imajo manj kot 5 dni.",
+    "limits": "Povprečja dni od novembra do februarja; v oklepaju je število dni. Skoraj brez vetra: povprečje dneva pod {{calm}} km/h. Suho: manj kot {{dry}} mm padavin. Bledi stolpci imajo manj kot 5 dni.",
     "stronger": "Močnejši obrat ne pomeni več prahu",
     "strongerSays": "Prahu je več, čim manjša je razlika do Krvavca. Ko je tam že topleje kot v mestu, z močjo obrata ne raste več.",
     "step": "od {{from}} do {{to}} °C",

@@ -59,7 +59,7 @@
     "why": {
       "title": "What it goes with",
       "lead": "Dust stays where the air does not move. Compared are hours of the last 28 days at the same place. This shows a likely cause, not a proof.",
-      "calm": "Calm air (wind under 1 m/s)",
+      "calm": "Calm air (wind under 3.6 km/h)",
       "calmElse": "Windier hours",
       "inversion": "Inversion: warmer higher up",
       "inversionElse": "Other hours",

@@ -36,7 +36,7 @@ test('Slovenian ages use the four plural forms', () => {
   expect(formatAge(1892 * 86400, 'sl')).toBe('pred 5 leti');
 });
 
-import { formatPeriod, formatUnit, withGaps } from './format';
+import { formatPeriod, formatShown, formatUnit, formatValue, shownUnit, shownValues, withGaps } from './format';
 
 test('units are written as people write them', () => {
   expect(formatUnit('m3/s')).toBe('m³/s');
@@ -181,4 +181,22 @@ test('a chart of a single value shows some hours round it, of a daily one some d
 test('the end of a monthly series is a day without an hour, that of an hourly one keeps it', () => {
   expect(formatEnd('2026-09-01T00:00:00Z', 'sl', 'instant')).toBe('1. sep. 2026');
   expect(formatEnd('2026-04-01T08:15:00Z', 'en', 'instant')).toBe('1 Apr 2026, 10:15');
+});
+
+test('the wind is stored in m/s and read in whole km/h, a low one with a decimal', () => {
+  expect(formatValue(25, 'm/s', 'en')).toBe('90 km/h');
+  expect(formatValue(3.4, 'm/s', 'sl', 3)).toBe('12 km/h');
+  expect([0, 0.1, 0.97, 1.5].map((v) => formatShown(v, 'm/s', 'sl'))).toEqual(['0', '0,4', '3,5', '5']);
+  expect(formatValue(-2.5, 'm/s', 'en')).toBe('-9 km/h'); // a component of the wind
+});
+
+test('what comes in km/h is not changed twice, and no other unit changes', () => {
+  expect(formatValue(47.988, 'km/h', 'en', 3)).toBe('48 km/h');
+  expect(formatValue(12.34, 'cm/s', 'en')).toBe('12.34 cm/s');
+  expect(formatValue(3.25, 'm3/s', 'en')).toBe('3.25 m³/s');
+  expect(formatValue(7, null, 'en')).toBe('7');
+  expect([shownUnit('m/s'), shownUnit('km/h'), shownUnit('cm/s'), shownUnit(null)]).toEqual(['km/h', 'km/h', 'cm/s', null]);
+  const row = [1, null];
+  expect(shownValues(row, 'm/s')).toEqual([3.6, null]);
+  expect(shownValues(row, 'km/h')).toBe(row);
 });

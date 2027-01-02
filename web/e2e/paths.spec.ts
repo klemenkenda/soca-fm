@@ -1223,6 +1223,8 @@ for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'ener
     // a page about the sources names the publisher in every row instead
     await expect(page.locator('main [data-credits]')).toHaveCount(slug === 'new-sources' ? 0 : 1);
     await expect(page.getByText(/as CSV/)).toHaveCount(0);
+    // the wind is read in km/h; the currents of the sea stay in cm/s
+    expect(await page.locator('main').innerText()).not.toMatch(/(?<!c)m\/s/);
     if (process.env.SHOT) await page.screenshot({ path: `test-results/${slug}.png`, fullPage: true });
     const calls = api.made.map((r) => r.url().replace(/^.*\/api\/v1/, ''));
     test.info().annotations.push({ type: 'calls', description: `${calls.length}` });
@@ -1576,6 +1578,18 @@ test('a measured gust above its limit is on the first page, on the board and amo
   await page.goto('/situation?alert=11');
   await expect(page.getByRole('heading', { name: gust.title })).toBeVisible();
   await expect(page.getByText('108 km/h').first()).toBeVisible();
+});
+
+test('on the map of the wind stations that send m/s and those that send km/h are on one scale, in km/h', async ({ page }) => {
+  const table = board(answers(ANALYST));
+  const latest = table['GET /api/v1/latest']!.body as { items: object[] };
+  const station = (i: number, value: number, unit: string) => ({ ...latest.items[0]!, series_id: 400 + i, entity_id: 400 + i, name: `Example ${i}`, lon: 14.2 + i / 5, lat: 46, value, unit, age_s: 60 });
+  table['GET /api/v1/latest'] = { body: { ...latest, items: [station(1, 10, 'm/s'), station(2, 20, 'km/h'), station(3, 0.5, 'm/s')] } };
+  await serveApi(page, table);
+  await page.goto('/?layer=wind_speed');
+  await page.getByText('Show as a table', { exact: true }).first().click();
+  const rows = page.locator('details[open] tbody tr');
+  await expect(rows).toHaveText([/Example 1.*36 km\/h/, /Example 2.*20 km\/h/, /Example 3.*1\.8 km\/h/]);
 });
 
 test('from the board to the data: a warning, an event, a risk; radiation comes before all', async ({ page }) => {

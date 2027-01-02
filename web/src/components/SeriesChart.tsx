@@ -14,7 +14,7 @@ import {
   type SeriesRule,
 } from '../api/queries';
 import { API } from '../auth';
-import { formatInstant, formatNumber, formatUnit } from '../format';
+import { formatInstant, formatNumber, formatShown, formatUnit, formatValue, shownUnit, shownValue, shownValues } from '../format';
 import { Attribution } from './Attribution';
 import { Download } from './Download';
 import { withoutImpossible } from './possible';
@@ -131,6 +131,13 @@ export function ahead(
   };
 }
 
+/** A forecast in the unit in which it is shown. */
+const runShown = (run: ForecastRun, unit: string | null | undefined): ForecastRun => {
+  if (shownUnit(unit) === unit) return run;
+  const say = <T extends number | null | undefined>(v: T) => (v == null ? v : shownValue(v, unit)) as T;
+  return { ...run, values: run.values.map((v) => ({ ...v, p10: say(v.p10), p50: say(v.p50), p90: say(v.p90) })) };
+};
+
 /** The highest middle value of a forecast after the last measured one. */
 function highestAhead(forecast: { ts: string[]; value: (number | null)[] } | undefined, last: string | null | undefined) {
   let top: { v: number; ts: string } | undefined;
@@ -159,26 +166,28 @@ export function Curve({ series, label, stored, start, end, rules, run, weatherKm
   const lang = i18n.language;
   const quantities = useQuantities(lang);
   const quantity = quantities.data?.get(series.quantity ?? '');
-  const { curve: answer, left } = useMemo(
-    () => withoutImpossible(stored, series.unit, quantity),
-    [stored, series.unit, quantity],
-  );
+  // the possible range holds in the stored unit; from there on all is in the unit that is shown: curve, lines and forecast
+  const { curve: answer, left } = useMemo(() => {
+    const { curve, left } = withoutImpossible(stored, series.unit, quantity);
+    const shown = (row: (number | null)[] | null | undefined) => shownValues(row, series.unit);
+    return { curve: shownUnit(series.unit) === series.unit ? curve : { ...curve, value: shownValues(curve.value, series.unit), min: shown(curve.min), max: shown(curve.max) }, left };
+  }, [stored, series.unit, quantity]);
+  const own = shownUnit(series.unit);
   const { measured, limits } = useMemo(() => apart(answer), [answer]);
-  const thresholds = sameValueOnce(rules);
+  const thresholds = sameValueOnce(rules.map((r) => ({ ...r, value: shownValue(r.value, series.unit) })));
   const lines = thresholds.map((x) => ({
     value: x.value,
     level: x.level,
-    label: `${x.label} ${formatNumber(x.value, lang, 3)}`,
+    label: `${x.label} ${formatShown(x.value, own, lang, 3)}`,
   }));
-  const unit = formatUnit(series.unit);
   const { last_ts, period_s } = series;
   const joined = weatherKm == null;
   const forecast = useMemo(() => {
     // a series that went silent long ago has a forecast that lies apart from its data
     if (!run || !last_ts || Date.parse(run.issue_time) - Date.parse(last_ts) >= 3 * 86400_000) return undefined;
     const i = answer.value.findLastIndex((v) => v != null);
-    return i < 0 ? undefined : ahead(run, { ts: answer.ts[i]!, v: answer.value[i]! }, period_s, joined);
-  }, [run, last_ts, period_s, answer, joined]);
+    return i < 0 ? undefined : ahead(runShown(run, series.unit), { ts: answer.ts[i]!, v: answer.value[i]! }, period_s, joined);
+  }, [run, last_ts, period_s, answer, joined, series.unit]);
 
   if (quantities.isPending) return <Loading />; // else an impossible value would show for a moment
   const leftOut = left > 0 && (
@@ -192,7 +201,7 @@ export function Curve({ series, label, stored, start, end, rules, run, weatherKm
   const lows = (answer.min ?? measured).filter((v): v is number => v != null);
   const highs = (answer.max ?? measured).filter((v): v is number => v != null);
   const last = present.at(-1);
-  const number = (v: number) => `${formatNumber(v, lang, 3)}${unit ? ` ${unit}` : ''}`;
+  const number = (v: number) => formatValue(v, own, lang, 3);
   const peak = inDashboard ? highestAhead(forecast, last_ts) : undefined;
   const csv = `${API}/series/${series.series_id}/data?${new URLSearchParams({ format: 'csv', start, end, resolution: answer.resolution })}`;
   const download = (
@@ -202,6 +211,7 @@ export function Curve({ series, label, stored, start, end, rules, run, weatherKm
           <Download href={csv} sources={[series.source]}>
             {t('chart.csv', { count: answer.ts.length })}
           </Download>
+          {own !== series.unit && <> {t('chart.csvWind')}</>}
         </p>
       )}
       <Attribution credits={answer.attribution} />
@@ -224,7 +234,7 @@ export function Curve({ series, label, stored, start, end, rules, run, weatherKm
             limits={limits}
             min={answer.min}
             max={answer.max}
-            unit={unit}
+            unit={formatUnit(own)}
             localDay={series.time_label === 'local_day'}
             periodS={series.period_s}
             lang={lang}

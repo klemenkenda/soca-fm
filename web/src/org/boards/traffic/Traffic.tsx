@@ -11,7 +11,7 @@ import type { Dot } from '../../../components/map/Leaflet';
 import { Answer } from '../../../components/states';
 import status from '../../../components/status/status.module.css';
 import { lineOf as eventLine, tell } from '../../../eventLine';
-import { formatNumber, formatTime, formatUnit } from '../../../format';
+import { formatNumber, formatTime, formatValue } from '../../../format';
 import { placeName } from '../../../placeName';
 import { useOrg } from '../../context';
 import org from '../../org.module.css';
@@ -276,7 +276,7 @@ export function Weather({ stations }: { stations: Station[] }) {
                 {road != null && road <= 0 && <strong>{t('orgTraffic.weather.freezing')}</strong>}
                 {READ.flatMap((q) => {
                   const v = s.values[q];
-                  return v?.value != null ? [<span key={q}>{t(`orgTraffic.weather.${q}`)} <b>{formatNumber(v.value, lang, q === 'water_film_thickness' ? 4 : 1)} {formatUnit(v.unit)}</b></span>] : []; // prettier-ignore
+                  return v?.value != null ? [<span key={q}>{t(`orgTraffic.weather.${q}`)} <b>{formatValue(v.value, v.unit, lang, q === 'water_film_thickness' ? 4 : 1)}</b></span>] : []; // prettier-ignore
                 })}
                 {newest && newest !== time && <small>{formatTime(newest, lang)}</small>}
               </span>
