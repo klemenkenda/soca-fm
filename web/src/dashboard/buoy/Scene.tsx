@@ -3,7 +3,7 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ageSeconds, formatAge, formatDay, formatNumber, formatTime } from '../../format';
+import { ageSeconds, formatAge, formatDay, formatNumber, formatShown, formatTime, formatValue } from '../../format';
 import { useNow } from '../../hooks';
 import { Answer } from '../../components/states';
 import { Attribution } from '../../components/Attribution';
@@ -337,7 +337,7 @@ function Drawn({ buoy, readings, ended, unusable, dated }: {
             </text>
             <path className={css.windArrow} d="M0 -31V28" transform={`rotate(${windFrom.value})`} markerEnd="url(#buoy-tip)" />
             <text className={css.windText} y="68" textAnchor="middle">
-              {say(wind.value)} m/s
+              {formatValue(wind.value, 'm/s', lang)}
             </text>
           </g>
         )}
@@ -346,10 +346,10 @@ function Drawn({ buoy, readings, ended, unusable, dated }: {
       <div className={css.cards}>
         <Part title={t('buoy.inAir')} of={dated ? wind : undefined}>
           {wind && (
-            <Fact value={`${say(wind.value)} m/s`} name={t('buoy.wind')}>
+            <Fact value={formatValue(wind.value, 'm/s', lang)} name={t('buoy.wind')}>
               {t(`buoy.beaufort.${beaufort(wind.value)}`)}
               {windFrom && `, ${t('buoy.from', { point: toward(windFrom.value) })}`}
-              {gust && `; ${t('buoy.gusts', { v: say(gust.value) })}`}
+              {gust && `; ${t('buoy.gusts', { v: formatShown(gust.value, 'm/s', lang) })}`}
             </Fact>
           )}
           {air?.broken ? (

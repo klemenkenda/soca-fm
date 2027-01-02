@@ -1,6 +1,7 @@
 // How hard the wind pushes: calculated by one formula, not measured, and said so.
 import { useState } from 'react';
 
+import { KMH } from '../../format';
 import shared from '../radiation/radiation.module.css';
 import { useWords } from '../radiation/words';
 import css from './burja.module.css';
@@ -10,7 +11,7 @@ import { asWeight, force, kmh, lean, THINGS, WEIGHT, type Thing } from './wind';
 export function Force() {
   const { t, num } = useWords();
   const [v, setV] = useState(90);
-  const ms = v / 3.6;
+  const ms = v / KMH;
   const gusts = gustsOf(useStorms().data?.storms ?? []);
   const marks = [{ key: 'usual', v: 50 }, ...(gusts ? [{ key: 'storm', v: Math.round(kmh(gusts.middle)) }, { key: 'strongest', v: Math.round(kmh(gusts.most)) }] : [])];
   return (
@@ -59,7 +60,7 @@ export function Force() {
 
 function Drawing({ thing, ms }: { thing: Thing; ms: number }) {
   // the arrow is as long as the force, each thing on its own scale: full at 160 km/h
-  const long = 86 * (force(thing, ms) / force(thing, 160 / 3.6));
+  const long = 86 * (force(thing, ms) / force(thing, 160 / KMH));
   const tilt = lean(ms);
   return (
     <svg viewBox="0 0 260 170" aria-hidden="true">

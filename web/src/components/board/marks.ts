@@ -110,6 +110,20 @@ function nameBox(m: Mark, side: Side): Box {
   return [m.x - w / 2, m.y - m.r - GAP - h, m.x + w / 2, m.y - m.r - GAP];
 }
 
+const SIDES = ['right', 'left', 'below', 'above'] as const;
+/** A mark as it is where there is no room for more than its name. */
+const nameOnly = <T extends Mark>(m: T): T => ({ ...m, lines: m.lines.slice(0, 1) });
+const shared = (a: Box, b: Box) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+/** The side for a name that has to lie somewhere: within the map, or where the edge cuts off least; of those where it covers least of `from`. */
+function leastBad(m: Mark, from: Box[], width: number, height: number): Side {
+  const tries = SIDES.map((side) => {
+    const b = nameBox(m, side);
+    const cut = (b[2] - b[0]) * (b[3] - b[1]) - shared(b, [0, 0, width, height]);
+    return { side, cut: Math.round(cut), covers: from.reduce((sum, o) => sum + shared(b, o), 0) };
+  });
+  return tries.sort((a, b) => a.cut - b.cut || a.covers - b.covers)[0]!.side;
+}
+
 /** Gives every mark a side for its name, the important ones (first in the list) before the others. */
 export function place(marks: Mark[], width: number, height: number): Placed[] {
   // names keep off every live icon, also of those that come later
@@ -121,18 +135,18 @@ export function place(marks: Mark[], width: number, height: number): Placed[] {
     const risk = m.rank === 'risk';
     if (risk && taken.some((b) => hit(b, iconBox(m)))) continue;
     const free = (of: Mark, from: Box[]) =>
-      (['right', 'left', 'below', 'above'] as const).find((s) => {
+      SIDES.find((s) => {
         const b = nameBox(of, s);
         return b[0] >= 0 && b[1] >= 0 && b[2] <= width && b[3] <= height && !from.some((o) => hit(o, b));
       });
     const side = free(m, taken);
     if (risk && !side) continue;
     if (risk) taken.push(iconBox(m));
-    if (m.rank === 'alert' && !side) {
+    if ((m.rank === 'alert' || m.rank === 'official') && !side) {
       const over = free(m, warnings);
-      const first = { ...m, lines: m.lines.slice(0, 1) };
-      const short = !over && !m.must;
-      const chosen = over ?? (short ? free(first, warnings) : 'right') ?? null;
+      const first = nameOnly(m);
+      const short = !over;
+      const chosen = over ?? free(first, warnings) ?? (m.must || m.rank === 'official' ? leastBad(first, warnings, width, height) : null);
       if (chosen) {
         const name = nameBox(short ? first : m, chosen);
         taken.push(name);
@@ -141,10 +155,9 @@ export function place(marks: Mark[], width: number, height: number): Placed[] {
       out.push({ ...m, side: chosen, short });
       continue;
     }
-    const chosen = side ?? (m.rank === 'official' ? 'right' : null);
-    if (chosen) taken.push(nameBox(m, chosen));
-    if (chosen && (m.rank === 'alert' || m.rank === 'official')) warnings.push(nameBox(m, chosen));
-    out.push({ ...m, side: chosen });
+    if (side) taken.push(nameBox(m, side));
+    if (side && (m.rank === 'alert' || m.rank === 'official')) warnings.push(nameBox(m, side));
+    out.push({ ...m, side: side ?? null });
   }
   return out;
 }
@@ -152,7 +165,7 @@ export function place(marks: Mark[], width: number, height: number): Placed[] {
 /** A small mark that gives way to all others: beside their icons and names where there is room within `reach`, else
  * at its place, below them. Never the other way round: thirty planned power cuts must not push the name of a fire away. */
 export function giveWay(marks: Mark[], placed: Placed[], width: number, height: number, reach = 20): Placed[] {
-  const taken = placed.flatMap((m) => (m.side ? [iconBox(m), nameBox(m, m.side)] : [iconBox(m)]));
+  const taken = placed.flatMap((m) => (m.side ? [iconBox(m), nameBox(m.short ? nameOnly(m) : m, m.side)] : [iconBox(m)]));
   return marks.map((m) => {
     const free = (p: Point) => {
       const b = iconBox({ ...m, ...p });

@@ -1,7 +1,8 @@
 // The wind of the scene, and the physics of the force it has. Speeds are in m/s, shown in km/h.
+import { kmh } from '../../format';
 import { clamp } from '../radiation/air';
 
-export const kmh = (ms: number) => ms * 3.6;
+export { kmh };
 
 /** The scene looks this way from the station (scripts/build_burja_scene.py), so the wind has a side in it. */
 const LOOKS = 14;

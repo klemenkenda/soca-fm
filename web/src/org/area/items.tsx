@@ -3,15 +3,17 @@ import type { TFunction } from 'i18next';
 import { useMemo, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { EventItem } from '../../api/queries';
+import type { Alert, EventItem } from '../../api/queries';
 import { eventColour, quakeColour, quantityColour } from '../../colours';
+import { AlertIcon } from '../../components/alerts/AlertIcon';
+import { measuredIn } from '../../components/alerts/kinds';
 import { GLYPHS, kindOf as kindOfEvent } from '../../components/board/marks';
 import type { Cut } from '../../components/cuts/cuts';
 import { useReader } from '../../components/events/EventPhases';
 import { Link } from '../../components/Link';
 import { ROAD_GLYPHS } from '../../components/roadWeather/glyphs';
 import { lineOf, roadWeather, tell } from '../../eventLine';
-import { ageSeconds, formatAge, formatNumber, formatTime, formatUnit } from '../../format';
+import { ageSeconds, formatAge, formatNumber, formatTime, formatValue } from '../../format';
 import { useNow } from '../../hooks';
 import { groupOfImportant } from '../../important';
 import { placeName } from '../../placeName';
@@ -38,6 +40,10 @@ const BESIDES: [Kind, number][] = [['weather', 1], ['air', 2], ['road', 1]];
 /** Gauges beside the municipality with words, and signs of what happened with them; the others say it to the pointer. */
 const GAUGES_BESIDE = 3;
 const EVENTS_SAID = 3;
+const GUSTS_SAID = 3;
+/** Open alerts for gusts, the municipality's own first. */
+type Gusts = { item: Alert }[];
+const stationsOf = (gusts: Gusts) => new Set(gusts.map((g) => g.item.entity_id));
 /** What began longer ago than this is a sign without words. */
 const JUST_MS = 6 * 3_600_000;
 /** Marks of one kind, but for the water: a city has dozens of traffic counters. */
@@ -51,7 +57,7 @@ const ARROW: Record<Way, string> = { up: '↗', down: '↘', still: '→' };
 const TELL_S = 2 * 3600;
 
 export const say = (v: Pick<Value, 'quantity' | 'value' | 'unit'>, lang: string): string =>
-  `${formatNumber(v.value, lang, WHOLE.has(v.quantity) ? 0 : Math.abs(v.value) < 10 && v.quantity === 'discharge' ? 2 : 1)} ${formatUnit(v.unit)}`.trim();
+  formatValue(v.value, v.unit, lang, WHOLE.has(v.quantity) ? 0 : Math.abs(v.value) < 10 && v.quantity === 'discharge' ? 2 : 1);
 
 export function Trend({ way }: { way: Way | null | undefined }) {
   const { t } = useTranslation();
@@ -84,11 +90,19 @@ export function besideSaid(places: Place[], waters: Map<number, Water>): Set<num
 }
 
 /** Air, weather and roads of the municipality itself, as a list beside the map. */
-export function Besides({ places, stations, own }: { places: Place[]; stations: OrgStation[]; own: number }) {
+export function Besides({ places, stations, own, gusts }: { places: Place[]; stations: OrgStation[]; own: number; gusts: Gusts }) {
   const { t, i18n } = useTranslation();
   const now = useNow();
   const lang = i18n.language;
-  const rows = BESIDES.flatMap(([kind, most]) => places.filter((p) => p.own && p.kind === kind && freshOf(p, now).length > 0).sort((a, b) => flowOf(b) - flowOf(a)).slice(0, most));
+  // the weather is told of the station with the gust, and one place less of the air, for the gusts need the room
+  const gusty = stationsOf(gusts);
+  const first = (p: Place) => Number(gusty.has(p.id));
+  const rows = BESIDES.flatMap(([kind, most]) =>
+    places
+      .filter((p) => p.own && p.kind === kind && freshOf(p, now).length > 0)
+      .sort((a, b) => first(b) - first(a) || flowOf(b) - flowOf(a))
+      .slice(0, gusts.length > 0 ? 1 : most),
+  );
   const { bikes, spaces, diesel } = cornersOf(stations, own);
   const price = (v: number) => formatNumber(v, lang, 2);
   const corners = [
@@ -194,7 +208,7 @@ const titleOf = (p: Place, t: TFunction, lang: string) =>
   [placeName(p.name, t), ...p.values.map((v) => `${t(`org.area.quantity.${v.quantity}`, { defaultValue: '' })} ${sayOf(v, t, lang)}`.trim()), ...(p.file && p.values[0] ? [t('orgLocal.fromFile', { time: formatTime(p.values[0].ts, lang) })] : p.silent ? [t('org.area.silent')] : [])].join(' · ');
 
 /** The most important first. The water and what happens have words; the rest says its value to the pointer. */
-export function useItems({ places, waters, events, cuts }: { places: Place[]; waters: Map<number, Water>; events: EventItem[]; cuts: Cut[] }): Item[] {
+export function useItems({ places, waters, events, cuts, gusts }: { places: Place[]; waters: Map<number, Water>; events: EventItem[]; cuts: Cut[]; gusts: Gusts }): Item[] {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const reader = useReader();
@@ -224,10 +238,31 @@ export function useItems({ places, waters, events, cuts }: { places: Place[]; wa
         ) : undefined,
       }; // prettier-ignore
     });
+    // a station with an open alert for a gust has the icon of the alert in place of its dot, also beside the municipality
+    const gusty = stationsOf(gusts);
+    const winds = gusts.flatMap(({ item: a }, i): Item[] => {
+      if (a.lon == null || a.lat == null) return [];
+      const name = placeName(a.place ?? a.title, t);
+      const value = a.peak_value != null ? t('board.gusts', { value: measuredIn(a, lang)(a.peak_value) }) : '';
+      const to = a.entity_id != null ? `/entities/${a.entity_id}` : '/alerts';
+      return [{
+        key: `g${a.alert_id}`, lon: a.lon, lat: a.lat, half: 0.95,
+        mark: (
+          <Link className={css.gust} to={to} title={a.title} aria-label={`${name}, ${value}`}>
+            <AlertIcon shape="hazard" glyph="wind" level={a.level} />
+          </Link>
+        ),
+        card: i < GUSTS_SAID ? (
+          <Link className={css.event} to={to}>
+            {name} <b>{value}</b>
+          </Link>
+        ) : undefined,
+      }]; // prettier-ignore
+    });
     // its own before those of the neighbours, and of these only the water has words; what comes from files gives way to the live gauges
     const rank = (p: Place) => (p.silent && p.kind !== 'gauge' ? 20 : 0) + (p.own || p.above ? 0 : 10) + (p.file && p.kind === 'gauge' ? 0.5 : 0) + ORDER.indexOf(p.kind);
     // the water first, then what happens, then the rest
-    const sorted = places.filter((p) => p.own || p.above || (BESIDE.has(p.kind) && (!p.silent || p.file))).sort((a, b) => rank(a) - rank(b) || flowOf(b) - flowOf(a));
+    const sorted = places.filter((p) => !gusty.has(p.id)).filter((p) => p.own || p.above || (BESIDE.has(p.kind) && (!p.silent || p.file))).sort((a, b) => rank(a) - rank(b) || flowOf(b) - flowOf(a));
     const beside = besideSaid(places, waters);
     const nth = new Map<string, number>();
     const few = (p: Place) => {
@@ -256,8 +291,8 @@ export function useItems({ places, waters, events, cuts }: { places: Place[]; wa
           card: said(p) ? <PlaceCard place={p} water={waters.get(p.id)} /> : undefined,
         }; // prettier-ignore
       });
-    return [...measured(drawn.filter((p) => rank(p) <= 1)), ...signs, ...measured(drawn.filter((p) => rank(p) > 1))];
+    return [...measured(drawn.filter((p) => rank(p) <= 1)), ...winds, ...signs, ...measured(drawn.filter((p) => rank(p) > 1))];
     // `reader` is made anew each second; what it says changes with the minute, as the places do
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [places, waters, events, cuts, t, lang, minute, reader.nameOf]);
+  }, [places, waters, events, cuts, gusts, t, lang, minute, reader.nameOf]);
 }

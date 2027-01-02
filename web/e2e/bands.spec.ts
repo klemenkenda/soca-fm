@@ -137,3 +137,23 @@ test('on a wall the bands stand at the lower edge too, in larger letters', async
   const box = (await foot(page).boundingBox())!;
   expect(Math.abs(box.y + box.height - 1080)).toBeLessThanOrEqual(1);
 });
+
+for (const [lang, now] of [['en', 'Now'], ['sl', 'Zdaj']] as const)
+  for (const [width, height] of [[1920, 1080], [1512, 760], [3840, 2160], [390, 844]] as const)
+    test(`the situation board, ${lang}, ${width} wide: the bands stand under it, and it still fits the screen`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height });
+      await page.addInitScript((l) => localStorage.setItem('soca-dt.lang', l), lang);
+      await serveApi(page, busy());
+      await page.goto('/board');
+      if (width > 900) await expect(page.getByRole('region', { name: now, exact: true }).getByRole('link', { name: /Zgornji Mlin/ })).toBeAttached();
+      else await expect(foot(page).getByRole('region')).toHaveCount(1);
+      await page.waitForTimeout(1500);
+      await page.screenshot({ path: info.outputPath(`board-${lang}-${width}.png`) });
+      const box = (await foot(page).boundingBox())!;
+      expect(Math.abs(box.y + box.height - height)).toBeLessThanOrEqual(1);
+      const main = (await page.getByRole('main').boundingBox())!;
+      expect(main.y + main.height).toBeLessThanOrEqual(box.y + 1);
+      const licences = (await page.getByRole('main').getByRole('link', { name: /licences|licence/ }).last().boundingBox())!;
+      expect(licences.y + licences.height).toBeLessThanOrEqual(box.y);
+      expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight && document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    });

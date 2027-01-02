@@ -101,12 +101,12 @@
   },
   "night": {
     "lead": "Ne dežja ne snega, raven pa vseeno niha: v mirnih, jasnih nočeh do jutra narašča in upade, ko sonce zrak spet premeša. Na vetrovnem vrhu tega skoraj ni.",
-    "calm": "Vetra skoraj ni: {{v}} m/s",
-    "wind": "Veter: {{v}} m/s",
+    "calm": "Vetra skoraj ni: {{v}} km/h",
+    "wind": "Veter: {{v}} km/h",
     "above": "{{v}} % nad popoldnevi",
     "usual": "popoldne: {{v}}",
     "band": "popoldnevi: 8 od 10 vrednosti",
-    "bars": "Veter, m/s",
+    "bars": "Veter, km/h",
     "slider": "Čas v štirih dneh. Puščice premaknejo za pol ure, Page Up in Page Down za tri ure.",
     "how": "Štirje suhi dnevi oktobra 2026. Veter je na istem kraju meril ARSO. Temnejši pasovi so noči, od sončnega zahoda do vzhoda.",
     "why": "Verjetni razlog je radon: iz tal uhaja ves čas in brez vetra ostane pri tleh. Pravimo »verjetni«, ker radona samega na teh postajah ne merijo."

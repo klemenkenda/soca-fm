@@ -1223,6 +1223,8 @@ for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'ener
     // a page about the sources names the publisher in every row instead
     await expect(page.locator('main [data-credits]')).toHaveCount(slug === 'new-sources' ? 0 : 1);
     await expect(page.getByText(/as CSV/)).toHaveCount(0);
+    // the wind is read in km/h; the currents of the sea stay in cm/s
+    expect(await page.locator('main').innerText()).not.toMatch(/(?<!c)m\/s/);
     if (process.env.SHOT) await page.screenshot({ path: `test-results/${slug}.png`, fullPage: true });
     const calls = api.made.map((r) => r.url().replace(/^.*\/api\/v1/, ''));
     test.info().annotations.push({ type: 'calls', description: `${calls.length}` });
@@ -1365,7 +1367,7 @@ test('the board: the map, the risks and the way to the licences, and nothing els
     { ...told.items[2]!, event_id: 6, t_start: hoursAgo(7), first_seen: hoursAgo(7), type: 'intervention_hazmat' } as never,
   );
   await page.goto('/board');
-  await expect(page.locator('a[href="/situation?event=5"]')).toBeAttached();
+  await expect(page.locator('li[data-rank] a[href="/situation?event=5"]')).toBeAttached();
   await expect(page.locator('a[href="/situation?event=6"]')).toHaveCount(0); // the 112's stay for six hours
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   const marks = page.getByRole('list').locator('li > a > span > span'); // the names: an item itself has no size
@@ -1536,7 +1538,7 @@ test('an accident that its source has closed is not on the board, but still amon
   };
   await serveApi(page, table);
   await page.goto('/board');
-  await expect(page.locator('a[href*="event=21"]')).toHaveCount(1);
+  await expect(page.locator('li[data-rank] a[href*="event=21"]')).toHaveCount(1);
   await expect(page.locator('a[href*="event=22"]')).toHaveCount(0);
   await page.goto('/situation?event=22');
   await expect(page.getByRole('heading', { name: /^Events 2/ })).toBeVisible();
@@ -1576,6 +1578,18 @@ test('a measured gust above its limit is on the first page, on the board and amo
   await page.goto('/situation?alert=11');
   await expect(page.getByRole('heading', { name: gust.title })).toBeVisible();
   await expect(page.getByText('108 km/h').first()).toBeVisible();
+});
+
+test('on the map of the wind stations that send m/s and those that send km/h are on one scale, in km/h', async ({ page }) => {
+  const table = board(answers(ANALYST));
+  const latest = table['GET /api/v1/latest']!.body as { items: object[] };
+  const station = (i: number, value: number, unit: string) => ({ ...latest.items[0]!, series_id: 400 + i, entity_id: 400 + i, name: `Example ${i}`, lon: 14.2 + i / 5, lat: 46, value, unit, age_s: 60 });
+  table['GET /api/v1/latest'] = { body: { ...latest, items: [station(1, 10, 'm/s'), station(2, 20, 'km/h'), station(3, 0.5, 'm/s')] } };
+  await serveApi(page, table);
+  await page.goto('/?layer=wind_speed');
+  await page.getByText('Show as a table', { exact: true }).first().click();
+  const rows = page.locator('details[open] tbody tr');
+  await expect(rows).toHaveText([/Example 1.*36 km\/h/, /Example 2.*20 km\/h/, /Example 3.*1\.8 km\/h/]);
 });
 
 test('from the board to the data: a warning, an event, a risk; radiation comes before all', async ({ page }) => {
@@ -2598,7 +2612,7 @@ test('the board has power cuts and fog as calm marks, and says what is missing w
   for (const [width, height] of [[1920, 1080], [1280, 720], [390, 844]] as const) {
     await page.setViewportSize({ width, height });
     await page.goto('/board');
-    await expect(page.locator('a[href="/situation?event=61"]')).toContainText('power failure');
+    await expect(page.locator('li[data-rank] a[href="/situation?event=61"]')).toContainText('power failure');
     await expect(page.locator('li[data-rank=calm] [data-road=fog]')).toHaveCount(1);
     await expect(page.locator('li[data-rank=calm] [data-cut=planned]').first()).toBeAttached();
     const line = page.locator('main div').filter({ hasText: /^Power cuts: 25 now, 0 more today\s*without Elektro Ljubljana and Elektro Celje$/ });
@@ -3121,6 +3135,11 @@ for (const [name, width, height, calm] of [['laptop', 1512, 812, false], ['low',
     await expect(page.getByRole('link', { name: '1 more in the forecasts' })).toHaveAttribute('href', '/org/example/forecasts');
     // a level from a file has its mark and its date, and the sentence above does not use it
     await expect(list.getByRole('link', { name: /^Old weir · .*47 cm · .*20\d\d.*, from a file, not live$/ })).toHaveCount(1);
+    // a measured gust above its limit is at the side and on the map, in km/h, and is not called ARSO's
+    const gusts = page.getByRole('region', { name: "Measured gusts above the project's own limit" });
+    await expect(gusts).toHaveCount(calm ? 0 : 1);
+    if (!calm) await expect(gusts).toContainText(/Travnik.*gusts up to 92 km\/h.*limit 70 km\/h, since/);
+    await expect(list.getByRole('link', { name: 'Travnik, gusts up to 92 km/h' })).toHaveCount(calm ? 0 : 1);
     // bicycles, parking and fuel are one line and no marks
     await expect(page.getByRole('region', { name: 'In the municipality now' })).toContainText('free bicycles: 22 · free parking: 140 · diesel: €1.68/l');
     await expect(list.getByRole('link', { name: /Bicycles 1|Garage|Pumps/ })).toHaveCount(0);

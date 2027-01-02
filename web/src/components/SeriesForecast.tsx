@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Link } from './Link';
 import { useForecast, type Series } from '../api/queries';
-import { formatDay, formatInstant, formatUnit } from '../format';
+import { formatDay, formatInstant, formatUnit, shownUnit, shownValue } from '../format';
 import { HorizonBars, rough } from './forecasts/HorizonBars';
 import page from '../pages/page.module.css';
 import css from './SeriesChart.module.css';
@@ -26,7 +26,7 @@ export function SeriesForecast({ series }: { series: Series }) {
     );
   // most series are not forecast: then the page says nothing about forecasts
   if (!data || (!data.forecast && !data.left_out && data.evaluation.length === 0)) return null;
-  const unit = formatUnit(series.unit);
+  const unit = formatUnit(shownUnit(series.unit));
   const model = t(`forecast.model.${data.model}`, { defaultValue: data.model ?? '' });
   const run = data.forecast;
   const out = data.left_out;
@@ -39,7 +39,7 @@ export function SeriesForecast({ series }: { series: Series }) {
       ...part,
       points: part.leads
         .filter((l) => l.rmse != null)
-        .map((l) => ({ lead: l.lead_bucket, value: l.rmse! })),
+        .map((l) => ({ lead: l.lead_bucket, value: shownValue(l.rmse!, series.unit) })),
     }))
     .filter((part) => part.points.length > 0);
 

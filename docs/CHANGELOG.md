@@ -10,6 +10,24 @@ Times are local (CET) unless marked UTC.
 - It is a list with a reason for each (`ingest/assets/arso_gusts.csv`) and no rule, because the gust of a thunderstorm can look much like them. 40 more at Rudno polje are unclear and stay as they are.
 - To deploy, with the entry "Gusts of 999 m/s" in one go: pull, `python -m soca_fm.store.gust_marks` (must say `to_mark` 15720, `days` 422, `files` 41, and under `listed` `to_mark` 83 and nothing in `not_found`), `--apply`, then `store.stale` once (65 months). If that entry was applied before: `to_mark` 83.
 
+## 2027-01-02: Running bands under the situation board (code)
+
+- The two bands of "Slovenija zdaj" stand under the situation board too, above the lower edge of the screen. The board takes the height that is left and still fits without scrolling; on a phone there is one band. The day of August 2023 has no bands, for they tell what goes on now.
+- Names of warnings lay on each other where many stand close, more so since the gusts. Where there is no room, a warning now keeps only its name without the numbers, and one that is no alarm gives up the name too. The numbers are in the band and behind the mark.
+- To deploy: pull, build the web. No migration, no restart.
+
+## 2027-01-02: The means can be refreshed in the first days of January too (code)
+
+- `python -m soca_fm.store.maintenance aggregates` refreshes year by year up to one day ago. On 2 January the new year has no whole hour or day before that, TimescaleDB refuses such a window ("refresh window too small"), and the run stopped; so did the database tests of every pull request. A year without a whole bucket (of UTC) is now passed over and left to the views' own refresh.
+- Nothing else is refreshed less. The number it reports counts the years that were really refreshed.
+- To deploy: pull. No migration, no restart.
+
+## 2027-01-02: Measured gusts on the boards of the portals (code, D-240)
+
+- The board of a municipality's portal lists the open alerts for measured gusts at the side: place, strongest gust in km/h, limit and since when, the municipality's own first, at most three. On the map the station has the icon of the alert, also beside the municipality when the neighbours are shown. Without such an alert nothing changes.
+- While there is one, other lists at the side are a line or two shorter, and the weather that is told is that of the station with the gust. The first page of a portal lists such alerts already.
+- To deploy: pull, build the web. No migration, no restart.
+
 ## 2027-01-02: Running bands on the first page (code)
 
 - "Slovenija zdaj" has two bands of running text at the lower edge of the window, as with stock prices. **Zdaj**: open alerts from measurements, ARSO's warnings in force, events. **Kmalu**: ARSO's warnings that have not begun and what our own forecasts expect to pass a limit, with its time and probability. Each item says in words whether it is official, measured or our forecast. The most serious come first. A click opens the place or the event.
@@ -26,6 +44,15 @@ Times are local (CET) unless marked UTC.
 - The rain of the stations for the forecasts of rivers and groundwater counted readings to know whether a step was whole. It now counts half hours with a reading, or an hour of readings every ten minutes would have passed for six hours.
 - About three times as many weather values: some 70,000 more a day, and 2 MB more of raw files.
 - To deploy: pull, `jobs restart arso_live`, `jobs restart forecast`, `jobs restart chat`. No migration, no build of the web.
+
+## 2027-01-02: The wind is shown in km/h everywhere (code)
+
+- Every page, chart, map, board and dashboard shows the speed of wind and gusts in whole km/h, below 5 km/h with one decimal. Stored values, the API and files stay in m/s; the page says so beside the CSV file, and the name of that file ends in `-m-per-s`.
+- One function does it (`formatValue` and its relatives in `web/src/format.ts`), by the unit: in the registry only the wind has m/s, and a test holds it to that. The limits of our own rules are the same, said in km/h (3.6 for 1 m/s, 4.3 for 1.2 m/s). The colours of the wind rose at the buoy Vida now begin at 10, 20, 35 and 50 km/h (before: 3, 6, 10 and 15 m/s).
+- Put right with it: on the map and in the ranking of the wind, road stations (km/h) and all others (m/s) were on one scale as if they had one unit.
+- Other speeds in km/h, as of vehicles, are also in whole numbers where a page shows them with their unit.
+- Answers of the assistant still say m/s.
+- To deploy: pull, build the web, restart `api` (the name of the file). No migration.
 
 ## 2027-01-02: Alerts for measured wind gusts (code, D-240)
 

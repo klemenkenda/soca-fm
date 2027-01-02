@@ -101,12 +101,12 @@
   },
   "night": {
     "lead": "No rain, no snow, and still the level goes up and down: on calm, clear nights it rises until morning, and falls when the sun mixes the air again. On a windy peak this hardly happens.",
-    "calm": "Hardly any wind: {{v}} m/s",
-    "wind": "Wind: {{v}} m/s",
+    "calm": "Hardly any wind: {{v}} km/h",
+    "wind": "Wind: {{v}} km/h",
     "above": "{{v}} % above the afternoons",
     "usual": "in the afternoons: {{v}}",
     "band": "afternoons: 8 of 10 values",
-    "bars": "Wind, m/s",
+    "bars": "Wind, km/h",
     "slider": "Time in the four days. The arrow keys move it by half an hour, Page Up and Page Down by three hours.",
     "how": "Four dry days in October 2026. The wind was measured by ARSO at the same place. The darker strips are the nights, from sunset to sunrise.",
     "why": "The likely reason is radon: it seeps out of the ground all the time, and without wind it stays close to it. We say “likely”, as radon itself is not measured at these stations."

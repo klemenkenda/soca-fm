@@ -8,6 +8,7 @@ import json
 import os
 import re
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 import pytest
@@ -658,6 +659,48 @@ def test_the_night_leaves_a_source_alone_until_its_history_is_loaded(store, data
     assert loader.reconcile(min_free_gb=0)["sources"]["arso_meteo"]["loaded"] == 1 and len(obs(store)) == 4
 
 
+def test_the_means_of_a_new_year_wait_for_its_first_whole_bucket(store):
+    """2 January 2027, a little after midnight UTC: TimescaleDB refused a window of nine minutes, and all stopped."""
+    from soca_fm.store import loader, maintenance
+
+    start = pd.Timestamp("2026-12-29", tz="UTC")
+    df = pd.DataFrame({"series_id": "goriva:1:95", "timestamp": [start + pd.Timedelta(hours=i) for i in range(6 * 24)], "value": 1.0})
+    loader.load_file(write("goriva", "turn", df), "goriva")
+    at = lambda *t: dt.datetime(*t, tzinfo=dt.UTC)  # noqa: E731
+    with store.connect(autocommit=True) as conn:
+        def run(*t):
+            made = maintenance.aggregates(pause_s=0, conn=conn, now=at(*t))
+            last = []
+            for view in ("obs_1h", "obs_1d"):   # what is stored, without what the view adds from obs when it is read
+                conn.execute(f"ALTER MATERIALIZED VIEW {view} SET (timescaledb.materialized_only = true)")
+                last.append(conn.execute(f"SELECT max(ts) FROM {view}").fetchone()[0])
+            return made["obs_1h"], made["obs_1d"], *last
+        assert run(2027, 1, 1, 0, 9) == (1, 1, at(2026, 12, 30, 23), at(2026, 12, 30))
+        assert run(2027, 1, 2, 0, 9) == (1, 1, at(2026, 12, 31, 23), at(2026, 12, 31))       # the old year whole, nothing of the new
+        assert run(2027, 1, 2, 1, 0) == (2, 1, at(2027, 1, 1, 0), at(2026, 12, 31))          # exactly one hour
+        assert run(2027, 1, 2, 23, 59) == (2, 1, at(2027, 1, 1, 22), at(2026, 12, 31))
+        assert run(2027, 1, 3, 0, 0) == (2, 2, at(2027, 1, 1, 23), at(2027, 1, 1))           # exactly one day
+        assert conn.execute("SELECT count(*), sum(n) FROM obs_1d").fetchone() == (4, 96)
+
+
+def test_a_window_is_refreshed_only_if_a_whole_bucket_lies_in_it():
+    from soca_fm.store.maintenance import holds_a_bucket
+
+    at = lambda *t: dt.datetime(*t, tzinfo=dt.UTC)  # noqa: E731
+    hour, day = dt.timedelta(hours=1), dt.timedelta(days=1)
+    assert holds_a_bucket(at(2027, 1, 1), at(2027, 1, 1, 1), hour) and not holds_a_bucket(at(2027, 1, 1), at(2027, 1, 1, 0, 59), hour)
+    assert not holds_a_bucket(at(2027, 1, 1, 0, 30), at(2027, 1, 1, 1, 45), hour)            # longer than an hour, no whole one
+    assert not holds_a_bucket(at(2027, 1, 1, 12), at(2027, 1, 2, 18), day) and holds_a_bucket(at(2027, 1, 1, 12), at(2027, 1, 3), day)
+    assert not holds_a_bucket(at(2027, 1, 2), at(2027, 1, 1), day) and not holds_a_bucket(at(2027, 1, 1), at(2027, 1, 1), hour)
+    assert holds_a_bucket(at(1961, 1, 1), at(1961, 1, 2), day) and not holds_a_bucket(at(1961, 1, 1, 1), at(1961, 1, 2, 1), day)
+    # the days are of UTC: where summer time begins (23 h in Slovenia) or ends (25 h), a day is as long as any other
+    zone = ZoneInfo("Europe/Ljubljana")
+    for d in (dt.date(2026, 3, 29), dt.date(2026, 10, 25)):
+        assert holds_a_bucket(at(d.year, d.month, d.day), at(d.year, d.month, d.day + 1), day)
+        local = [dt.datetime.combine(d + dt.timedelta(days=i), dt.time(), zone) for i in (0, 1)]
+        assert not holds_a_bucket(*local, day) and holds_a_bucket(*local, hour)              # a local day holds no whole day of UTC
+
+
 def test_compression_and_aggregates_after_the_backfill(store):
     from soca_fm.store import loader, maintenance
 
@@ -670,13 +713,14 @@ def test_compression_and_aggregates_after_the_backfill(store):
         res = maintenance.compress(pause_s=0, conn=conn)
         assert res["compressed_now"] == 1 and res["after"]["compressed"] == 1
         assert maintenance.compress(pause_s=0, conn=conn)["compressed_now"] == 0          # nothing left: safe to repeat
-        assert maintenance.aggregates(pause_s=0, conn=conn) == {"obs_1h": 2, "obs_1d": 2}
+        now = dt.datetime(2026, 12, 30, 12, tzinfo=dt.UTC)
+        assert maintenance.aggregates(pause_s=0, conn=conn, now=now) == {"obs_1h": 2, "obs_1d": 2}
         assert conn.execute("SELECT ts, mean, min, max, n FROM obs_1h ORDER BY ts").fetchall() == [
             (old.to_pydatetime(), 2.0, 1.0, 3.0, 3), ((old + pd.Timedelta(hours=1)).to_pydatetime(), 4.5, 4.0, 5.0, 2)]
         assert conn.execute("SELECT mean, n FROM obs_1d").fetchall() == [(3.0, 5)]          # the invalid value is left out
-        assert maintenance.aggregates(pause_s=0, conn=conn, first_day=dt.date(2026, 1, 5)) == {"obs_1h": 1, "obs_1d": 1}
+        assert maintenance.aggregates(pause_s=0, conn=conn, first_day=dt.date(2026, 1, 5), now=now) == {"obs_1h": 1, "obs_1d": 1}
         span = {"first_day": dt.date(2025, 2, 28), "last_day": dt.date(2025, 3, 2)}
-        assert maintenance.aggregates(pause_s=0, conn=conn, **span) == {"obs_1h": 1, "obs_1d": 1}   # one year, not two
+        assert maintenance.aggregates(pause_s=0, conn=conn, now=now, **span) == {"obs_1h": 1, "obs_1d": 1}   # one year, not two
     # a late correction into a compressed chunk still works
     df.loc[0, "value"] = 1.5
     r = loader.load_file(write("goriva", "old", df), "goriva")

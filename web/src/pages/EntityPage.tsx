@@ -28,7 +28,7 @@ import {
   formatNumber,
   formatPeriod,
   formatTime,
-  formatUnit,
+  formatValue,
   plainCode,
 } from '../format';
 import { useNow } from '../hooks';
@@ -236,7 +236,6 @@ export function EntityPage({ crumb }: { crumb?: ReactNode } = {}) {
                         <table className={css.table}>
                           <tbody>
                             {list.map((series) => {
-                              const unit = formatUnit(series.unit);
                               const latest = series.latest;
                               const how =
                                 t(`statistic.${sampled(series) && series.statistic === 'instant' ? 'sample' : series.statistic}`, { defaultValue: plainCode(series.statistic) }) +
@@ -260,7 +259,7 @@ export function EntityPage({ crumb }: { crumb?: ReactNode } = {}) {
                                         : t(latest ? 'possible.invalid' : 'state.noData')
                                       : impossible(latest.value, series.unit, quantities.data?.get(series.quantity ?? ''))
                                         ? t(insteadOf(series.quantity))
-                                        : told(t, `${formatNumber(latest.value, lang, 3)}${unit ? ` ${unit}` : ''}`, latest.remark)}
+                                        : told(t, formatValue(latest.value, series.unit, lang, 3), latest.remark)}
                                     {latest && (
                                       <span className={css.sub}>
                                         {t(sampled(series) ? 'value.lastSample' : 'value.asOf', {

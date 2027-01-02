@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Link } from '../Link';
 import { downloadUrl, useMe, useQuantities, useSeriesSample, useThresholds, type Series } from '../../api/queries';
-import { formatDay, formatNumber, formatUnit, plainCode } from '../../format';
+import { formatDay, formatNumber, formatShown, formatUnit, formatValue, plainCode, shownUnit, shownValue, shownValues } from '../../format';
 import { Download } from '../Download';
 import { toneOf } from '../../colours';
 import { listed } from '../remarks';
@@ -30,7 +30,9 @@ export function Explore({ series, onClose }: { series: Series; onClose?: () => v
   const me = useMe();
   const code = series.quantity ?? series.variable ?? '';
   const { name } = listed(t, lang, series, quantities.data?.get(code)?.name, plainCode(code));
-  const unit = formatUnit(series.unit);
+  // all below is in the unit that is shown
+  const own = shownUnit(series.unit);
+  const unit = formatUnit(own);
 
   const [opened] = useState(() => Date.now()); // a series without values ends where it is looked at
   const last = series.last_ts ? Date.parse(series.last_ts) : opened;
@@ -42,25 +44,27 @@ export function Explore({ series, onClose }: { series: Series; onClose?: () => v
   const recent = useSeriesSample(series.series_id, yearStart, end, 20_000);
   const all = useSeriesSample(series.series_id, new Date(first).toISOString(), end, 8_000, long);
   const history = long ? all : recent;
+  const recentValues = useMemo(() => shownValues(recent.data?.value, series.unit) ?? [], [recent.data, series.unit]);
+  const historyValues = useMemo(() => shownValues(history.data?.value, series.unit) ?? [], [history.data, series.unit]);
   const rules = useThresholds(series.series_id, lang);
 
-  const summary = useMemo(() => (recent.data ? summarise(recent.data.ts, recent.data.value) : null), [recent.data]);
-  const bins = useMemo(() => (recent.data ? histogram(recent.data.value) : []), [recent.data]);
+  const summary = useMemo(() => (recent.data ? summarise(recent.data.ts, recentValues) : null), [recent.data, recentValues]);
+  const bins = useMemo(() => histogram(recentValues), [recentValues]);
   const subDaily =
     recent.data != null &&
     recent.data.resolution !== '1d' &&
     (series.period_s ?? 0) < 86400 &&
     series.time_label !== 'local_day';
   const day = useMemo(
-    () => (subDaily && recent.data ? profile(recent.data.ts, recent.data.value, 'hour', ZONE) : []),
-    [subDaily, recent.data],
+    () => (subDaily && recent.data ? profile(recent.data.ts, recentValues, 'hour', ZONE) : []),
+    [subDaily, recent.data, recentValues],
   );
   const year = useMemo(
     () =>
       history.data
-        ? profile(history.data.ts, history.data.value, 'month', series.time_label === 'local_day' ? 'UTC' : ZONE)
+        ? profile(history.data.ts, historyValues, 'month', series.time_label === 'local_day' ? 'UTC' : ZONE)
         : [],
-    [history.data, series.time_label],
+    [history.data, historyValues, series.time_label],
   );
   const years = useMemo(
     () =>
@@ -69,8 +73,9 @@ export function Explore({ series, onClose }: { series: Series; onClose?: () => v
         : [],
     [history.data, series.period_s],
   );
-  const number = (v: number) => `${formatNumber(v, lang, digits(v))}${unit ? ` ${unit}` : ''}`;
-  const lines = (rules.data?.items ?? []).map((r) => ({ value: r.value, level: r.level }));
+  const bare = (v: number) => formatShown(v, own, lang, digits(v));
+  const number = (v: number) => formatValue(v, own, lang, digits(v));
+  const lines = (rules.data?.items ?? []).map((r) => ({ value: shownValue(r.value, series.unit), level: r.level }));
 
   return (
     <section className={css.explore} style={toneOf(series.quantity)} aria-labelledby="explore-title">
@@ -119,11 +124,11 @@ export function Explore({ series, onClose }: { series: Series; onClose?: () => v
             </Num>
             <Num label={t('explore.mean')}>
               {number(summary.mean)}
-              <small>{t('explore.sd', { value: formatNumber(summary.sd, lang, digits(summary.sd)) })}</small>
+              <small>{t('explore.sd', { value: bare(summary.sd) })}</small>
             </Num>
             <Num label={t('explore.median')}>{number(summary.q.p50)}</Num>
             <Num label={t('explore.middle')}>
-              {formatNumber(summary.q.p5, lang, digits(summary.q.p5))} – {number(summary.q.p95)}
+              {bare(summary.q.p5)} – {number(summary.q.p95)}
             </Num>
             <Num label={t('explore.min')}>
               {number(summary.min)}
@@ -269,7 +274,7 @@ function Histogram({
           strokeWidth={1.5}
           strokeDasharray={l.level === 'alarm' ? undefined : '5 3'}
         >
-          <title>{`${t(`chart.level.${l.level}`)} ${formatNumber(l.value, lang, 3)} ${unit}`}</title>
+          <title>{`${t(`chart.level.${l.level}`)} ${formatShown(l.value, unit, lang, 3)} ${unit}`}</title>
         </line>
       ))}
       {ticks(lo, hi).map((v) => (
@@ -298,6 +303,7 @@ function ProfileChart({
   unit: string;
   name: string;
 }) {
+  const say = (v: number) => formatShown(v, unit, lang, 3);
   const lo = Math.min(...rows.map((r) => r.p10));
   const hi = Math.max(...rows.map((r) => r.p90));
   const pad = (hi - lo) * 0.08 || 1;
@@ -328,7 +334,7 @@ function ProfileChart({
         <path d={mean} className={css.mean} />
         {rows.map((r) => (
           <circle key={r.key} cx={x(r.key)} cy={y(r.mean)} r={9} className={css.hit}>
-            <title>{`${name} ${label(r.key)}: ${formatNumber(r.mean, lang, 3)} ${unit} (${formatNumber(r.p10, lang, 3)} – ${formatNumber(r.p90, lang, 3)})`}</title>
+            <title>{`${name} ${label(r.key)}: ${say(r.mean)} ${unit} (${say(r.p10)} – ${say(r.p90)})`}</title>
           </circle>
         ))}
         {rows
@@ -346,9 +352,9 @@ function ProfileChart({
             {rows.map((r) => (
               <tr key={r.key}>
                 <th>{label(r.key)}</th>
-                <td>{formatNumber(r.mean, lang, 3)}</td>
+                <td>{say(r.mean)}</td>
                 <td>
-                  {formatNumber(r.p10, lang, 3)} – {formatNumber(r.p90, lang, 3)}
+                  {say(r.p10)} – {say(r.p90)}
                 </td>
               </tr>
             ))}
