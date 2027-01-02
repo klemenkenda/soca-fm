@@ -7,7 +7,7 @@
 import type { TFunction } from 'i18next';
 
 import type { Alert } from '../../api/queries';
-import { formatDuration, formatNumber, formatTime, formatUnit } from '../../format';
+import { formatDuration, formatNumber, formatTime, formatValue, shownUnit } from '../../format';
 
 export type Shape = 'hazard' | 'sensor' | 'source' | 'report';
 export const HAZARDS = ['water', 'air', 'radiation', 'temperature', 'wind', 'other'] as const;
@@ -74,7 +74,9 @@ export function titleOfAlert(a: Alert, t: TFunction): string {
 }
 
 /** The sentence of explanation, in the language of the page where we know it. */
-export const textOfAlert = (a: Alert, t: TFunction): string | null | undefined => (crowdOf(a) ? t('alertDetail.crowdWhy') : a.text);
+export const textOfAlert = (a: Alert, t: TFunction): string | null | undefined =>
+  // the API's sentence on an impossible wind has bare numbers in m/s; the line of the alert says the same in km/h
+  crowdOf(a) ? t('alertDetail.crowdWhy') : glyphOf(a) === 'range' && shownUnit(a.unit) !== a.unit ? null : a.text;
 
 /** When the last measurement of a sensor that went silent came; null for any other alert. */
 export function lastMeasurement(a: Alert): string | null {
@@ -84,11 +86,9 @@ export function lastMeasurement(a: Alert): string | null {
     : null;
 }
 
-/** The numbers of an alert as they are said: the wind in whole km/h, as in ARSO's warnings; the rest in its own unit. */
+/** The numbers of an alert as they are said: the wind in km/h, the rest in its own unit. */
 export function measuredIn(a: Pick<Alert, 'quantity' | 'unit'>, lang: string, digits = 3): (v: number) => string {
-  if (a.quantity === 'wind_speed' && a.unit === 'm/s') return (v) => `${formatNumber(v * 3.6, lang, 0)} km/h`;
-  const unit = formatUnit(a.unit);
-  return (v) => `${formatNumber(v, lang, digits)}${unit ? ` ${unit}` : ''}`;
+  return (v) => formatValue(v, a.unit, lang, digits);
 }
 
 /**

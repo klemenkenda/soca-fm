@@ -14,7 +14,7 @@
   "noLid": "No inversion:",
   "warmer": "it is {{v}} °C warmer on Krvavec than in the city.",
   "colder": "it is {{v}} °C colder on Krvavec than in the city.",
-  "weather": "Topol (692 m) {{hill}}, wind in the city {{wind}} m/s, rain or snow {{rain}} mm in the hour.",
+  "weather": "Topol (692 m) {{hill}}, wind in the city {{wind}} km/h, rain or snow {{rain}} mm in the hour.",
   "dayWith": "As the mean of the day it was warmer on Krvavec.",
   "dayWithout": "As the mean of the day it was warmer in the city.",
   "krvavec": "Krvavec, 1742 m",
@@ -47,7 +47,7 @@
   "row": {
     "temperatures": "Temperature, °C",
     "dust": "PM10 dust, µg/m³",
-    "wind": "Wind in the city, m/s",
+    "wind": "Wind in the city, km/h",
     "rain": "Rain or snow, mm in the hour"
   },
   "noDays": "no days",
@@ -59,7 +59,7 @@
     "calm": "dry, hardly any wind",
     "wind": "dry and windy",
     "rain": "rain or snow",
-    "limits": "Means of days from November to February; the number of days is in brackets. Hardly any wind: a mean of the day below {{calm}} m/s. Dry: less than {{dry}} mm of rain or melted snow. Pale bars have fewer than 5 days.",
+    "limits": "Means of days from November to February; the number of days is in brackets. Hardly any wind: a mean of the day below {{calm}} km/h. Dry: less than {{dry}} mm of rain or melted snow. Pale bars have fewer than 5 days.",
     "stronger": "A stronger inversion does not mean more dust",
     "strongerSays": "There is more dust the smaller the difference to Krvavec is. Once it is warmer there than in the city, the dust no longer grows with the strength of the inversion.",
     "step": "{{from}} to {{to}} °C",

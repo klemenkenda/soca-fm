@@ -76,7 +76,7 @@ import {
   formatLocalDay,
   formatNumber,
   formatTime,
-  formatUnit,
+  formatValue,
   plainCode,
 } from '../format';
 import { useNow, useTheme } from '../hooks';
@@ -205,7 +205,6 @@ function Drawer({ id, notes, onClose }: { id: number; notes?: string[]; onClose:
               </div>
               <ul className={css.seriesList}>
                 {shown.map((s) => {
-                  const unit = formatUnit(s.unit);
                   return (
                     <li key={s.series_id}>
                       <button
@@ -218,7 +217,7 @@ function Drawer({ id, notes, onClose }: { id: number; notes?: string[]; onClose:
                           {impossible(s.latest?.value, s.unit, quantities.data?.get(s.quantity ?? ''))
                             ? t(insteadOf(s.quantity))
                             : s.latest?.value != null
-                              ? told(t, `${formatNumber(s.latest.value, lang)} ${unit}`, s.latest.remark)
+                              ? told(t, formatValue(s.latest.value, s.unit, lang), s.latest.remark)
                               : ''}
                         </span>
                         <span className={css.seriesMeta}>
@@ -410,7 +409,7 @@ export function MapPage({ focus, brief = false, fromFiles = NO_NOTES, onMap }: {
                 : colourOf(familyOfGroup(g)),
             tip: [
               s.name,
-              reading?.value != null ? `${formatNumber(reading.value, lang, 0)} ${formatUnit(reading.unit)}` : '',
+              reading?.value != null ? formatValue(reading.value, reading.unit, lang, 0) : '',
               t('map.seriesCount', { count: s.n_series, n: formatNumber(s.n_series, lang) }),
               s.last_ts ? t(samplesOnly(s.groups) ? 'map.lastSample' : 'map.newest', { age: formatAge((now - Date.parse(s.last_ts)) / 1000, lang) }) : '',
             ].filter(Boolean),
@@ -645,7 +644,7 @@ export function MapPage({ focus, brief = false, fromFiles = NO_NOTES, onMap }: {
       field.data && field.data.id === fieldId
         ? fieldOf(
             field.data,
-            (v) => `${formatNumber(v, lang, field.data.unit === 'mm' ? 0 : 1)} ${formatUnit(field.data.unit)}`,
+            (v) => formatValue(v, field.data.unit, lang, field.data.unit === 'mm' ? 0 : 1),
           )
         : undefined,
     [field.data, fieldId, lang],

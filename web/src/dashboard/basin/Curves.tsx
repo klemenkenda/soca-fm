@@ -2,6 +2,7 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 
 import { line, ticks, useWidth } from '../buoy/parts';
+import { kmh } from '../../format';
 import { useWords } from '../radiation/words';
 import css from './basin.module.css';
 import { HOUR, type Hours, type Usual } from './data';
@@ -35,7 +36,8 @@ export function Curves({ h, dust, ahead, usual, time, end, onTime }: { h: Hours;
     const next = ahead.filter((a) => a.i >= from && a.i <= from + LONG);
     const most = Math.max(60, ...cut(dust).map((v) => v ?? 0), ...next.map((a) => a.high)) * 1.05;
     const pm = (v: number) => 188 + (1 - v / most) * 92;
-    const windy = Math.max(4, ...cut(h.wind).map((v) => v ?? 0));
+    const blown = h.wind.map((v) => (v == null ? null : kmh(v)));
+    const windy = Math.max(15, ...cut(blown).map((v) => v ?? 0));
     const wind = (v: number) => 318 + (1 - v / windy) * 40;
     const wet = Math.max(2, ...cut(h.rain).map((v) => v ?? 0));
     const curve = (v: readonly (number | null)[], y: (v: number) => number) => line(cut(v).map((p, n) => (p === null ? null : [x(from + n), y(p)])));
@@ -72,7 +74,7 @@ export function Curves({ h, dust, ahead, usual, time, end, onTime }: { h: Hours;
         {next.length > 1 && <path d={`M${next.map((a) => `${x(a.i)} ${pm(a.high)}`).join('L')}L${[...next].reverse().map((a) => `${x(a.i)} ${pm(a.low)}`).join('L')}Z`} className={css.spread} />}
         {next.length > 1 && <path d={line(next.map((a) => [x(a.i), pm(a.middle)]))} className={css.line} data-kind="ahead" />}
         <path d={`M${LEFT} 358H${width - RIGHT}M${LEFT} 412H${width - RIGHT}`} className={css.rule} />
-        <path d={curve(h.wind, wind)} className={css.line} data-kind="wind" />
+        <path d={curve(blown, wind)} className={css.line} data-kind="wind" />
         <text x={LEFT - 6} y={wind(windy) + 5} textAnchor="end">
           {num(windy)}
         </text>

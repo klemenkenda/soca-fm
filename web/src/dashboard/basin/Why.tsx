@@ -2,6 +2,7 @@
 import { useMemo } from 'react';
 
 import { Answer } from '../../components/states';
+import { formatShown } from '../../format';
 import { useWords } from '../radiation/words';
 import css from './basin.module.css';
 import { Bars } from './Bars';
@@ -12,7 +13,7 @@ export function Why() {
 }
 
 function Kinds({ all }: { all: Winters }) {
-  const { t, num } = useWords();
+  const { t, lang, num } = useWords();
   const days = useMemo(() => all.winters.flatMap(daysOf), [all]);
   const k = useMemo(() => kinds(days), [days]);
   const steps = useMemo(() => byDifference(days), [days]);
@@ -29,7 +30,7 @@ function Kinds({ all }: { all: Winters }) {
             { name: t('basin.why.rain'), ...k.rain },
           ]}
         />
-        <p className={css.small}>{t('basin.why.limits', { calm: num(CALM, 1), dry: num(DRY) })}</p>
+        <p className={css.small}>{t('basin.why.limits', { calm: formatShown(CALM, 'm/s', lang), dry: num(DRY) })}</p>
       </section>
       <section>
         <h4>{t('basin.why.stronger')}</h4>

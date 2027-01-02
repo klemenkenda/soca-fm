@@ -20,3 +20,9 @@ test('a gust is told by its strongest value, in km/h, with the limit of the proj
   expect(detailOf(gust, i18n.getFixedT('sl'), 'sl', Date.parse('2026-12-26T23:00:00Z'))).toMatch(/^sunki do 108 km\/h, lastna meja projekta 90 km\/h, od /);
   expect(measuredIn({ quantity: 'discharge', unit: 'm3/s' }, 'en')(131)).toBe('131 m³/s');
 });
+
+test('a wind that cannot be is told in km/h only: the sentence of the API has bare numbers in m/s', () => {
+  const wind = alert({ rule: 'range', subject: 'series:5', quantity: 'wind_speed', unit: 'm/s', last_value: 100, evidence: { valid_min: 0, valid_max: 75 }, text: '100 is outside 0 to 75.' });
+  expect(detailOf(wind, i18n.getFixedT('en'), 'en', 0)).toMatch(/360 km\/h.*270 km\/h/);
+  expect(textOfAlert(wind, i18n.getFixedT('en'))).toBeNull();
+});

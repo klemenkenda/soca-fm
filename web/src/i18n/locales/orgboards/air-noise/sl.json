@@ -63,7 +63,7 @@
     "why": {
       "title": "S čim je povezan",
       "lead": "Prah ostaja, kjer se zrak ne premika. Primerjane so ure zadnjih 28 dni na istem mestu. To pokaže verjeten vzrok, ne dokaže pa ga.",
-      "calm": "Mirno (veter pod 1 m/s)",
+      "calm": "Mirno (veter pod 3,6 km/h)",
       "calmElse": "Bolj vetrovne ure",
       "inversion": "Inverzija: više je topleje",
       "inversionElse": "Druge ure",

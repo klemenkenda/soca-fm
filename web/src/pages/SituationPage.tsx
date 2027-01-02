@@ -41,7 +41,7 @@ import { RoadIcon } from '../components/roadWeather/RoadIcon';
 import { useNothing } from '../components/events/Access';
 import { useReader } from '../components/events/EventPhases';
 import { tell, type Reader } from '../eventLine';
-import { formatAge, formatInstant, formatNumber, formatUnit, plainCode } from '../format';
+import { formatAge, formatInstant, formatNumber, formatValue, plainCode } from '../format';
 import { useTheme } from '../hooks';
 import { placeName } from '../placeName';
 import page from './page.module.css';
@@ -869,7 +869,7 @@ function Station({ id }: { id: number }) {
                   <button type="button" aria-pressed={s === open} onClick={() => setChosen(s.series_id)}>
                     <small>{nameOf(s)}</small>
                     <b>
-                      {told(t, `${formatNumber(s.latest!.value!, lang, 1)} ${formatUnit(s.unit)}`, s.latest!.remark)}
+                      {told(t, formatValue(s.latest!.value!, s.unit, lang, 1), s.latest!.remark)}
                     </b>
                     <small>
                       {sampled(s)

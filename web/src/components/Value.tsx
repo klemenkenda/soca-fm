@@ -1,7 +1,7 @@
 // A number is never shown alone: its unit and the time it holds for come with it.
 import { useTranslation } from 'react-i18next';
 
-import { ageSeconds, formatAge, formatCompact, formatEnd, formatInstant, formatNumber } from '../format';
+import { ageSeconds, formatAge, formatCompact, formatEnd, formatInstant, formatNumber, formatShown, shownUnit } from '../format';
 import { useNow } from '../hooks';
 import { told } from './remarks';
 import css from './Value.module.css';
@@ -9,7 +9,7 @@ import css from './Value.module.css';
 export function Value({
   label,
   value,
-  unit,
+  unit: stored,
   time,
   staleAfterS,
   maxDigits,
@@ -22,7 +22,7 @@ export function Value({
 }: {
   label: string;
   value: number | null | undefined;
-  /** Written as given; leave out only for a count. */
+  /** Written as given, but the wind (m/s) is shown in km/h; leave out only for a count. */
   unit?: string;
   /** The instant the value holds for. */
   time: string | number | null | undefined;
@@ -44,6 +44,7 @@ export function Value({
 }) {
   const { t, i18n } = useTranslation();
   const now = useNow();
+  const unit = shownUnit(stored);
   const lang = i18n.language;
   const ageS = time == null ? null : ageSeconds(time, now);
   const stale = ageS != null && staleAfterS != null && ageS > staleAfterS;
@@ -54,7 +55,7 @@ export function Value({
       {value == null ? (
         <div className={css.none}>{lastTime ? t('state.dataTo', { time: formatEnd(lastTime, lang, timeLabel) }) : t('state.noData')}</div>
       ) : remark ? (
-        <div className={css.number}>{told(t, `${formatNumber(value, lang, maxDigits)}${unit ? ` ${unit}` : ''}`, remark)}</div>
+        <div className={css.number}>{told(t, `${formatShown(value, stored, lang, maxDigits)}${unit ? ` ${unit}` : ''}`, remark)}</div>
       ) : (
         <div
           className={css.number}
@@ -64,7 +65,7 @@ export function Value({
               : undefined
           }
         >
-          {compact ? formatCompact(value, lang) : formatNumber(value, lang, maxDigits)}
+          {compact ? formatCompact(value, lang) : formatShown(value, stored, lang, maxDigits)}
           {unit && <span className={css.unit}> {unit}</span>}
           {of != null && of > value && (
             <span className={css.unit}>

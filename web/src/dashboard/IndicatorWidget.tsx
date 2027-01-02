@@ -9,7 +9,7 @@ import overview from '../components/overview/overview.module.css';
 import { SloveniaMap } from '../components/overview/SloveniaMap';
 import { Answer } from '../components/states';
 import { Value } from '../components/Value';
-import { formatAge, formatNumber, formatUnit } from '../format';
+import { formatAge, formatNumber, formatUnit, formatValue } from '../format';
 import { useNow } from '../hooks';
 import css from './dashboard.module.css';
 import type { Of } from './spec';
@@ -78,7 +78,7 @@ function Rows({ of: x, top }: { of: Indicator; top: number }) {
           </span>
           <span className={css.number}>
             {i.reading != null
-              ? `${formatNumber(i.reading, lang, 1)} ${formatUnit(i.unit)}`
+              ? formatValue(i.reading, i.unit, lang, 1)
               : i.of != null
                 ? t('indicator.of', { n: formatNumber(i.value ?? 0, lang, 0), of: formatNumber(i.of, lang, 0) })
                 : `${formatNumber(i.value ?? 0, lang, digits(x.unit))}${unit && ` ${unit}`}`}
@@ -113,7 +113,7 @@ function Places({ of: x }: { of: Indicator }) {
               <b>{i.name}</b>
               <span>
                 {i.reading != null
-                  ? `${formatNumber(i.reading, lang, 1)} ${formatUnit(i.unit)}`
+                  ? formatValue(i.reading, i.unit, lang, 1)
                   : `${formatNumber(i.value ?? 0, lang, 0)} ${unitOf(x.unit)}`}
               </span>
               {i.of != null && <span className={overview.tipDim}>{t('indicator.of', { n: i.value, of: i.of })}</span>}
