@@ -13,7 +13,7 @@ import { useReader } from '../../components/events/EventPhases';
 import { Link } from '../../components/Link';
 import { ROAD_GLYPHS } from '../../components/roadWeather/glyphs';
 import { lineOf, roadWeather, tell } from '../../eventLine';
-import { ageSeconds, formatAge, formatNumber, formatTime, formatUnit } from '../../format';
+import { ageSeconds, formatAge, formatNumber, formatTime, formatValue } from '../../format';
 import { useNow } from '../../hooks';
 import { groupOfImportant } from '../../important';
 import { placeName } from '../../placeName';
@@ -57,7 +57,7 @@ const ARROW: Record<Way, string> = { up: '↗', down: '↘', still: '→' };
 const TELL_S = 2 * 3600;
 
 export const say = (v: Pick<Value, 'quantity' | 'value' | 'unit'>, lang: string): string =>
-  `${formatNumber(v.value, lang, WHOLE.has(v.quantity) ? 0 : Math.abs(v.value) < 10 && v.quantity === 'discharge' ? 2 : 1)} ${formatUnit(v.unit)}`.trim();
+  formatValue(v.value, v.unit, lang, WHOLE.has(v.quantity) ? 0 : Math.abs(v.value) < 10 && v.quantity === 'discharge' ? 2 : 1);
 
 export function Trend({ way }: { way: Way | null | undefined }) {
   const { t } = useTranslation();

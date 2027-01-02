@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Attribution } from '../../components/Attribution';
 import { Answer, NoData } from '../../components/states';
-import { formatDay, formatNumber, formatTime } from '../../format';
+import { formatDay, formatNumber, formatShown, formatTime, shownValues } from '../../format';
 import css from './buoy.module.css';
 import { columns, DAY, DEPTHS, lastDays, layering, meanFlow, point, rose, SECTORS, slotOf, storms, useSea, useValues, usual, YEARS_MIN, SINCE, type Buoy, type Row } from './data';
 import { dateName, Key, line, monthName, Plot, Table, ticks, useWidth } from './parts';
@@ -378,8 +378,11 @@ function LayersDrawn({ rows }: { rows: Map<string, Row> }) {
 }
 
 // ------------------------------------------------------------------ where wind and waves come from
-const WIND_EDGES = [3, 6, 10, 15];
+/** km/h */
+const WIND_EDGES = [10, 20, 35, 50];
 const WAVE_EDGES = [0.2, 0.5, 1, 1.5];
+
+const inKmh = (row: Row | undefined): Row | undefined => row && { ...row, value: shownValues(row.value, 'm/s') };
 
 export function Roses({ buoy }: { buoy: Buoy }) {
   const range = lastDays(buoy, 'wind_speed_ms', 365);
@@ -393,7 +396,7 @@ export function Roses({ buoy }: { buoy: Buoy }) {
         <>
           <p className={css.read}>{t('buoy.roseWhole', { from: formatDay(range.start, lang), to: formatDay(range.end, lang) })}</p>
           <div className={css.roses}>
-            <Rose title={t('buoy.windRose')} size={rows.get('wind_speed_ms')} from={rows.get('wind_dir_deg')} edges={WIND_EDGES} unit="m/s" ramp="wind" named />
+            <Rose title={t('buoy.windRose')} size={inKmh(rows.get('wind_speed_ms'))} from={rows.get('wind_dir_deg')} edges={WIND_EDGES} unit="km/h" ramp="wind" named />
             <Rose title={t('buoy.waveRose')} size={rows.get('wave_height_mean_m')} from={rows.get('wave_dir_mean_deg')} edges={WAVE_EDGES} unit="m" ramp="seq" />
           </div>
           <p className={css.note}>{t('buoy.roseNote')}</p>
@@ -508,7 +511,7 @@ function StormsDrawn({ waves, winds }: { waves: Row; winds: Row | undefined }) {
               <path d={`M0 40C60 40 ${70} ${40 - (s.wave / top) * 38} 112 ${40 - (s.wave / top) * 38}C134 ${40 - (s.wave / top) * 36} 128 ${40 - (s.wave / top) * 14} 146 ${40 - (s.wave / top) * 8}C160 38 176 40 200 40Z`} />
             </svg>
             <strong>{say(s.wave)} m</strong>
-            <small>{t('buoy.stormWind', { v: say(s.wind, 0) })}</small>
+            <small>{t('buoy.stormWind', { v: formatShown(s.wind, 'm/s', lang) })}</small>
           </li>
         ))}
       </ol>

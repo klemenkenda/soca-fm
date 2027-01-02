@@ -477,7 +477,7 @@ export function AlertRow({
       </button>
       {open && (
         <div className={css.body}>
-          {a.text && !last && <p>{textOfAlert(a, t)}</p>}
+          {textOfAlert(a, t) && !last && <p>{textOfAlert(a, t)}</p>}
           {others.length > 0 && (
             <ul className={css.others} aria-label={t('alertsPage.sameIncident')}>
               {others.map((o) => (

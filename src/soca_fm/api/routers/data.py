@@ -155,8 +155,10 @@ def series_data(
     are named in `remarks`; a mean has them mixed in. At most a million values per answer."""
     lo, hi, is_open = _window(start, end)
     if format == "csv":
-        _, frame, used = _read(db, access, [series_id], lo, hi, resolution, max_points)
-        name = f"series-{series_id}.csv"
+        visible, frame, used = _read(db, access, [series_id], lo, hi, resolution, max_points)
+        # the pages show the wind in km/h; the file has it as stored, and its name says so
+        stored = "-m-per-s" if visible[0]["unit"] == "m/s" else ""
+        name = f"series-{series_id}{stored}.csv"
         headers = {"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"}
         return StreamingResponse(_csv(frame, used != "raw"), media_type="text/csv; charset=utf-8", headers=headers)
 

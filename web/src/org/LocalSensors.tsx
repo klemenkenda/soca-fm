@@ -7,7 +7,7 @@ import { useQuantities } from '../api/queries';
 import { Attribution, CreditsBelow } from '../components/Attribution';
 import { impossible, insteadOf } from '../components/possible';
 import { told } from '../components/remarks';
-import { ageSeconds, formatAge, formatLocalDay, formatNumber, formatTime, formatUnit } from '../format';
+import { ageSeconds, formatAge, formatLocalDay, formatTime, formatValue } from '../format';
 import { useNow } from '../hooks';
 import { placeName } from '../placeName';
 import { useOrgSensors, type OrgSeries, type OrgStation } from './api';
@@ -103,7 +103,7 @@ function Places({ title, digits, leaveOut, none, rivers = false }: { title: stri
                           ? t(insteadOf(s.quantity))
                           : s.last_value == null
                             ? '–'
-                            : told(t, `${formatNumber(s.last_value, lang, digits[s.quantity!])} ${formatUnit(s.unit)}`.trim(), s.flag)}
+                            : told(t, formatValue(s.last_value, s.unit, lang, digits[s.quantity!]), s.flag)}
                       </b>{' '}
                       {fromFile(s) ? !file && <small>{t('orgLocal.fromFile', { time: formatTime(s.last_ts!, lang) })}</small> : (behind || s.state === 'silent') && <small>{formatAge(ageSeconds(s.last_ts!, now), lang)}</small>}
                     </Link>

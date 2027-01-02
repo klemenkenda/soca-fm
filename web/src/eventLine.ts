@@ -3,7 +3,7 @@
 import type { TFunction } from 'i18next';
 
 import type { Schemas } from './api/client';
-import { formatNumber, formatSpan, locale } from './format';
+import { formatNumber, formatShown, formatSpan, locale, shownUnit } from './format';
 
 export type EventItem = Schemas['Event'];
 export type Phase = 'now' | 'coming' | 'over';
@@ -142,9 +142,8 @@ function moreOf(e: EventItem, { t, lang, now }: Reader): string[] {
   } else if (e.type === 'traffic_accident') {
     if (e.severity) out.push(t(`eventLine.accident.${e.severity}`));
   } else if (e.type === 'threshold_exceedance') {
-    const gust = a.quantity === 'wind_speed' && a.unit === 'm/s'; // said in km/h, as the alert
-    const unit = text(a.unit) && ` ${text(a.unit)}`;
-    const say = (v: number) => (gust ? `${n(v * 3.6, 0)} km/h` : `${n(v, 2)}${unit}`);
+    const unit = shownUnit(text(a.unit)); // a gust in km/h, as the alert
+    const say = (v: number) => `${formatShown(v, text(a.unit), lang, 2)}${unit && ` ${unit}`}`;
     if (e.magnitude != null) out.push(t('eventLine.peak', { v: say(e.magnitude) }));
     if (typeof a.threshold === 'number') out.push(t('eventLine.threshold', { v: say(a.threshold) }));
   } else if (LASTING.test(e.type) && !root('power_cut')) {

@@ -14,7 +14,7 @@ import { impossible, insteadOf } from '../../components/possible';
 import { saysLittle, told } from '../../components/remarks';
 import { Answer } from '../../components/states';
 import { StateIcon } from '../../components/status/StateIcon';
-import { ageSeconds, formatAge, formatDuration, formatNumber, formatSpan, formatTime, formatUnit, plainCode, seriesLabel } from '../../format';
+import { ageSeconds, formatAge, formatDuration, formatNumber, formatSpan, formatTime, formatValue, plainCode, seriesLabel } from '../../format';
 import { useNow, useTheme } from '../../hooks';
 import { placeName } from '../../placeName';
 import page from '../../pages/page.module.css';
@@ -46,14 +46,14 @@ function Row({ s, now }: { s: Measurement; now: number }) {
     <tr>
       <td>
         <Link to={`/series/${s.series_id}`}>{nameOf(s)}</Link>
-        {s.marks?.map((m) => <small key={m.name}>{t('orgSensors.mark', { name: m.name, value: `${formatNumber(m.value, lang)} ${formatUnit(s.unit)}`.trim() })}</small>)}
+        {s.marks?.map((m) => <small key={m.name}>{t('orgSensors.mark', { name: m.name, value: formatValue(m.value, s.unit, lang) })}</small>)}
         {s.interval_s != null && <small>{t('orgSensors.usual', { every: formatSpan(s.interval_s, lang) })}</small>}
       </td>
       <td>
         {impossible(s.last_value, s.unit, quantity)
           ? t(insteadOf(s.quantity))
           : s.last_value != null
-            ? told(t, `${formatNumber(s.last_value, lang)} ${formatUnit(s.unit)}`.trim(), s.flag)
+            ? told(t, formatValue(s.last_value, s.unit, lang), s.flag)
             : '–'}
       </td>
       <td>{s.last_ts ? <span title={formatTime(s.last_ts, lang)}>{formatAge(ageSeconds(s.last_ts, now), lang)}</span> : '–'}</td>

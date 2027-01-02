@@ -118,6 +118,37 @@ export function formatUnit(unit: string | null | undefined): string {
     .replace(/(?<=[a-zA-Zµ])3/g, '³');
 }
 
+/** km/h in one m/s: the only place that says it. */
+export const KMH = 3.6;
+/** A speed in m/s as km/h. */
+export const kmh = (ms: number) => ms * KMH;
+
+/**
+ * The unit in which a value is shown. The wind is stored in m/s and read in km/h, as in ARSO's warnings; the API and every
+ * file stay in m/s. Nothing but the wind has the unit m/s (tests/test_registry.py holds the registry to it); a series that
+ * comes in km/h, as of the road stations, stays as it is.
+ */
+export const shownUnit = <T extends string | null | undefined>(unit: T): T | string => (unit === 'm/s' ? 'km/h' : unit);
+
+/** A value in the unit in which it is shown. */
+export const shownValue = (value: number, unit: string | null | undefined): number => (unit === 'm/s' ? kmh(value) : value);
+/** A row of values, with its holes; the same row where nothing changes, so that no chart is drawn again. */
+export const shownValues = <T extends (number | null)[] | null | undefined>(row: T, unit: string | null | undefined): T =>
+  unit === 'm/s' && row ? (row.map((v) => (v == null ? v : kmh(v))) as T) : row;
+
+/** Below this many km/h a decimal is said: 0.4 is no calm, and 3.5 is under a limit of 3.6. */
+const SLOW = 5;
+
+/** A stored value as a number to read, without its unit: a speed in whole km/h, the rest with up to `maxDigits` decimals. */
+export function formatShown(value: number, unit: string | null | undefined, lang: string, maxDigits = 2): string {
+  const v = shownValue(value, unit);
+  return formatNumber(v, lang, shownUnit(unit) === 'km/h' ? (Math.abs(v) < SLOW ? 1 : 0) : maxDigits);
+}
+
+/** A stored value as people read it, with its unit. */
+export const formatValue = (value: number, unit: string | null | undefined, lang: string, maxDigits = 2): string =>
+  `${formatShown(value, unit, lang, maxDigits)} ${formatUnit(shownUnit(unit))}`.trim();
+
 /** The instant of a value of a series: a daily value labelled by the local day shows its day only. */
 export function formatInstant(instant: string | number | Date, lang: string, timeLabel?: string): string {
   return timeLabel === 'local_day' ? formatDay(instant, lang) : formatTime(instant, lang);

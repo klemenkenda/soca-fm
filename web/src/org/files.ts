@@ -5,7 +5,7 @@ import type { TFunction } from 'i18next';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { formatNumber, formatTime, formatUnit } from '../format';
+import { formatTime, formatValue } from '../format';
 import { useOrgSensors, type OrgSeries, type OrgStation } from './api';
 import { useOrg } from './context';
 
@@ -15,7 +15,7 @@ export const onlyFiles = (station: Pick<OrgStation, 'series'>) => station.series
 
 /** What the pointer reads at such a place on a map: its last values, and of when they are. */
 export const notesOf = (station: OrgStation, t: TFunction, lang: string): string[] => [
-  ...station.series.flatMap((s) => (s.last_value == null ? [] : [`${s.quantity_name ?? ''} ${formatNumber(s.last_value, lang)} ${formatUnit(s.unit)}`.trim()])),
+  ...station.series.flatMap((s) => (s.last_value == null ? [] : [`${s.quantity_name ?? ''} ${formatValue(s.last_value, s.unit, lang)}`.trim()])),
   t('orgLocal.fromFile', { time: formatTime(station.last_ts, lang) }),
 ];
 

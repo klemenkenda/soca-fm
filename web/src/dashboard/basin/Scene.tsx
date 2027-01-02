@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 
 import { Attribution } from '../../components/Attribution';
 import { Answer } from '../../components/states';
+import { formatShown } from '../../format';
 import { useWidth } from '../buoy/parts';
 import { at, usePlayer } from '../radiation/data';
 import shared from '../radiation/radiation.module.css';
@@ -66,7 +67,7 @@ function Among({ all, usual }: { all: Winters; usual: Usual }) {
 }
 
 function Winter({ h, days, usual, from }: { h: Hours; days: WinterDays; usual: Usual; from: number | null }) {
-  const { t, num, clock, date } = useWords();
+  const { t, lang, num, clock, date } = useWords();
   const { ref, width } = useWidth();
   const still = useStill();
   const ahead = useAhead(h.forecast_of ?? null);
@@ -146,7 +147,7 @@ function Winter({ h, days, usual, from }: { h: Hours; days: WinterDays; usual: U
                     <p>
                       <strong>{t(warmer > 0 ? 'basin.lid' : 'basin.noLid')}</strong> {t(warmer > 0 ? 'basin.warmer' : 'basin.colder', { v: num(Math.abs(warmer), 1) })}
                     </p>
-                    <p>{t('basin.weather', { hill: degrees(hill), wind: h.wind[k] == null ? '–' : num(h.wind[k], 1), rain: h.rain[k] == null ? '–' : num(h.rain[k], 1) })}</p>
+                    <p>{t('basin.weather', { hill: degrees(hill), wind: h.wind[k] == null ? '–' : formatShown(h.wind[k], 'm/s', lang), rain: h.rain[k] == null ? '–' : num(h.rain[k], 1) })}</p>
                     {today && inverted(today) !== null && <p>{t(inverted(today) ? 'basin.dayWith' : 'basin.dayWithout')}</p>}
                   </>
                 )}

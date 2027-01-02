@@ -8,8 +8,8 @@ import sl from './i18n/locales/sl.json';
 import { ANONYMOUS, person, renderApp, stubApi } from './test/app';
 
 vi.mock('./components/TimeChart', () => ({
-  default: (props: { label: string; ts: string[]; forecast?: { ts: string[] } }) => (
-    <div data-testid="chart">{`${props.label} ${props.ts.length}${props.forecast ? `, forecast ${props.forecast.ts.length}` : ''}`}</div>
+  default: (props: { label: string; ts: string[]; value: (number | null)[]; unit: string; lines?: { value: number; label: string }[]; forecast?: { ts: string[]; value: (number | null)[] } }) => (
+    <div data-testid="chart" data-drawn={JSON.stringify([props.unit, props.value, props.lines, props.forecast?.value])}>{`${props.label} ${props.ts.length}${props.forecast ? `, forecast ${props.forecast.ts.length}` : ''}`}</div>
   ),
 }));
 
@@ -292,6 +292,26 @@ test('a series page says what the curve says, and offers the same values as a fi
   await vi.waitFor(() =>
     expect(calls.some((c) => new URL(c.url).searchParams.get('start') === '1940-01-01T00:00:00.000Z')).toBe(true),
   );
+});
+
+test('the wind is in km/h in all of a chart: curve, axis, lines, forecast and words; the file says that it has m/s', async () => {
+  const wind = { ...SERIES, quantity: 'wind_speed', variable: 'ff_val', unit: 'm/s', period_s: 3600, time_label: 'instant', last_ts: '2024-12-31T00:00:00Z' };
+  const rule = { rule: 'x', level: 'warning', label: 'Limit', value: 25, unit: 'm/s', basis: null, basis_url: null, compared: null };
+  const run = { issue_time: '2024-12-31T00:20:00Z', version: '1', kind: 'baseline', step: '0 days 01:00:00', values: [{ ts: '2024-12-31T01:00:00Z', p10: 5, p50: 10, p90: 15 }] };
+  stubApi({
+    ...BASE,
+    'GET /api/v1/series/2': { body: { ...wind, latest: { ...LATEST, value: 10 }, attribution: [CREDIT], meta: {} } },
+    'GET /api/v1/series/2/data': { body: { ...DATA, unit: 'm/s', value: [20, null, 10] } },
+    'GET /api/v1/series/2/rules': { body: { series_id: 2, items: [rule] } },
+    'GET /api/v1/series/2/forecast': { body: { series_id: 2, group: 'x', model: 'persistence', models: [], reference: 'persistence', forecast: run, evaluation: [] } },
+  });
+  await renderApp('/series/2');
+  await waitFor(() =>
+    expect(JSON.parse(screen.getByTestId('chart').dataset.drawn!)).toEqual(['km/h', [72, null, 36], [{ value: 90, level: 'warning', label: 'Limit 90' }], [36, 36]]),
+  );
+  expect(screen.getByText(/lowest 36 km\/h, highest 72 km\/h, last 36 km\/h\.$/)).toBeInTheDocument();
+  expect(screen.getByText(/Limit, 90 km\/h/)).toBeInTheDocument();
+  expect(screen.getByText(/In the file the wind is in m\/s/)).toBeInTheDocument();
 });
 
 test('readings that nobody validates are said to be so, on the curve and with what cannot be compared', async () => {

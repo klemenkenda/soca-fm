@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react';
 
 import { Attribution } from '../../components/Attribution';
+import { formatShown } from '../../format';
 import { sunAt } from './air';
 import { Course, type Line } from './Course';
 import { at, levelOf, useNights, usePlayer, type NightPlace } from './data';
@@ -19,7 +20,7 @@ const HALF = 1_800_000;
 const CALM = 1.5;
 
 function Nights({ places, credits }: { places: NightPlace[]; credits: Parameters<typeof Attribution>[0]['credits'] }) {
-  const { t, num, clock, date, short } = useWords();
+  const { t, lang, num, clock, date, short } = useWords();
   const [chosen, choose] = useState(0);
   const p = places[chosen]!;
   const start = Date.parse(p.start);
@@ -66,7 +67,7 @@ function Nights({ places, credits }: { places: NightPlace[]; credits: Parameters
       >
         <p className={css.tag}>{t('radiation.at', { name: p.name, day: date(now) })}</p>
         <h3>{clock(now)}</h3>
-        {wind !== null && <p>{t(wind < CALM ? 'radiation.night.calm' : 'radiation.night.wind', { v: num(wind, 1) })}</p>}
+        {wind !== null && <p>{t(wind < CALM ? 'radiation.night.calm' : 'radiation.night.wind', { v: formatShown(wind, 'm/s', lang) })}</p>}
         {share >= 0.05 && <p>{t('radiation.night.above', { v: num(share * 100) })}</p>}
       </Stage>
       <div className={css.controls}>
