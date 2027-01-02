@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2027-01-02: Names of limits in a chart no longer cover each other (code)
+
+- In the chart of a series two limits that lie close together had their names on top of each other, as 155 and 165 km/h for the gusts on Kredarica. A name still stands over its line at the right edge; where another line or name is in the way it goes below its line, and if that is taken too, to the left. Lines, colours and values are the same.
+- To deploy: build the web. No migration, no restart.
+
 ## 2027-01-02: 83 single false gusts are marked (code)
 
 - At ten stations of ARSO's half-hourly archive single gusts of 20 to 49.5 m/s stand in calm air, with nothing like it in the readings beside them or at the neighbours: Rudno polje 29, Portorož - letališče 20 (17 of them exactly 34.1), Murska Sobota 14, Podčetrtek 6, Sotinski breg 6, Ilirska Bistrica - Koseze 3, Koper Kapitanija 2, Maribor - letališče, Kum and Podnanos 1 each. They are `invalid` now; no value is changed or dropped.
