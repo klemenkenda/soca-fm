@@ -113,11 +113,16 @@ function nameBox(m: Mark, side: Side): Box {
 const SIDES = ['right', 'left', 'below', 'above'] as const;
 /** A mark as it is where there is no room for more than its name. */
 const nameOnly = <T extends Mark>(m: T): T => ({ ...m, lines: m.lines.slice(0, 1) });
-/** How much of `from` a name on this side would cover. */
-const covers = (m: Mark, side: Side, from: Box[]) => {
-  const b = nameBox(m, side);
-  return from.reduce((sum, o) => sum + Math.max(0, Math.min(b[2], o[2]) - Math.max(b[0], o[0])) * Math.max(0, Math.min(b[3], o[3]) - Math.max(b[1], o[1])), 0);
-};
+const shared = (a: Box, b: Box) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+/** The side for a name that has to lie somewhere: within the map, or where the edge cuts off least; of those where it covers least of `from`. */
+function leastBad(m: Mark, from: Box[], width: number, height: number): Side {
+  const tries = SIDES.map((side) => {
+    const b = nameBox(m, side);
+    const cut = (b[2] - b[0]) * (b[3] - b[1]) - shared(b, [0, 0, width, height]);
+    return { side, cut: Math.round(cut), covers: from.reduce((sum, o) => sum + shared(b, o), 0) };
+  });
+  return tries.sort((a, b) => a.cut - b.cut || a.covers - b.covers)[0]!.side;
+}
 
 /** Gives every mark a side for its name, the important ones (first in the list) before the others. */
 export function place(marks: Mark[], width: number, height: number): Placed[] {
@@ -141,9 +146,7 @@ export function place(marks: Mark[], width: number, height: number): Placed[] {
       const over = free(m, warnings);
       const first = nameOnly(m);
       const short = !over;
-      // who must keep its name takes the side where it covers least
-      const least = () => (m.must || m.rank === 'official' ? [...SIDES].sort((a, b) => covers(first, a, warnings) - covers(first, b, warnings))[0]! : null);
-      const chosen = over ?? free(first, warnings) ?? least();
+      const chosen = over ?? free(first, warnings) ?? (m.must || m.rank === 'official' ? leastBad(first, warnings, width, height) : null);
       if (chosen) {
         const name = nameBox(short ? first : m, chosen);
         taken.push(name);
