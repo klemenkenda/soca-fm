@@ -13,7 +13,7 @@ sub-daily data for the recent period (and going forward):
                                            previous day: PM10/PM2.5/SO2 daily means, max hourly
                                            NO2/O3/SO2, max 8-h O3/CO, ~24 stations → daily
   meteo  observationAms_si_latest.xml      ~92 automatic stations, latest obs
-                                           → every 10 min, 8 min after the time of the values: the file is made anew
+                                           → every 10 min, 13 min after the time of the values: the file is made anew
                                            every 10 min and has only the newest, so a gust between two polls is
                                            lost (D-240). arso_meteo archive lags ~1 day
   hydro  hidro_podatki_zadnji.xml          ~193 river/sea gauges, latest value
@@ -101,9 +101,11 @@ AQ_DAILY_VARS = [
 DAILY_STAT = {"dnevna": "mean", "max_urna": "max1h", "max_8urna": "max8h"}
 # aq is looked at every hour too, but asked for only when aq_latest missed an hour (``Live.fetch``)
 EVERY_MIN = {"aq_latest": 60, "aq": 60, "aq_daily": 360, "meteo": 10, "hydro": 30, "wells": 30}
-# The file of the weather says of itself "suggested_pickup: 5 minutes after valid", every 10 minutes. Its last stations
-# are written up to 7 minutes after the time of their values (seen on 31 Dec 2026 and 1 Jan 2027).
-AT_MIN = {"meteo": 8}
+# The file of the weather says of itself "suggested_pickup: 5 minutes after valid", but it fills slowly, and a station that
+# is not in it yet is lost: the next file has the next values. Of 662 files that we kept, those fetched 7 to 10 minutes
+# after the time of the values often lacked stations, those after 12 to 16 minutes never; from 17 on the next one begins.
+# So 13 minutes after: at the minutes that end in 3.
+AT_MIN = {"meteo": 3}
 HOUR = pd.Timedelta(hours=1)
 # rr_val is the rain of the station's own interval, 10 or 30 min: a poll that is missed misses its rain.
 # tp_12h_acc runs on from 06 or 18 UTC, so differences of it miss nothing between two polls.

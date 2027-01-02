@@ -71,11 +71,12 @@ def test_the_scheduled_command_and_spec():
     assert all(s.keep == "last" for s in A.Live.feeds.values())
 
 
-def test_the_weather_is_asked_for_soon_after_each_new_file():
+def test_the_weather_is_asked_for_when_its_file_is_full():
     spec, at = A.Live.feeds["meteo"], lambda text: pd.Timestamp(f"2026-12-19 {text}", tz="UTC").timestamp()
-    assert spec.due(at("10:08:01")) == at("10:18") and spec.due(at("10:08:00")) == at("10:18")
-    assert spec.due(at("10:17:59")) == at("10:18")                     # a poll that came late does not move the next
-    assert spec.due(at("10:21:30")) == at("10:28")
+    assert spec.due(at("10:13:01")) == at("10:23") and spec.due(at("10:13:00")) == at("10:23")
+    assert spec.due(at("10:22:59")) == at("10:23")                     # a poll that came late does not move the next
+    assert spec.due(at("10:26:30")) == at("10:33")
+    assert 12 <= 10 + A.AT_MIN["meteo"] <= 16                           # minutes after the values: earlier, stations are missing
     assert A.Live.feeds["hydro"].due(at("10:12:20")) == at("10:42:20")  # the others: half an hour after the last
 
 
@@ -110,11 +111,11 @@ def test_a_restart_does_not_ask_arso_again_before_a_feed_is_due(raw, monkeypatch
         return p.session.asked
 
     assert one_round() == ["aq_latest", "aq", "aq_daily", "meteo", "hydro", "wells"]   # aq once at the start: what was missed
-    clock["t"] += pd.Timedelta(minutes=5)
-    assert one_round() == []                                   # a new process five minutes later: nothing is due
-    clock["t"] += pd.Timedelta(minutes=3)
-    assert one_round() == ["meteo"]                            # 10:38: the weather, every ten minutes
-    clock["t"] += pd.Timedelta(minutes=23)
+    clock["t"] += pd.Timedelta(minutes=2)
+    assert one_round() == []                                   # a new process two minutes later: nothing is due
+    clock["t"] += pd.Timedelta(minutes=1)
+    assert one_round() == ["meteo"]                            # 10:33: the weather, every ten minutes
+    clock["t"] += pd.Timedelta(minutes=28)
     assert one_round() == ["meteo", "hydro", "wells"]                   # the 30-minute feeds; air quality waits an hour
 
 
