@@ -144,7 +144,8 @@ export function Overview() {
 
   // measured gusts above their limit: on every layer, for they are what goes on now
   const open = useAlerts(['hazard'], lang);
-  const gusts: Station[] = (open.data?.items ?? []).flatMap((a) =>
+  // an alarm is drawn last, so it lies above a warning beside it
+  const gusts: Station[] = [...(open.data?.items ?? [])].sort((a, b) => Number(a.level === 'alarm') - Number(b.level === 'alarm')).flatMap((a) =>
     glyphOf(a) !== 'wind' || a.lon == null || a.lat == null
       ? []
       : {
@@ -337,7 +338,7 @@ function AlertsCard() {
               ? t('alerts.countAlarms', {
                   count: items.length,
                   n: formatNumber(items.length, lang),
-                  alarms: formatNumber(alarms, lang),
+                  alarms: t('alerts.alarms', { count: alarms, n: formatNumber(alarms, lang) }),
                 })
               : t('alerts.count', { count: items.length, n: formatNumber(items.length, lang) })}
           </span>

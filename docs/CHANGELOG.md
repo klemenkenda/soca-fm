@@ -4,6 +4,31 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2027-01-02: The running bands are calmer (code)
+
+- As the user wishes: the lower band ("Kmalu") runs slower, 2.8 instead of 3.6 letters' widths a second; the upper one as before.
+- The upper band ("Zdaj") no longer says whose limit a gust has passed: "izmerjeno, Trojane - Limovce, sunki do 98 km/h, od sob., 01:00". The page of the alert says it. A river keeps the name of its high-water mark, for that says how high the water is.
+- To deploy: pull, build the web. No migration, no restart.
+
+## 2027-01-02: A place with an alarm is no longer told again with its warning (code)
+
+- A gust above the limit of an alarm is above that of a warning too, and both alerts are open. On the map of "Slovenija zdaj" the warning lay over the alarm, which could not be seen; the list, the number at the menu, the situation board and the running bands told the place twice. Now of the open alerts for the same series and kind only the most serious is shown and counted, for rivers above their second mark too. The page of alerts goes on showing all.
+- A link to the warning opens the alarm that followed it. On the map of "Slovenija zdaj" an alarm is drawn above the warnings beside it.
+- On the situation board a warning among events keeps its name alone where its numbers would cover the icon of one.
+- In the bands a group says what happens: "Močni sunki vetra (3)", "Nad prvo visokovodno vrednostjo (5)".
+- To deploy: pull, build the web. No migration, no restart.
+
+## 2027-01-02: Names of limits in a chart no longer cover each other (code)
+
+- In the chart of a series two limits that lie close together had their names on top of each other, as 155 and 165 km/h for the gusts on Kredarica. A name still stands over its line at the right edge; where another line or name is in the way it goes below its line, and if that is taken too, to the left. Lines, colours and values are the same.
+- To deploy: build the web. No migration, no restart.
+
+## 2027-01-02: Repairs of the store no longer hold up the loader (code)
+
+- `gust_marks`, `well_level_marks`, `nap_clock_repair` and `river_day_repair` said that each day (or series) is a transaction of its own. It was not: the count before it had begun one for the whole run, so all locks stayed to the end and the live loader waited. Now each step is committed by itself (`db.steps`), and a run that was stopped keeps what it has done.
+- A file that such a program writes again is loaded by the program first, and only then the loader is told of it. The loader finds it loaded before, and the two do not load it side by side.
+- To deploy: pull. No restart. What a run of the old code holds is freed when it ends.
+
 ## 2027-01-02: 83 single false gusts are marked (code)
 
 - At ten stations of ARSO's half-hourly archive single gusts of 20 to 49.5 m/s stand in calm air, with nothing like it in the readings beside them or at the neighbours: Rudno polje 29, Portorož - letališče 20 (17 of them exactly 34.1), Murska Sobota 14, Podčetrtek 6, Sotinski breg 6, Ilirska Bistrica - Koseze 3, Koper Kapitanija 2, Maribor - letališče, Kum and Podnanos 1 each. They are `invalid` now; no value is changed or dropped.

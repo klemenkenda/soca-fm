@@ -29,6 +29,8 @@ import './words';
 const HOUR = 3_600_000;
 /** So many places of a group are named. */
 const NAMED = 3;
+/** What lies ahead has longer sentences, so its band runs slower (letters a second, see `Ticker`). */
+const AHEAD_SPEED = 2.8;
 
 interface Said extends BandItem {
   to: string;
@@ -42,6 +44,8 @@ interface Said extends BandItem {
 /** The pages behind the items: those of the situation by the kind of thing and its numbers. */
 const pageOf = (kind: 'alert' | 'warning' | 'event', ids: number[]) => `/situation?${kind}=${ids.join(',')}`;
 const LIST = '/alerts';
+/** Alerts that are told together. The limits of gusts for an area and for a single place say the same. */
+const groupOf = (a: Alert) => `${glyphOf(a)}|${a.level}|${glyphOf(a) === 'wind' ? '' : a.label}`;
 
 const sum = (names: string[], more: (n: string) => string, lang: string): string => {
   const all = [...new Set(names.filter(Boolean))];
@@ -71,26 +75,32 @@ function useSaid() {
   const value = (a: Alert) => (glyphOf(a) === 'wind' && a.peak_value != null ? t('board.gusts', { value: amount(a, a.peak_value) }) : a.last_value == null ? '' : amount(a, a.last_value));
   const placeOf = (a: Alert) => (a.place ? placeName(a.place, t) : titleOfAlert(a, t));
   const levelOf = (a: Alert) => (a.level === 'alarm' ? 3 : 2);
+  /** What a group of alerts says: that something happens, not the name of the limit. */
+  const headOf = (a: Alert) => {
+    if (glyphOf(a) === 'wind') return t(a.level === 'alarm' ? 'bands.gusts.alarm' : 'bands.gusts.warning');
+    return a.label ? t(`bands.above.${a.label}`, { defaultValue: t('bands.aboveLimit', { label: a.label }) }) : t(`alertKind.${glyphOf(a)}`);
+  };
   const first = (list: EventItem[]) => list[0]!;
 
   const ofAlerts = (list: Alert[]): Said[] =>
-    grouped(list, (a) => `${glyphOf(a)}|${a.level}|${a.label}`).map((group): Said => {
+    grouped(list, groupOf).map((group): Said => {
       const a = group[0]!;
+      const wind = glyphOf(a) === 'wind';
       const many = group.length > 1;
       const next = a.expected;
       return {
-        key: `${next ? 'x' : 'a'}${many ? `|${glyphOf(a)}|${a.level}|${a.label}` : a.alert_id}`,
+        key: `${next ? 'x' : 'a'}${many ? `|${groupOf(a)}` : a.alert_id}`,
         level: levelOf(a),
         at: Date.parse(next ? next.from : a.opened_at),
         to: many ? LIST : pageOf('alert', [a.alert_id]),
         icon: <AlertIcon shape={shapeOf(a)} glyph={glyphOf(a)} level={a.level} expected={!!next} />,
         tag: next ? 'forecast' : 'measured',
-        head: many ? t('bands.count', { name: a.label ?? t(`alertKind.${glyphOf(a)}`), n: number(group.length) }) : placeOf(a),
+        head: many ? t('bands.count', { name: headOf(a), n: number(group.length) }) : placeOf(a),
         rest: many
-          ? sum(group.map((x) => `${placeOf(x)} ${next ? '' : value(x)}`.trim()), more, lang)
+          ? sum(group.map((x) => `${placeOf(x)} ${next ? '' : wind && x.peak_value != null ? amount(x, x.peak_value) : value(x)}`.trim()), more, lang)
           : next
             ? t('bands.over', { threshold: a.threshold == null ? '' : amount(a, a.threshold), label: a.label ?? '', p: number(100 * next.probability) })
-            : [value(a), a.label].filter(Boolean).join(', '),
+            : [value(a), !wind && a.label].filter(Boolean).join(', '), // whose limit a gust has passed is said on the page of the alert
         when: next ? t('bands.from', { time: formatSoon(next.from, lang) }) : t('bands.since', { time: formatSoon(a.opened_at, lang) }),
       };
     });
@@ -220,7 +230,7 @@ export function Bands({ one = false }: { one?: boolean }) {
       ) : (
         <>
           <Ticker label={t('bands.now')} items={few(now)} none={none(guest ? 'bands.noneGuest' : 'bands.none')} />
-          <Ticker label={t('bands.ahead')} items={few(ahead)} none={none('bands.noneAhead')} />
+          <Ticker label={t('bands.ahead')} speed={AHEAD_SPEED} items={few(ahead)} none={none('bands.noneAhead')} />
         </>
       )}
     </div>

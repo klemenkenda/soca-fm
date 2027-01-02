@@ -44,7 +44,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Iterable, Iterator
+from typing import Callable, Iterable, Iterator
 from urllib.parse import parse_qsl, urlsplit
 
 import pandas as pd
@@ -547,11 +547,14 @@ def mark_empty(source: str, name: str) -> None:
     record_retrieval(source, chunk=name, kind="empty")
 
 
-def save_frame(df: pd.DataFrame, source: str, name: str) -> Path | None:
+def save_frame(
+    df: pd.DataFrame, source: str, name: str, ready: Callable[[Path], None] | None = None
+) -> Path | None:
     """Save a tidy frame (series_id, timestamp, value [, quality_flag]).
 
     Extra columns (e.g. ``issue_time`` for archived forecasts) are kept.
-    Quality flags are stored as-is and never used to drop rows.
+    Quality flags are stored as-is and never used to drop rows. ``ready`` is called with the
+    file when it is in its place and before the loader hears of it.
     """
     if df is None or df.empty:
         log.warning("[%s] %s: empty, nothing saved", source, name)
@@ -570,6 +573,8 @@ def save_frame(df: pd.DataFrame, source: str, name: str) -> Path | None:
     else:
         df.to_csv(tmp, index=False, compression="gzip")
     tmp.replace(path)
+    if ready:
+        ready(path)
     log.info("[%s] saved %s (%d rows, %d series)", source, path.name, len(df), df["series_id"].nunique())
     record_retrieval(source, path, chunk=name, df=df)
     return path

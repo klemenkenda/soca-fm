@@ -12,6 +12,7 @@ import {
 } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
+import { onlyWorst } from '../components/alerts/worst';
 import { api, ApiError, unwrap, type Schemas } from './client';
 import { retry, retryDelay } from './refused';
 import type { paths } from './schema';
@@ -603,7 +604,10 @@ export function useExpected(lang: string, municipality?: Within) {
   });
 }
 
-/** The open alerts of the given classes (all but hazard: operators only), alarms and newest first. */
+const standing = (page: Schemas['AlertPage']) => ({ ...page, items: onlyWorst(page.items) });
+
+/** The open alerts of the given classes (all but hazard: operators only), alarms and newest first. Of those for a hazard
+ * at one series only the most serious. */
 export function useAlerts(classes: AlertClass[], lang: string, enabled = true, municipality?: Within) {
   return useQuery({
     queryKey: ['alerts', classes.join(','), lang, municipality],
@@ -613,6 +617,7 @@ export function useAlerts(classes: AlertClass[], lang: string, enabled = true, m
           params: { query: { state: 'open', class: classes, municipality, limit: 500, lang: lang === 'sl' ? 'sl' : 'en' } },
         }),
       ),
+    select: standing,
     enabled,
     refetchInterval: 60_000,
     staleTime: 30_000,

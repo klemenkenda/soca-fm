@@ -262,7 +262,7 @@ def run(
     todo = to_write(w)
     by_all = dict(iter(w.rows.groupby("series_id")))
     by_right = dict(iter(w.right.groupby("series_id")))
-    with db.use(conn) as c:
+    with db.steps(conn) as c:
         ids = _series(c)
         lost = sorted(set(by_right) - set(ids))
         if lost:
@@ -307,6 +307,7 @@ def run(
             part = path.with_name(path.name + ".part")
             _content(w, rel).to_parquet(part, index=False)
             part.replace(path)
+            loader.load_file(path, SOURCE, conn=c, overwrite=False)  # before the loader hears of it
             common.record_retrieval(SOURCE, path, chunk=rel, kind="derived", df=pd.read_parquet(path))
             if fault:
                 fault("file")

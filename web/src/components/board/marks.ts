@@ -134,19 +134,20 @@ export function place(marks: Mark[], width: number, height: number): Placed[] {
   for (const m of marks) {
     const risk = m.rank === 'risk';
     if (risk && taken.some((b) => hit(b, iconBox(m)))) continue;
-    const free = (of: Mark, from: Box[]) =>
-      SIDES.find((s) => {
-        const b = nameBox(of, s);
-        return b[0] >= 0 && b[1] >= 0 && b[2] <= width && b[3] <= height && !from.some((o) => hit(o, b));
-      });
-    const side = free(m, taken);
+    const fits = (of: Mark, s: Side, from: Box[]) => {
+      const b = nameBox(of, s);
+      return b[0] >= 0 && b[1] >= 0 && b[2] <= width && b[3] <= height && !from.some((o) => hit(o, b));
+    };
+    const side = SIDES.find((s) => fits(m, s, taken));
     if (risk && !side) continue;
     if (risk) taken.push(iconBox(m));
     if ((m.rank === 'alert' || m.rank === 'official') && !side) {
-      const over = free(m, warnings);
       const first = nameOnly(m);
-      const short = !over;
-      const chosen = over ?? free(first, warnings) ?? (m.must || m.rank === 'official' ? leastBad(first, warnings, width, height) : null);
+      // over no other warning, and over as little of the events as may be: rather the name alone than an icon covered
+      const tries = [m, first].flatMap((of) => SIDES.filter((s) => fits(of, s, warnings)).map((s) => ({ of, s, covers: taken.reduce((sum, b) => sum + shared(nameBox(of, s), b), 0) })));
+      const over = tries.sort((a, b) => a.covers - b.covers)[0];
+      const short = over?.of !== m;
+      const chosen = over?.s ?? (m.must || m.rank === 'official' ? leastBad(first, warnings, width, height) : null);
       if (chosen) {
         const name = nameBox(short ? first : m, chosen);
         taken.push(name);

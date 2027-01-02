@@ -16,7 +16,7 @@ const ANSWER = {
 const NOW = new Date().toISOString();
 const latest = (id: number, name: string, lon: number, value: number) => ({ entity_id: id, name, type: 'gauge', lon, lat: 46.1, series_id: id * 10, unit: 'cm', official: true, ts: NOW, value, alert_level: null, age_s: 300 });
 const alert = (id: number, title: string, lon: number) => ({
-  alert_id: id, class: 'hazard', kind: 'threshold', level: 'warning', state: 'open', title, label: title, rule: 'r', subject: 's', opened_at: NOW, evidence: {}, lon, lat: 46.1, quantity: 'water_level', place: title,
+  alert_id: id, class: 'hazard', kind: 'threshold', level: 'warning', state: 'open', title, label: title, rule: 'r', subject: `series:${id}`, opened_at: NOW, evidence: {}, lon, lat: 46.1, quantity: 'water_level', place: title,
 }); // prettier-ignore
 const event = (id: number, type: string, at: object) => ({ event_id: id, type, source: 'x', ext_id: String(id), t_start: NOW, first_seen: NOW, last_seen: NOW, severity: 1, attrs: {}, ...at });
 const station = (id: number, name: string, municipality_id: number, state: string) => ({ entity_id: id, name, type: 'gauge', kind: null, lon: 14.1, lat: 46.1, municipality_id, state, last_ts: NOW, silent_since: state === 'silent' ? NOW : null, sources: [], series: [] });

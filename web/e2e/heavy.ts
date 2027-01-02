@@ -79,6 +79,7 @@ export function heavy(table: ReturnType<typeof answers>) {
         items: Array.from({ length: ALERTS }, (_, i) => ({
           ...alert,
           ...spot(i * 3),
+          subject: `series:${1000 + i}`, // of one series only the worst would be shown
           alert_id: i + 1,
           entity_id: i + 1,
         })),

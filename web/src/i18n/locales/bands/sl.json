@@ -11,6 +11,20 @@
       "forecast": "naša napoved"
     },
     "over": "nad {{threshold}} ({{label}}), verjetnost {{p}} %",
+    "gusts": {
+      "warning": "Močni sunki vetra",
+      "alarm": "Zelo močni sunki vetra"
+    },
+    "above": {
+      "prva visokovodna vrednost": "Nad prvo visokovodno vrednostjo",
+      "druga visokovodna vrednost": "Nad drugo visokovodno vrednostjo",
+      "tretja visokovodna vrednost": "Nad tretjo visokovodno vrednostjo",
+      "opozorilna vrednost": "Nad opozorilno vrednostjo",
+      "alarmna vrednost": "Nad alarmno vrednostjo",
+      "opozorilna raven": "Nad opozorilno ravnjo",
+      "alarmna raven": "Nad alarmno ravnjo"
+    },
+    "aboveLimit": "Nad mejo: {{label}}",
     "from": "od {{time}}",
     "since": "od {{time}}",
     "until": "do {{time}}",
