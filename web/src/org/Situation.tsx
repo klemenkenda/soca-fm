@@ -10,11 +10,12 @@ import { OfficialIcon } from '../components/board/OfficialIcon';
 import { AlertIcon } from '../components/alerts/AlertIcon';
 import { glyphOf, measuredIn } from '../components/alerts/kinds';
 import { gather } from '../components/alerts/useOfficial';
+import { Bands, type Part } from '../components/board/bands/Bands';
 import { useLive, type BoardData } from '../components/board/live';
 import { centreOf, within } from '../components/board/marks';
 import { useEventNames } from '../components/overview/eventNames';
 import { formatClock, formatNumber, formatSoon, formatUnit } from '../format';
-import { useNow } from '../hooks';
+import { useNarrow, useNow } from '../hooks';
 import { groupOfImportant, IMPORTANT, inWeek } from '../important';
 import { placeName } from '../placeName';
 import { AreaMap } from './area/AreaMap';
@@ -22,7 +23,7 @@ import css from './area/area.module.css';
 import { usePlaces, useWaters, waterColour, type Place, type Water } from './area/data';
 import { Besides, Sign, useItems } from './area/items';
 import { areaAt, besideOf, nearby, useOrg, type Area, type Org } from './context';
-import { searchPath } from './eventPath';
+import { eventPath, searchPath } from './eventPath';
 import { useCutsGap } from './useCutsGap';
 import './words';
 
@@ -32,15 +33,29 @@ const MOST = 3;
 const DAY = 24 * HOUR;
 const WEEK = 7 * DAY;
 
+/** A warning is for a region: that of the municipality, for a worse one next door would read as one for here. */
+const regionOf = (org: Org) => {
+  const middle = centreOf(org.municipality.geometry);
+  return (o: Official) => middle !== null && o.geometry !== null && within(middle[0], middle[1], o.geometry);
+};
+
+/** What the running bands tell in a portal, and where it leads: pages of the portal. */
+export const partOf = (org: Org): Part => ({
+  municipalities: org.ids,
+  here: (at) => areaAt(org, at) !== null,
+  region: regionOf(org),
+  alertPage: (a) => (a.entity_id != null ? `/entities/${a.entity_id}` : '/alerts'),
+  warningPage: '/alerts',
+  eventPage: (events) => eventPath(events, org.neighbours.length > 0),
+});
+
 /** Of what the board of the country knows, that of the municipality and of those neighbours that are shown. */
 export function cutTo(data: Pick<BoardData, 'alerts' | 'expected' | 'official' | 'power' | 'road'>, org: Org) {
   const here = (at: { lon?: number | null; lat?: number | null }) => areaAt(org, at) !== null;
-  const middle = centreOf(org.municipality.geometry);
   return {
     alerts: data.alerts.filter((a) => here(a.alert)),
     expected: data.expected.filter((a) => here(a.alert)),
-    // a warning is for a region: that of the municipality, for a worse one next door would read as one for here
-    official: data.official.filter((o) => middle !== null && o.geometry !== null && within(middle[0], middle[1], o.geometry)),
+    official: data.official.filter(regionOf(org)),
     cuts: data.power?.cuts.filter(here) ?? [],
     road: data.road?.filter(here) ?? [],
   };
@@ -90,6 +105,8 @@ export function OrgSituation() {
   const org = useOrg();
   const now = useNow();
   const board = useRef<HTMLDivElement>(null);
+  const narrow = useNarrow();
+  const part = useMemo(() => partOf(org), [org]);
   const live = useLive(lang, org.ids);
   const shown = useMemo(() => cutTo(live, org), [live, org]);
   const { places, sensors, travel } = usePlaces();
@@ -151,6 +168,9 @@ export function OrgSituation() {
           </div>
         <div className={css.credits}>
           <Link to="/licences">{t('licences.title')}</Link>
+        </div>
+        <div className={css.bands}>
+          <Bands one={narrow} part={part} />
         </div>
       </div>
     </main>

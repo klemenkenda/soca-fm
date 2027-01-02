@@ -39,6 +39,9 @@ for (const [lang, now, ahead] of [['en', 'Now', 'Ahead'], ['sl', 'Zdaj', 'Kmalu'
       await page.screenshot({ path: info.outputPath(`first-${lang}-${width}.png`) });
       const box = (await foot(page).boundingBox())!;
       expect(Math.abs(box.y + box.height - height)).toBeLessThanOrEqual(1); // at the edge while the page is at its top
+      // the numbers in the menu stay within it, however many there are
+      const over = await page.getByRole('navigation').first().evaluate((nav) => [...nav.querySelectorAll('a, a *')].filter((e) => e.getBoundingClientRect().width > 1 && e.getBoundingClientRect().right > nav.getBoundingClientRect().right + 0.5).length);
+      expect(over).toBe(0);
       const chat = (await page.locator('button[class*=open]').boundingBox())!;
       expect(chat.y + chat.height).toBeLessThanOrEqual(box.y);
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));

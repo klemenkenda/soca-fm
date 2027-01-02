@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2027-01-02: Running bands on the boards of the portals (code)
+
+- The board of a municipality's portal has the two running bands under its map: what goes on in the municipality and in the neighbours it shows, and what lies ahead. ARSO's warnings are those of its own region only, as at the top of the board. The side keeps its height; on a phone one band stays at the lower edge. Every item leads to a page of the portal.
+- The menu at the left: where many numbers stand beside "Opozorila" they go on in a second row, instead of running over the edge of the menu.
+- The probability in the lower band is in whole percent.
+- To deploy: pull, build the web. No migration, no restart.
+
 ## 2027-01-02: The running bands are calmer (code)
 
 - As the user wishes: the lower band ("Kmalu") runs slower, 2.8 instead of 3.6 letters' widths a second; the upper one as before.

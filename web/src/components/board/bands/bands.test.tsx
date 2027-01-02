@@ -62,7 +62,7 @@ test('now and ahead: official and our own told apart in words, nothing that the 
     'GET /api/v1/map/base': { body: { country: null, municipalities: [], rivers: [] } },
     'GET /api/v1/events/types': { body: { items: [{ code: 'intervention_fire', parent: null, name: 'Fire' }] } },
     'GET /api/v1/alerts': list([alert(1, 'Mill'), alert(2, 'Bridge', { level: 'alarm', label: 'third high-water level' }), alert(4, 'Pass', { rule: 'gust_area_warning', quantity: 'wind_speed', unit: 'm/s', last_value: 3, peak_value: 27.5, threshold: 20, label: null, opened_at: iso(-9) })]),
-    'GET /api/v1/forecasts/warnings': list([alert(3, 'Weir', { expected: { from: iso(20), peak: 200, peak_ts: iso(22), probability: 0.62, issued: iso(-1), model: 'm', group: 'rivers' } })]),
+    'GET /api/v1/forecasts/warnings': list([alert(3, 'Weir', { expected: { from: iso(20), peak: 200, peak_ts: iso(22), probability: 0.624, issued: iso(-1), model: 'm', group: 'rivers' } })]),
     'GET /api/v1/events': {
       body: (request: Request) => {
         const asked = new URL(request.url).searchParams;
