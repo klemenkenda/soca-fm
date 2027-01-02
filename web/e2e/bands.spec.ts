@@ -39,6 +39,9 @@ for (const [lang, now, ahead] of [['en', 'Now', 'Ahead'], ['sl', 'Zdaj', 'Kmalu'
       await page.screenshot({ path: info.outputPath(`first-${lang}-${width}.png`) });
       const box = (await foot(page).boundingBox())!;
       expect(Math.abs(box.y + box.height - height)).toBeLessThanOrEqual(1); // at the edge while the page is at its top
+      // the numbers in the menu stay within it, however many there are
+      const over = await page.getByRole('navigation').first().evaluate((nav) => [...nav.querySelectorAll('a, a *')].filter((e) => e.getBoundingClientRect().width > 1 && e.getBoundingClientRect().right > nav.getBoundingClientRect().right + 0.5).length);
+      expect(over).toBe(0);
       const chat = (await page.locator('button[class*=open]').boundingBox())!;
       expect(chat.y + chat.height).toBeLessThanOrEqual(box.y);
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -97,6 +100,22 @@ test('a band runs, stops under the pointer and with the focus, and does not jump
   expect(await left(page, 'Now')).toBe(stands);
   await last.press('Enter');
   await expect(page).toHaveURL(/\/situation\?|\/alerts/);
+});
+
+test('the band of what lies ahead runs slower than that of now', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await serveApi(page, busy());
+  await page.goto('/');
+  await expect(foot(page).locator('ul')).toHaveCount(4); // both run
+  const speeds = await foot(page).getByRole('region').evaluateAll((bands) =>
+    bands.map((band) => {
+      const run = band.querySelector('ul')!.parentElement!.getAnimations()[0]!;
+      const { width } = band.querySelector('ul')!.getBoundingClientRect();
+      return width / (Number(run.effect!.getComputedTiming().duration) / 1000) / parseFloat(getComputedStyle(band).fontSize);
+    }),
+  );
+  expect(speeds[0]).toBeCloseTo(3.6, 1);
+  expect(speeds[1]).toBeCloseTo(2.8, 1);
 });
 
 test('whoever wants no motion sees it stand and change item by item', async ({ page }) => {

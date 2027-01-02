@@ -11,7 +11,6 @@
       "forecast": "our forecast"
     },
     "over": "over {{threshold}} ({{label}}), probability {{p}}%",
-    "ownLimit": "above the project's own limit",
     "gusts": {
       "warning": "Strong gusts of wind",
       "alarm": "Very strong gusts of wind"

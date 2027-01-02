@@ -7,6 +7,7 @@ import uPlot from 'uplot';
 import { axisLabel, around, formatNumber, locale, withGaps } from '../format';
 import { temperatureColour } from '../colours';
 import { useTheme } from '../hooks';
+import { placeNames } from './lineNames';
 import type { Limits } from './remarks';
 
 export interface TimeChartProps {
@@ -151,9 +152,16 @@ export default function TimeChart(props: TimeChartProps) {
       ctx.save();
       ctx.font = `${11 * ratio}px 'Public Sans Variable', sans-serif`;
       ctx.textAlign = 'right';
-      ctx.textBaseline = 'bottom'; // over its line, not through it
-      for (const l of drawn) {
-        const y = Math.round(u.valToPos(l.value, 'y', true)) + 0.5;
+      ctx.textBaseline = 'top';
+      const heights = drawn.map((l) => Math.round(u.valToPos(l.value, 'y', true)) + 0.5);
+      const names = placeNames(
+        drawn.map((l, i) => ({ y: heights[i]!, width: ctx.measureText(l.label).width })),
+        { left: u.bbox.left, right: u.bbox.left + u.bbox.width - 4 * ratio, bottom: u.bbox.top + u.bbox.height },
+        11 * ratio,
+        4 * ratio,
+      );
+      drawn.forEach((l, i) => {
+        const y = heights[i]!;
         const colour = ink(LINE_INK[l.level] ?? '--muted');
         ctx.strokeStyle = colour;
         ctx.lineWidth = (l.level === 'info' ? 1 : 1.5) * ratio;
@@ -165,8 +173,8 @@ export default function TimeChart(props: TimeChartProps) {
         ctx.lineTo(u.bbox.left + u.bbox.width, y);
         ctx.stroke();
         ctx.fillStyle = colour;
-        ctx.fillText(l.label, u.bbox.left + u.bbox.width - 4 * ratio, y - 4 * ratio);
-      }
+        ctx.fillText(l.label, names[i]!.right, names[i]!.top);
+      });
       limits?.value.forEach((v, i) => {
         if (v == null) return;
         const word = limits.word[i];

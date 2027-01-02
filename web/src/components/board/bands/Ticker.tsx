@@ -6,8 +6,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import css from './bands.module.css';
 import { samePlace } from './order';
 
-/** Letters a second: slow enough to read from afar. */
-const SPEED_EM = 3.6;
+/** How far it runs in a second, in the size of its letters: slow enough to read from afar. */
+const SPEED = 3.6;
 /** How long an item stands where nothing moves. */
 const STAND_MS = 7_000;
 
@@ -29,7 +29,7 @@ export interface Running {
 }
 
 /** `short`: what is written where there is no room for the whole label. */
-export function Ticker({ label, short = label, items, none }: { label: string; short?: string; items: Running[]; none: string }) {
+export function Ticker({ label, short = label, speed = SPEED, items, none }: { label: string; short?: string; speed?: number; items: Running[]; none: string }) {
   const still = useStill();
   const view = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
@@ -82,14 +82,14 @@ export function Ticker({ label, short = label, items, none }: { label: string; s
       const letter = parseFloat(getComputedStyle(track.current).fontSize) || 16;
       moving.current = track.current.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-width.list}px)` }], {
         id: String(width.list),
-        duration: (width.list / (SPEED_EM * letter)) * 1000,
+        duration: (width.list / (speed * letter)) * 1000,
         iterations: Infinity,
       });
       track.current.style.transform = '';
     }
     go(x);
     hold();
-  }, [keys, runs, still, width, where, go, hold]);
+  }, [keys, runs, still, speed, width, where, go, hold]);
   useEffect(() => () => moving.current?.cancel(), []);
 
   useEffect(() => {

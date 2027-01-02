@@ -2,6 +2,7 @@
 
 import pandas as pd
 import pytest
+from other_connection import notices, writes
 from test_loader import data, store  # noqa: F401
 
 from soca_fm.ingest import common, nap
@@ -260,3 +261,21 @@ def test_a_silent_station_whose_late_time_is_that_of_a_poll_is_moved_all_the_sam
     assert list(w.right.loc[w.right["series_id"] == key, "timestamp"]) == [START]
     assert list(w.right.loc[w.right["series_id"] == none, "timestamp"]) == [START + n * 15 * MIN for n in range(7)]
     assert w.no_time == 7
+
+
+def test_every_series_is_kept_by_itself_and_the_loader_goes_on_meanwhile(stored, tmp_path, monkeypatch):
+    """One transaction for all held its locks to the end, and the live loader waited for the whole run."""
+    repair.copy(tmp_path / "copy")
+    before = rows(stored)
+    said, flagged = notices(stored, monkeypatch), []
+
+    def other(what):
+        assert writes(stored) >= len(rows(stored))  # another feed has a value too
+        if what == "series":
+            flagged.append(len({r[0] for r in set(rows(stored)) - set(before)}))
+
+    monkeypatch.setattr(repair, "fault", other)
+    done = repair.run(tmp_path / "copy", RESTART, apply=True, means=False)
+    assert flagged == [1, 2, 3, 4, 4, 4]  # the silent station has nothing to move
+    assert len(said) == done["files_written"] > 0 and all(known for _, known in said)
+    assert loader.drain()[1] == 0  # the notices: nothing is left to load

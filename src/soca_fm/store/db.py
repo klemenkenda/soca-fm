@@ -74,6 +74,23 @@ def use(conn: psycopg.Connection[Any] | None) -> Iterator[psycopg.Connection[Any
             yield own
 
 
+@contextlib.contextmanager
+def steps(conn: psycopg.Connection[Any] | None = None) -> Iterator[psycopg.Connection[Any]]:
+    """For long repairs: a connection on which each ``with c.transaction()`` is committed by itself.
+
+    On a usual connection the first query of all, a SELECT too, begins a transaction that lasts to the end, and every
+    ``transaction()`` after it is only a savepoint: its locks stay, and others (the loader) wait for the whole run.
+    Refuses a connection that is inside a transaction (psycopg's ``ProgrammingError``)."""
+    with use(conn) as c:
+        before = c.autocommit
+        c.autocommit = True
+        try:
+            yield c
+        finally:
+            if not c.closed:
+                c.autocommit = before
+
+
 def copy_rows(conn: psycopg.Connection[Any], table: str, columns: Sequence[str], rows: Iterable[Sequence[Any]]) -> int:
     """Write rows with COPY and return how many. ``table`` may be ``schema.table``."""
     stmt = sql.SQL("COPY {} ({}) FROM STDIN").format(
