@@ -4,6 +4,7 @@ import datetime as dt
 
 import pandas as pd
 import pytest
+from other_connection import notices, writes
 from test_loader import data, store  # noqa: F401
 from test_stale import FREE, recent, settle
 from test_stale import load as load_recent
@@ -133,3 +134,19 @@ def test_only_the_days_that_were_marked_are_stale_and_their_means_forget_the_zer
         assert {m for v, m in stale.stale_months(conn) if v == "obs_1d"} == {dt.date.fromisoformat(d).replace(day=1) for d in DAYS}
         assert stale.night(conn, **FREE)["why"] == "all done"
         assert conn.execute(zeros).fetchone() == (2,)  # the well by the coast
+
+
+def test_every_day_is_kept_by_itself_and_the_loader_goes_on_meanwhile(stored, monkeypatch):
+    """One transaction for all held its locks to the end, and the live loader waited for the whole run."""
+    said, flagged = notices(stored, monkeypatch), []
+
+    def other(what):
+        assert writes(stored) == len(rows(stored))
+        if what == "day":
+            flagged.append(sum(r[3] == 4 for r in rows(stored)))
+
+    monkeypatch.setattr(marks, "fault", other)
+    assert marks.run(apply=True)["left"] == 0
+    assert flagged == [2, 4, 5, 7]
+    assert len(said) == 3 and all(known for _, known in said)
+    assert loader.drain()[1] == 0  # the notices: nothing is left to load

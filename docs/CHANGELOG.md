@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2027-01-02: Repairs of the store no longer hold up the loader (code)
+
+- `gust_marks`, `well_level_marks`, `nap_clock_repair` and `river_day_repair` said that each day (or series) is a transaction of its own. It was not: the count before it had begun one for the whole run, so all locks stayed to the end and the live loader waited. Now each step is committed by itself (`db.steps`), and a run that was stopped keeps what it has done.
+- A file that such a program writes again is loaded by the program first, and only then the loader is told of it. The loader finds it loaded before, and the two do not load it side by side.
+- To deploy: pull. No restart. What a run of the old code holds is freed when it ends.
+
 ## 2027-01-02: 83 single false gusts are marked (code)
 
 - At ten stations of ARSO's half-hourly archive single gusts of 20 to 49.5 m/s stand in calm air, with nothing like it in the readings beside them or at the neighbours: Rudno polje 29, Portorož - letališče 20 (17 of them exactly 34.1), Murska Sobota 14, Podčetrtek 6, Sotinski breg 6, Ilirska Bistrica - Koseze 3, Koper Kapitanija 2, Maribor - letališče, Kum and Podnanos 1 each. They are `invalid` now; no value is changed or dropped.

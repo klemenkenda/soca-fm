@@ -4,6 +4,7 @@ import datetime as dt
 
 import pandas as pd
 import pytest
+from other_connection import notices, writes
 from test_loader import data, store  # noqa: F401
 from test_stale import FREE, recent, settle
 from test_stale import load as load_recent
@@ -143,8 +144,8 @@ def test_only_the_days_of_samples_are_stale_and_the_night_makes_their_means_agai
         before = stale.stretches(conn)  # years without any value stay in the list
         repair.run("apply")
         new = {s for view, spans in stale.stretches(conn).items() for s in spans if s not in before[view]}
-        # the hours around each day (two days in a row are one stretch), not the thirty years in between
-        assert len(new) == 8 and max(b - a for a, b in new) <= 26 * 3600 * 1_000_000
+        # the hours around each day (each day is committed by itself, also two in a row), not the thirty years in between
+        assert len(new) == 9 and max(b - a for a, b in new) <= 26 * 3600 * 1_000_000
         after = stale.stretches(conn)
         conn.execute("DELETE FROM ingest_file")  # the same file once more, as the service takes it
         for source in repair.SOURCES:
@@ -157,3 +158,20 @@ def test_only_the_days_of_samples_are_stale_and_the_night_makes_their_means_agai
         assert [d for (d,) in conn.execute(days).fetchall()] == want
         hours = conn.execute("SELECT DISTINCT (ts AT TIME ZONE 'UTC')::time::text FROM obs_1h WHERE ts < '2025-01-01'").fetchall()
         assert hours == [("00:00:00",)]
+
+
+def test_every_day_is_kept_by_itself_and_the_loader_goes_on_meanwhile(stored, monkeypatch):
+    """One transaction for all held its locks to the end, and the live loader waited for the whole run."""
+    before = rows(stored)
+    said, flagged = notices(stored, monkeypatch), []
+
+    def other(what):
+        assert writes(stored) == len(rows(stored))
+        if what == "day":
+            flagged.append(len(set(rows(stored)) - set(before)))
+
+    monkeypatch.setattr(repair, "fault", other)
+    repair.run("apply")
+    assert flagged == [2, 4, 6, 8, 10, 12, 13, 14, 15]
+    assert len(said) == 2 and all(known for _, known in said)
+    assert loader.drain()[1] == 0  # the notices: nothing is left to load

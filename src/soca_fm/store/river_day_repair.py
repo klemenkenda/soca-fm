@@ -167,17 +167,18 @@ def _write(conn: Conn, source: str, target: pd.DataFrame, back: bool) -> bool:
         part = path.with_name(path.name + ".part")
         target.to_parquet(part, index=False)
         part.replace(path)
-        common.record_retrieval(source, path, chunk=TABLE, kind="derived", df=target)
         written = True
     if fault:
         fault("file")
     loader.load_file(path, source, conn=conn, overwrite=False)  # its line in the ledger; no value is new
+    if written:  # only now, or the loader would load it beside this
+        common.record_retrieval(source, path, chunk=TABLE, kind="derived", df=target)
     return written
 
 
 def run(word: str, conn: Conn | None = None) -> dict[str, Any]:
     back, out = word == "back", {}
-    with db.use(conn) as c:
+    with db.steps(conn) as c:
         tables = {s: _wanted(s, back) for s in SOURCES}
         plans = {s: _plan(c, s, tables[s], back) for s in SOURCES}  # all are looked at before one is touched
         for source, (said, moves) in plans.items():

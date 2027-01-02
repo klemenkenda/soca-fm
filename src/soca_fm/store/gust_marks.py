@@ -105,7 +105,7 @@ def _listed(wrong: pd.DataFrame, days: Days, conn: Conn) -> dict[str, Any]:
 
 def run(apply: bool = False, conn: Conn | None = None) -> dict[str, Any]:
     files, wrong = _tables()
-    with db.use(conn) as c:
+    with db.steps(conn) as c:
         days = _stored(c, wrong)
         kinds = Counter(":".join(key.split(":")[3:]) for key in wrong["series_id"])
         out: dict[str, Any] = {
@@ -132,9 +132,7 @@ def run(apply: bool = False, conn: Conn | None = None) -> dict[str, Any]:
             name = path.name.split(".")[0]
             table = arso_meteo.mark_wind(pd.read_parquet(path).reset_index(drop=True))
             _keep_the_day(name, dt.date.fromtimestamp(path.stat().st_mtime))
-            saved = common.save_frame(table, arso_meteo.NAME, name)
-            assert saved is not None
-            changed += loader.load_file(saved, arso_meteo.NAME, conn=c).rows_loaded  # its line, and the newest value
+            changed += loader.save_loaded(table, arso_meteo.NAME, name, c).rows_loaded  # its line, and the newest value
             if fault:
                 fault("file")
         out["written_by_loader"] = changed  # 0: all marks were there already
