@@ -11,7 +11,6 @@
       "forecast": "naša napoved"
     },
     "over": "nad {{threshold}} ({{label}}), verjetnost {{p}} %",
-    "ownLimit": "nad lastno mejo projekta",
     "gusts": {
       "warning": "Močni sunki vetra",
       "alarm": "Zelo močni sunki vetra"

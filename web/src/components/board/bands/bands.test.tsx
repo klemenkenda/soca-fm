@@ -114,7 +114,9 @@ test('a group says what happens, and a place with an alarm is not told again wit
   );
   const now = await screen.findByRole('region', { name: 'Zdaj' });
   expect(await within(now).findByText('Močni sunki vetra (3)')).toBeVisible();
-  expect(now).toHaveTextContent(/nad lastno mejo projekta: .*Gaj 83 km\/h/);
+  expect(now).toHaveTextContent(/Gaj 83 km\/h/);
+  expect(now).toHaveTextContent(/Vrh\s*sunki do 108 km\/h\s*od /); // not whose limit that is
+  expect(now).not.toHaveTextContent(/meja|mejo/);
   expect(within(now).getAllByText(/Vrh/)).toHaveLength(1);
   expect(within(now).getAllByRole('link')).toHaveLength(2);
   expect(await screen.findByText('Nad prvo visokovodno vrednostjo (3)')).toBeVisible();

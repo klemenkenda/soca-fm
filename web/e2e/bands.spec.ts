@@ -99,6 +99,22 @@ test('a band runs, stops under the pointer and with the focus, and does not jump
   await expect(page).toHaveURL(/\/situation\?|\/alerts/);
 });
 
+test('the band of what lies ahead runs slower than that of now', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await serveApi(page, busy());
+  await page.goto('/');
+  await expect(foot(page).locator('ul')).toHaveCount(4); // both run
+  const speeds = await foot(page).getByRole('region').evaluateAll((bands) =>
+    bands.map((band) => {
+      const run = band.querySelector('ul')!.parentElement!.getAnimations()[0]!;
+      const { width } = band.querySelector('ul')!.getBoundingClientRect();
+      return width / (Number(run.effect!.getComputedTiming().duration) / 1000) / parseFloat(getComputedStyle(band).fontSize);
+    }),
+  );
+  expect(speeds[0]).toBeCloseTo(3.6, 1);
+  expect(speeds[1]).toBeCloseTo(2.8, 1);
+});
+
 test('whoever wants no motion sees it stand and change item by item', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1280, height: 720 });

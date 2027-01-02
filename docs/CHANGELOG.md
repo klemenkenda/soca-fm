@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2027-01-02: The running bands are calmer (code)
+
+- As the user wishes: the lower band ("Kmalu") runs slower, 2.8 instead of 3.6 letters' widths a second; the upper one as before.
+- The upper band ("Zdaj") no longer says whose limit a gust has passed: "izmerjeno, Trojane - Limovce, sunki do 98 km/h, od sob., 01:00". The page of the alert says it. A river keeps the name of its high-water mark, for that says how high the water is.
+- To deploy: pull, build the web. No migration, no restart.
+
 ## 2027-01-02: A place with an alarm is no longer told again with its warning (code)
 
 - A gust above the limit of an alarm is above that of a warning too, and both alerts are open. On the map of "Slovenija zdaj" the warning lay over the alarm, which could not be seen; the list, the number at the menu, the situation board and the running bands told the place twice. Now of the open alerts for the same series and kind only the most serious is shown and counted, for rivers above their second mark too. The page of alerts goes on showing all.

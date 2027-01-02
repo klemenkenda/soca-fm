@@ -29,6 +29,8 @@ import './words';
 const HOUR = 3_600_000;
 /** So many places of a group are named. */
 const NAMED = 3;
+/** What lies ahead has longer sentences, so its band runs slower (letters a second, see `Ticker`). */
+const AHEAD_SPEED = 2.8;
 
 interface Said extends BandItem {
   to: string;
@@ -95,10 +97,10 @@ function useSaid() {
         tag: next ? 'forecast' : 'measured',
         head: many ? t('bands.count', { name: headOf(a), n: number(group.length) }) : placeOf(a),
         rest: many
-          ? [wind && t('bands.ownLimit'), sum(group.map((x) => `${placeOf(x)} ${next ? '' : wind && x.peak_value != null ? amount(x, x.peak_value) : value(x)}`.trim()), more, lang)].filter(Boolean).join(': ')
+          ? sum(group.map((x) => `${placeOf(x)} ${next ? '' : wind && x.peak_value != null ? amount(x, x.peak_value) : value(x)}`.trim()), more, lang)
           : next
             ? t('bands.over', { threshold: a.threshold == null ? '' : amount(a, a.threshold), label: a.label ?? '', p: number(100 * next.probability) })
-            : [value(a), a.label].filter(Boolean).join(', '),
+            : [value(a), !wind && a.label].filter(Boolean).join(', '), // whose limit a gust has passed is said on the page of the alert
         when: next ? t('bands.from', { time: formatSoon(next.from, lang) }) : t('bands.since', { time: formatSoon(a.opened_at, lang) }),
       };
     });
@@ -228,7 +230,7 @@ export function Bands({ one = false }: { one?: boolean }) {
       ) : (
         <>
           <Ticker label={t('bands.now')} items={few(now)} none={none(guest ? 'bands.noneGuest' : 'bands.none')} />
-          <Ticker label={t('bands.ahead')} items={few(ahead)} none={none('bands.noneAhead')} />
+          <Ticker label={t('bands.ahead')} speed={AHEAD_SPEED} items={few(ahead)} none={none('bands.noneAhead')} />
         </>
       )}
     </div>
