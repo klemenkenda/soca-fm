@@ -668,6 +668,14 @@ def _store_parts(parts: list[Any], overwrite: bool) -> tuple[int, int]:
     return sum(a for a, _ in done), sum(b for _, b in done)
 
 
+def save_loaded(df: Any, source: str, name: str, conn: Conn) -> LoadResult:
+    """For repairs that mark the store first and then write the file: the file is replaced and loaded here, and only then
+    the notice goes out. The loader finds it loaded before, and the two never load the same file side by side."""
+    done: list[LoadResult] = []
+    ingest.save_frame(df, source, name, ready=lambda path: done.append(load_file(path, source, conn=conn)))
+    return done[0]
+
+
 def record_failure(path: str, source: str, error: str, conn: Conn | None = None) -> None:
     """A file that could not be loaded gets a ledger line saying why."""
     rel = relative(path)

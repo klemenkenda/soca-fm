@@ -90,7 +90,7 @@ def _stored(conn: Conn, wrong: pd.DataFrame) -> dict[dt.datetime, list[tuple[int
 
 def run(apply: bool = False, conn: Conn | None = None) -> dict[str, Any]:
     tables, wrong = _tables()
-    with db.use(conn) as c:
+    with db.steps(conn) as c:
         days = _stored(c, wrong)
         out: dict[str, Any] = {
             "applied": apply,
@@ -112,9 +112,7 @@ def run(apply: bool = False, conn: Conn | None = None) -> dict[str, Any]:
                 fault("day")
         changed = 0
         for name, table in tables.items():
-            path = common.save_frame(table, arso_hydro.NAME, name)
-            assert path is not None
-            changed += loader.load_file(path, arso_hydro.NAME, conn=c).rows_loaded  # its line, and the newest value
+            changed += loader.save_loaded(table, arso_hydro.NAME, name, c).rows_loaded  # its line, and the newest value
             if fault:
                 fault("file")
         out["written_by_loader"] = changed  # 0: all marks were there already
